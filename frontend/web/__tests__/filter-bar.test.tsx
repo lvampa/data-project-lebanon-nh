@@ -31,7 +31,7 @@ describe('the phone filter sheet', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Filters' })
     expect(dialog).toHaveTextContent('Filters')
     expect(dialog.querySelector('select[aria-label="Dates"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Show 12 of 40 incidents' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
   })
 
   it('closes with Escape and gives focus back to the Filters button', async () => {
@@ -47,22 +47,13 @@ describe('the phone filter sheet', () => {
     expect(opener).toHaveFocus()
   })
 
-  it('closes with the Show button', async () => {
+  it('closes with the Apply button', async () => {
     const user = userEvent.setup()
     bar()
     await user.click(screen.getByRole('button', { name: 'Filters (1)' }))
     await screen.findByRole('dialog', { name: 'Filters' })
 
-    await user.click(screen.getByRole('button', { name: 'Show 12 of 40 incidents' }))
-
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  })
-
-  it('says Done when there is no count, and closes with it', async () => {
-    const user = userEvent.setup()
-    bar({ count: null })
-    await user.click(screen.getByRole('button', { name: 'Filters (1)' }))
-    await user.click(await screen.findByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
 
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })

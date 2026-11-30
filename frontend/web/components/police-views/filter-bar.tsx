@@ -127,7 +127,6 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
         onOpenChange={setSheetOpen}
         trigger={hidden ? `Filters (${hidden})` : 'Filters'}
         onClear={() => onChange({ ...DEFAULT_FILTERS, kind: filters.kind })}
-        count={count}
       >
         {selects}
       </FilterSheet>
@@ -155,14 +154,12 @@ function FilterSheet({
   onOpenChange,
   trigger,
   onClear,
-  count,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   trigger: string
   onClear: () => void
-  count: string | null
   children: React.ReactNode
 }) {
   return (
@@ -187,7 +184,7 @@ function FilterSheet({
             onClick={() => onOpenChange(false)}
             className="h-12 rounded-full bg-primary font-semibold text-primary-foreground"
           >
-            {count ? `Show ${count}` : 'Done'}
+            Apply
           </button>
         </div>
       </SheetContent>

@@ -46,7 +46,9 @@ function PhoneBrand({ onClick }: { onClick?: () => void }) {
       className="flex items-center gap-2 text-foreground"
     >
       <LogoMark size={28} strokeWidth={6} />
-      <span className="text-sm font-semibold whitespace-nowrap">Lebanon Data Project</span>
+      <span className="hidden text-sm font-semibold whitespace-nowrap xs:inline">
+        Lebanon Data Project
+      </span>
     </Link>
   )
 }

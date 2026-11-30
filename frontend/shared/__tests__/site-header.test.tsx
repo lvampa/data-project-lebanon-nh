@@ -68,6 +68,14 @@ describe('SiteHeader', () => {
     expect(menu.getAllByRole('link').map((link) => link.textContent)).not.toContain('Government')
   })
 
+  it('drops the site name from the phone bar below the xs width, keeping the mark', () => {
+    render(<SiteHeader />)
+    const phoneBrand = screen.getAllByRole('link', { name: 'Lebanon Data Project home' })[0]
+    const name = within(phoneBrand).getByText('Lebanon Data Project')
+    expect(name).toHaveClass('hidden', 'xs:inline')
+    expect(phoneBrand.querySelector('svg')).not.toBeNull()
+  })
+
   it('links Support to the support page', () => {
     render(<SiteHeader />)
     for (const support of screen.getAllByRole('link', { name: 'Support' })) {

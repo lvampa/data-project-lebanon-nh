@@ -14,7 +14,8 @@ test('phone header has the menu left, the mark centered and Support right', asyn
   expect(menu!.x).toBeLessThan(viewportWidth / 4)
   expect(Math.abs(home!.x + home!.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1)
   expect(support!.x + support!.width).toBeGreaterThan((viewportWidth * 3) / 4)
-  await expect(header.getByText('Lebanon Data Project')).toBeHidden()
+  // The name shows beside the mark, down to the width where Support would be cut off.
+  await expect(header.getByText('Lebanon Data Project')).toBeVisible()
 })
 
 test('menu closes from the same corner it opened from', async ({ page }) => {

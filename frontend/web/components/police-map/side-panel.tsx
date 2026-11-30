@@ -21,7 +21,10 @@ export function SidePanel({ addresses, stats, place, onChoose, onClose, filtered
   const state = usePlaceCard(place?.id ?? null)
   const kind = place?.kind
   const places = useMemo(() => new Map(addresses.map((a) => [a.id, a])), [addresses])
-  const counts = useMemo(() => (kind ? rankCounts(addresses, kind) : []), [addresses, kind])
+  const counts = useMemo(
+    () => (kind === 'road' ? rankCounts(addresses, kind) : []),
+    [addresses, kind],
+  )
 
   if (!place || !state) {
     return (

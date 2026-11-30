@@ -29,7 +29,9 @@ export function streetTotal(address: Address, onStreet: Address[]): number {
   return address.count + onStreet.reduce((sum, place) => sum + place.count, 0)
 }
 
-// The counts a card's rank compares against, on the same footing as its headline.
+// The counts a street's rank compares against, on the same footing as its headline: its own
+// entries and the places listed on it. A place has no rank, since its headline is its place
+// total, not its entries.
 export function rankCounts(addresses: Address[], kind: Address['kind']): number[] {
   const hidden = kind === 'road' ? hiddenCallsByStreet(addresses) : new Map<string, number>()
   return addresses

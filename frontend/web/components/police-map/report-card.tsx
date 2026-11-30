@@ -113,8 +113,9 @@ export function ReportCard({
           {streetBreakdown(address.count, onStreet)} ↓
         </a>
       )}
-      {/* A rank against filtered counts would compare unlike things, so it is left out. */}
-      {!trafficOnly && !filtered && (
+      {/* A rank against filtered counts would compare unlike things, so it is left out. A place
+          has no rank, since its headline is not the entry count the rank compares. */}
+      {road && !trafficOnly && !filtered && (
         <div className="mt-1.5 text-sm text-muted-foreground">
           {rankLine(total, counts, address.kind)}
         </div>

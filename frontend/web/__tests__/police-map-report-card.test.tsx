@@ -36,7 +36,12 @@ function summary(extra: Partial<PinSummary> = {}): PinSummary {
   }
 }
 
-function card(place: Address, state: DataState<PlaceCard>, filtered: FilteredCard | null = null) {
+function card(
+  place: Address,
+  state: DataState<PlaceCard>,
+  filtered: FilteredCard | null = null,
+  counts: number[] = [],
+) {
   render(
     <ReportCard
       address={place}
@@ -44,7 +49,7 @@ function card(place: Address, state: DataState<PlaceCard>, filtered: FilteredCar
       onStreet={[]}
       onChoose={() => {}}
       state={state}
-      counts={[]}
+      counts={counts}
       year="2026"
       since="2026-01-01"
       onClose={() => {}}
@@ -106,5 +111,21 @@ describe('a place card headline', () => {
     card(address('main-st', { kind: 'road', count: 12 }), READY)
 
     expect(headline()).toBe('12 log entries on this street')
+  })
+})
+
+describe('the rank line', () => {
+  const COUNTS = [900, 400, 120, 50]
+
+  it('is left off a place, whose headline is not the entry count it would rank', () => {
+    card(FORD, READY, null, COUNTS)
+
+    expect(document.body).not.toHaveTextContent(/busiest|Quieter than/)
+  })
+
+  it('stays on a street, which ranks the entries its headline counts', () => {
+    card(address('main-st', { kind: 'road', count: 400 }), READY, null, COUNTS)
+
+    expect(document.body).toHaveTextContent('2nd busiest of 4 streets in Lebanon')
   })
 })

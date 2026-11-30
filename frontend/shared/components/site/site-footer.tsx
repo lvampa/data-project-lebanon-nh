@@ -36,7 +36,7 @@ function Column({ title, items }: { title: string; items: NavItem[] }) {
 
 export function SiteFooter() {
   return (
-    <footer className="bg-brand text-brand-foreground">
+    <footer className="mt-16 bg-brand text-brand-foreground md:mt-24">
       <section
         aria-labelledby="footer-callout-heading"
         className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 md:px-8 md:py-24"

@@ -14,7 +14,7 @@ export default function StaffPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-2">City Staff</h1>
+      <h1 className="text-display-2 mb-2">City Staff</h1>
       <p className="text-sm text-muted-foreground mb-6">
         {staff.length} staff members · {departments.join(', ')}
       </p>

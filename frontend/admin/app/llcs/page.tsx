@@ -32,7 +32,7 @@ export default async function LlcsPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">LLC Ownership ({data.total})</h1>
+      <h1 className="text-display-2 mb-4">LLC Ownership ({data.total})</h1>
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>

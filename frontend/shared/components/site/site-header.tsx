@@ -35,6 +35,21 @@ function Brand() {
   )
 }
 
+// The mark and the name, so a phone visitor knows the site at a glance.
+function PhoneBrand({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link
+      href="/"
+      aria-label="Lebanon Data Project home"
+      onClick={onClick}
+      className="flex items-center gap-2 text-foreground"
+    >
+      <LogoMark size={28} strokeWidth={6} />
+      <span className="text-sm font-semibold whitespace-nowrap">Lebanon Data Project</span>
+    </Link>
+  )
+}
+
 export function SiteHeader() {
   const pathname = usePathname() ?? '/'
   const hidden = useHideOnScroll()
@@ -60,9 +75,7 @@ export function SiteHeader() {
           >
             <Menu className="size-[22px]" />
           </SheetTrigger>
-          <Link href="/" aria-label="Lebanon Data Project home" className="text-foreground">
-            <LogoMark size={36} strokeWidth={6} />
-          </Link>
+          <PhoneBrand />
           <Link
             href={SUPPORT_HREF}
             className={supportClass + ' h-9 justify-self-end px-3.5 text-sm'}
@@ -132,14 +145,7 @@ export function SiteHeader() {
           >
             <X className="size-[22px]" />
           </SheetClose>
-          <Link
-            href="/"
-            aria-label="Lebanon Data Project home"
-            onClick={() => setMenuOpen(false)}
-            className="text-foreground"
-          >
-            <LogoMark size={36} strokeWidth={6} />
-          </Link>
+          <PhoneBrand onClick={() => setMenuOpen(false)} />
           <span aria-hidden />
         </div>
         <nav aria-label="Main" className="flex flex-col pt-2">

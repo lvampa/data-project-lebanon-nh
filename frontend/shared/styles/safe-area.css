@@ -1,0 +1,5 @@
+/* Bottom padding of a panel that reaches the screen edge: the usual 20px plus the home
+   indicator's inset on a phone, which is 0 elsewhere. */
+@utility pb-safe {
+  padding-bottom: calc(var(--spacing) * 5 + env(safe-area-inset-bottom));
+}

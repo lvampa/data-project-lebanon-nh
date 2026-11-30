@@ -170,7 +170,7 @@ function FilterSheet({
       <SheetTrigger className={`${CHIP} md:hidden`}>{trigger}</SheetTrigger>
       <SheetContent
         side="right"
-        className="gap-3.5 bg-background px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 data-[side=right]:w-5/6 md:hidden [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
+        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
       >
         <SheetTitle className="text-display-3">Filters</SheetTitle>
         {children}

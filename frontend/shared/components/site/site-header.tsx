@@ -174,10 +174,7 @@ export function SiteHeader() {
             )
           })}
         </nav>
-        <div
-          className="mt-auto p-5"
-          style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
-        >
+        <div className="mt-auto px-5 pt-5 pb-safe">
           <Link
             href={SUPPORT_HREF}
             onClick={() => setMenuOpen(false)}

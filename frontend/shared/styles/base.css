@@ -4,6 +4,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Set here, not on :root, because next/font defines --font-sans on <body>. */
+    --font-display: var(--font-sans);
   }
   html {
     @apply font-sans;

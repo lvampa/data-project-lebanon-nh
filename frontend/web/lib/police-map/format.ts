@@ -6,6 +6,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const ONE_OF: Record<string, string> = {
   'log entries': 'log entry',
   incidents: 'incident',
+  calls: 'call',
+  entries: 'entry',
   'traffic stops and calls': 'traffic stop or call',
   alarms: 'alarm',
 }

@@ -1,4 +1,5 @@
 import type { WeekFlag } from '@/lib/police-views/findings'
+import { entryWord } from '@/lib/police-map/format'
 import { weekNote, weekRangeLabel, weekStart } from './weeks'
 
 // A card with fewer entries than weeks draws on half the shared scale, so its bars are not a
@@ -47,9 +48,7 @@ export function WeekBars({
               backgroundColor: 'var(--chart-ink)',
             }}
             data-tip-title={`Week of ${weekStart(since, first + week)}`}
-            data-tip={[`${value.toLocaleString('en-US')} ${noun}`, weekNote(flags[week])]
-              .filter(Boolean)
-              .join('\n')}
+            data-tip={[entryWord(value, noun), weekNote(flags[week])].filter(Boolean).join('\n')}
           />
         ))}
       </div>

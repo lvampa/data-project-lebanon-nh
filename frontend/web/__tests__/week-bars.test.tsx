@@ -66,7 +66,8 @@ describe('WeekBars scale', () => {
     expect(none.style.minHeight).toBe('')
     expect(one.style.minHeight).toBe('2px')
     expect(many.style.minHeight).toBe('2px')
-    expect(one).toHaveAttribute('data-tip', '1 calls')
+    expect(one).toHaveAttribute('data-tip', '1 call')
+    expect(many).toHaveAttribute('data-tip', '400 calls')
   })
 })
 

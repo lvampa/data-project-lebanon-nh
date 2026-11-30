@@ -9,17 +9,22 @@ export type DataState<T> =
   | { status: 'error'; retry: () => void }
   | { status: 'ready'; data: T; reload: () => void }
 
-// Each file is fetched once per page load, so moving between pages does not download and parse
-// it again. A failed fetch is dropped, so Try again asks the host again.
-const loads = new Map<string, Promise<unknown>>()
+// Each file is fetched once per page load for each schema that reads it, so moving between
+// pages does not download and parse it again, and a caller's own schema is always applied. A
+// failed fetch is dropped, so Try again asks the host again.
+const NO_SCHEMA = {}
+const loads = new Map<string, Map<object, Promise<unknown>>>()
 
 function loadOnce<T>(filename: string, schema?: z.ZodMiniType<T>): Promise<T> {
-  let load = loads.get(filename) as Promise<T> | undefined
+  const bySchema = loads.get(filename) ?? new Map<object, Promise<unknown>>()
+  loads.set(filename, bySchema)
+  const key = schema ?? NO_SCHEMA
+  let load = bySchema.get(key) as Promise<T> | undefined
   if (!load) {
     // The load is shared, so no single page's unmount can abort it.
     load = fetchDataFile<T>(filename, { schema })
-    loads.set(filename, load)
-    load.catch(() => loads.delete(filename))
+    bySchema.set(key, load)
+    load.catch(() => bySchema.delete(key))
   }
   return load
 }

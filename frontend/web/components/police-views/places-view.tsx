@@ -74,7 +74,7 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
       )}
       <p className="mt-3.5 text-sm text-muted-foreground">
         Night is 7pm to 7am. Striped weeks are missing some logs. The station is left out because
-        the log files reports taken there under the station, not where they happened.
+        reports taken there are logged at the station, not where they happened.
       </p>
     </section>
   )

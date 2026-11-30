@@ -89,7 +89,7 @@ It also names the officer on every entry, where `incidents.json` holds only the 
 - **Places has one fixed lens: calls from the public about something at a place.**
   That is the "Incidents" kind, started by a caller, at a place and not a road.
   False alarms are shown apart on each card and are never in the rank.
-  The police station is left out, because the log files reports taken at the station there, not where they happened.
+  The police station is left out, because reports taken there are logged at the station, not where they happened.
   It is matched by its pin id, so a rename of its normalized address would bring it back; that is a known risk.
   Its count was 1,217, made of 602 walk-ins and 615 calls.
   The kind chips step aside on this tab.

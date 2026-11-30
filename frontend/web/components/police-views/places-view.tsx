@@ -106,7 +106,7 @@ function PlaceTile({
   const name = pinName(address)
   const [top] = topOf(t.types, 1)
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-sm">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-md">
       <div className="flex items-baseline justify-between">
         <span className="font-mono text-xs text-muted-foreground">#{rank}</span>
         <b

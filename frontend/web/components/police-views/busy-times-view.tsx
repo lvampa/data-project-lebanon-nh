@@ -48,7 +48,7 @@ const MONTHS = [
 const ROW_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const HEAT_STEPS = 4
 
-const BOX = 'rounded-lg border border-border bg-card p-5 shadow-sm'
+const BOX = 'rounded-lg border border-border bg-card p-5 shadow-md'
 const FINDING = 'mb-3.5 text-lg [&_b]:font-semibold [&_b]:text-highlight'
 
 export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) {

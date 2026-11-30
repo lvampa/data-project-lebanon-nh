@@ -43,7 +43,7 @@ const PoliceMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="police-map-stage place-items-center rounded-lg border text-sm text-muted-foreground">
+      <div className="police-map-stage place-items-center rounded-lg border text-sm shadow-sm text-muted-foreground">
         Loading the map…
       </div>
     ),

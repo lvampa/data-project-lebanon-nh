@@ -108,7 +108,7 @@ function RoadTile({
   onShow: (id: string) => void
 }) {
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-sm">
       <Header rank={rank} total={road.total} />
       <h3 className="mt-2 font-semibold leading-tight">{road.name}</h3>
       <WeekBars

@@ -104,7 +104,7 @@ function OfficerCard({
   const started = Math.round((100 * t.initiated) / t.n)
   const scene = typical(t.scenes)
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-sm">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-semibold leading-tight">{name}</h3>
         <b

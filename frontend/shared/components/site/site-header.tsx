@@ -14,26 +14,22 @@ const supportClass =
   'inline-flex items-center justify-center rounded-full bg-highlight text-highlight-foreground font-semibold ' +
   'transition-colors hover:bg-highlight/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
-function Brand({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+// The phone header and the menu's top bar share it, so the logo does not move when the menu opens.
+const phoneBar = 'grid h-16 grid-cols-[1fr_auto_1fr] items-center px-5'
+
+function Brand() {
   return (
     <Link
       href="/"
-      onClick={onNavigate}
       aria-label="Lebanon Data Project home"
       className="flex items-center gap-3 text-foreground"
     >
-      <LogoMark size={compact ? 36 : 44} strokeWidth={compact ? 6 : 5.2} />
+      <LogoMark size={44} strokeWidth={5.2} />
       <span className="flex flex-col">
-        <span
-          className={compact ? 'text-base font-semibold' : 'text-lg leading-[22px] font-semibold'}
-        >
-          Lebanon Data Project
+        <span className="text-lg leading-[22px] font-semibold">Lebanon Data Project</span>
+        <span className="font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          Lebanon, NH · public records
         </span>
-        {!compact && (
-          <span className="font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            Lebanon, NH · public records
-          </span>
-        )}
       </span>
     </Link>
   )
@@ -55,7 +51,7 @@ export function SiteHeader() {
           (hidden && !menuOpen ? '-translate-y-full' : 'translate-y-0')
         }
       >
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-5 md:hidden">
+        <div className={phoneBar + ' mx-auto max-w-7xl md:hidden'}>
           <SheetTrigger
             aria-label="Open menu"
             aria-expanded={menuOpen}
@@ -129,14 +125,22 @@ export function SiteHeader() {
         className="gap-0 border-r-0 bg-background md:hidden data-[side=left]:w-full data-[side=left]:sm:max-w-none"
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
-        <div className="flex h-16 items-center gap-2.5 px-5">
+        <div className={phoneBar}>
           <SheetClose
             aria-label="Close menu"
-            className="-ml-2 inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-accent"
+            className="-ml-2 inline-flex size-11 items-center justify-center justify-self-start rounded-full text-foreground hover:bg-accent"
           >
             <X className="size-[22px]" />
           </SheetClose>
-          <Brand compact onNavigate={() => setMenuOpen(false)} />
+          <Link
+            href="/"
+            aria-label="Lebanon Data Project home"
+            onClick={() => setMenuOpen(false)}
+            className="text-foreground"
+          >
+            <LogoMark size={36} strokeWidth={6} />
+          </Link>
+          <span aria-hidden />
         </div>
         <nav aria-label="Main" className="flex flex-col pt-2">
           {NAV_ITEMS.map((item) => {

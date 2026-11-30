@@ -117,6 +117,25 @@ describe('SiteHeader', () => {
     expect(opener).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('centers the logo in the phone menu, linked home, with the close button on the left', async () => {
+    const user = userEvent.setup()
+    render(<SiteHeader />)
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
+
+    const bar = menu.getByRole('button', { name: 'Close menu' }).parentElement!
+    expect(bar).toHaveClass('grid', 'h-16', 'px-5')
+    expect([...bar.children].map((child) => child.getAttribute('aria-label') ?? '')).toEqual([
+      'Close menu',
+      'Lebanon Data Project home',
+      '',
+    ])
+    expect(menu.getByRole('link', { name: 'Lebanon Data Project home' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
   it('closes the phone menu with its close button', async () => {
     const user = userEvent.setup()
     render(<SiteHeader />)

@@ -19,9 +19,6 @@ interface Props {
   onShow: (officer: string) => void
 }
 
-// An officer with fewer entries than this is more likely a log slip than a beat.
-const MIN_ENTRIES = 25
-
 type Sort = 'count' | 'name'
 
 export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onShow }: Props) {
@@ -39,12 +36,9 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
   }, [activity, kept, unnamed])
 
   const nameOf = (officer: number) => activity.officers[officer] ?? ''
-  const few = [...officers.values()].filter((t) => t.n < MIN_ENTRIES)
-  const shown = [...officers]
-    .filter(([, t]) => t.n >= MIN_ENTRIES)
-    .sort(([a, ta], [b, tb]) =>
-      sort === 'name' ? nameOf(a).localeCompare(nameOf(b)) : tb.n - ta.n || a - b,
-    )
+  const shown = [...officers].sort(([a, ta], [b, tb]) =>
+    sort === 'name' ? nameOf(a).localeCompare(nameOf(b)) : tb.n - ta.n || a - b,
+  )
 
   return (
     <section aria-labelledby="officers-heading">
@@ -54,13 +48,8 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
             Who handled the activity
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {shown.length} officers with {MIN_ENTRIES} or more {noun} in {rangeLabel}.{' '}
-            {leftOutLine(
-              leftOut,
-              few.length,
-              few.reduce((sum, t) => sum + t.n, 0),
-              MIN_ENTRIES,
-            )}
+            {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}
+            {rangeLabel}. {leftOutLine(leftOut)}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">{coverage}</p>
         </div>

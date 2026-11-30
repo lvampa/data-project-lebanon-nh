@@ -82,7 +82,7 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
         <div
           role="group"
           aria-label="Kind of activity"
-          className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 md:flex-none"
+          className="flex min-w-0 flex-1 flex-wrap gap-1.5 md:flex-none"
         >
           {KINDS.map((kind) => (
             <button

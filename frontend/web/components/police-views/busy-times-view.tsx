@@ -280,14 +280,16 @@ function WeeklyChart({
   )
 }
 
-// A label in the middle of a sentence: "Welfare check" becomes "welfare check".
-function inSentence(label: string): string {
-  return label.charAt(0).toLowerCase() + label.slice(1)
-}
+const NOT_A_PLAIN_NOUN =
+  /,|\b(a|an|the|for|about|or|of|to|and|with)\b|^something\b|^\w+ing\b|person$|(s|x|z|ch|sh)$/i
 
-// The labels are noun phrases, so a trailing s, but not ss or us, is a plural: "Alarms".
-function isPlural(label: string): boolean {
-  return /[^su]s$/i.test(label)
+// The kind of call as the subject of a sentence: "welfare checks". A label that would not
+// pluralize cleanly, such as "Business check, after hours", reads "calls for ..." instead.
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+function kindOfCalls(label: string): string {
+  const lower = label.charAt(0).toLowerCase() + label.slice(1)
+  return NOT_A_PLAIN_NOUN.test(lower) ? `calls for ${lower}` : `${lower}s`
 }
 
 export function StayChart({ rows, calls }: { rows: StayRow[]; calls: number[] }) {
@@ -303,14 +305,13 @@ export function StayChart({ rows, calls }: { rows: StayRow[]; calls: number[] })
         Police typically spend <b>{overall} minutes</b> at a call.{' '}
         {rows.length === 1 ? (
           <>
-            The most common kind of call, {inSentence(longest.label)}, takes about {longest.typical}{' '}
-            minutes.
+            {capitalized(kindOfCalls(longest.label))}, the most common kind of call, take about{' '}
+            {longest.typical} minutes.
           </>
         ) : (
           <>
-            Of the {rows.length} most common kinds of call, {inSentence(longest.label)}{' '}
-            {isPlural(longest.label) ? 'take' : 'takes'} the longest, about {longest.typical}{' '}
-            minutes, and {inSentence(shortest.label)} {isPlural(shortest.label) ? 'are' : 'is'} the
+            Of the {rows.length} most common kinds of call, {kindOfCalls(longest.label)} take the
+            longest, about {longest.typical} minutes, and {kindOfCalls(shortest.label)} are the
             quickest, about {shortest.typical}.
           </>
         )}

@@ -16,19 +16,27 @@ const row = (label: string, typical: number): StayRow => ({
 const CALLS = new Array(30).fill(24)
 
 describe('StayChart', () => {
-  it('names the longest and the quickest kinds of call', () => {
+  it('names the longest and the quickest kinds of call in the plural', () => {
     render(<StayChart rows={[row('Welfare check', 40), row('Traffic stop', 8)]} calls={CALLS} />)
 
     expect(screen.getByText(/Police typically spend/)).toHaveTextContent(
-      'Police typically spend 24 minutes at a call. Of the 2 most common kinds of call, welfare check takes the longest, about 40 minutes, and traffic stop is the quickest, about 8.',
+      'Police typically spend 24 minutes at a call. Of the 2 most common kinds of call, welfare checks take the longest, about 40 minutes, and traffic stops are the quickest, about 8.',
     )
   })
 
-  it('agrees the verb with a plural label', () => {
-    render(<StayChart rows={[row('Fire alarms', 30), row('Arrest', 5)]} calls={CALLS} />)
+  it.each([
+    ['Business check, after hours', 'calls for business check, after hours'],
+    ['Fire alarms', 'calls for fire alarms'],
+    ['Helping a driver', 'calls for helping a driver'],
+    ['Something suspicious', 'calls for something suspicious'],
+    ['Unwanted person', 'calls for unwanted person'],
+    ['Search', 'calls for search'],
+    ['Arrest', 'arrests'],
+  ])('writes the label %s as "%s"', (label, written) => {
+    render(<StayChart rows={[row(label, 30), row('Traffic stop', 5)]} calls={CALLS} />)
 
     expect(screen.getByText(/Police typically spend/)).toHaveTextContent(
-      'fire alarms take the longest, about 30 minutes, and arrest is the quickest',
+      `${written} take the longest, about 30 minutes, and traffic stops are the quickest`,
     )
   })
 
@@ -36,7 +44,7 @@ describe('StayChart', () => {
     render(<StayChart rows={[row('Welfare check', 40)]} calls={CALLS} />)
 
     expect(screen.getByText(/Police typically spend/)).toHaveTextContent(
-      'The most common kind of call, welfare check, takes about 40 minutes.',
+      'Welfare checks, the most common kind of call, take about 40 minutes.',
     )
   })
 

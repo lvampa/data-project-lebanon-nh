@@ -5,7 +5,7 @@ import { nameOf, streetOf } from '@/lib/police-map/format'
 import { pinName } from '@/lib/police-map/map-style'
 import type { Activity } from '@/lib/police-views/activity'
 import { tally, topOf, type Tally } from '@/lib/police-views/counts'
-import { type Filters } from '@/lib/police-views/filters'
+import { PLACE_NOUN, type Filters } from '@/lib/police-views/filters'
 import type { WeekRange } from '@/lib/police-views/findings'
 import type { Address } from '@/lib/types'
 import { HourStrip } from './hour-strip'
@@ -35,7 +35,7 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
     <section aria-labelledby="places-heading">
       <div className="mb-3.5">
         <h2 id="places-heading" className="text-display-3">
-          Places police were called to most
+          Places with the most incidents and alarms
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Incidents at the place, whoever started them, and every alarm, false or not. Leaves out
@@ -45,7 +45,7 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
 
       {ranked.length === 0 ? (
         <p className="text-muted-foreground">
-          No calls match these filters. Try a wider date range.
+          No incidents or alarms match these filters. Try a wider date range.
         </p>
       ) : (
         <ol className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
@@ -116,7 +116,7 @@ function PlaceTile({
         max={weekMax}
         flags={range.flags}
         since={since}
-        noun="calls"
+        noun={PLACE_NOUN}
       />
       <HourStrip hours={t.hours} compact />
       <div className="mt-2.5 grid gap-0.5 text-sm text-muted-foreground">

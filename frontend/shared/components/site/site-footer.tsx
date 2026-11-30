@@ -61,8 +61,8 @@ export function SiteFooter() {
               <span className="text-[17px] font-semibold">Lebanon Data Project</span>
             </div>
             <p className="max-w-[360px] text-[15px] leading-[22px] text-brand-foreground/70">
-              Public records from Lebanon, New Hampshire, gathered in one place and linked back to
-              every original source.
+              Lebanon Data Project is an independent, nonpartisan project making Lebanon&apos;s
+              public records easy to read.
             </p>
           </div>
           <Column title="Explore" items={NAV_ITEMS} />

@@ -106,7 +106,7 @@ It also names the officer on every entry, where `incidents.json` holds only the 
   A week with under half the typical activity is missing logs, and the current week is still filling in.
   Neither counts as the busiest week.
 - **Officers are shown descriptively.**
-  A card shows the officer's entries, how many they started themselves, the hours they work, what they handle most and their typical time on scene.
+  A card shows the officer's entries, how many were self-initiated and how many dispatched, their busy times, what they handle most and their typical time on scene.
   The only sorts are most entries and A to Z.
   Entries with no officer, about a fifth, are left out and the page says how many.
   "See on the map" filters every tab to that officer.

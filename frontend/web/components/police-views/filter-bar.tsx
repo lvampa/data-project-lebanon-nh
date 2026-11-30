@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { useCloseAtDesktop } from '@project/ui/lib/use-close-at-desktop'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@project/ui/components/ui/sheet'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { categoryOf } from '@/lib/police-map/categories'
@@ -33,6 +34,7 @@ const SELECT =
 
 export function FilterBar({ filters, onChange, count, lens, roadsKind, showOfficer }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
+  useCloseAtDesktop(sheetOpen, () => setSheetOpen(false))
   const set = (change: Partial<Filters>) => onChange({ ...filters, ...change })
   const hidden = sheetFilterCount(filters)
 

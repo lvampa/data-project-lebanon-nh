@@ -1,0 +1,15 @@
+import { useEffect } from 'react'
+
+const DESKTOP = '(min-width: 768px)'
+
+// A sheet is for phones. When the window grows to the desktop layout, which hides the sheet,
+// close it, so its backdrop, scroll lock and focus trap do not stay behind a hidden panel.
+export function useCloseAtDesktop(open: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!open || typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(DESKTOP)
+    const onChange = (event: MediaQueryListEvent) => event.matches && close()
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [open, close])
+}

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
 import { SiteHeader } from '@project/ui/components/site/site-header'
@@ -168,5 +168,27 @@ describe('SiteHeader', () => {
     rerender(<SiteHeader />)
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('the phone menu when the window widens', () => {
+  it('closes at the desktop width, so no backdrop or focus trap stays behind', async () => {
+    const listeners = new Set<(event: { matches: boolean }) => void>()
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.delete(listener),
+    }))
+    const user = userEvent.setup()
+    render(<SiteHeader />)
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await screen.findByRole('dialog', { name: 'Menu' })
+
+    act(() => listeners.forEach((listener) => listener({ matches: true })))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    vi.unstubAllGlobals()
   })
 })

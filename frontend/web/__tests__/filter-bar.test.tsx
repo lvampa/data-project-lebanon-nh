@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FilterBar } from '@/components/police-views/filter-bar'
 import { DEFAULT_FILTERS } from '@/lib/police-views/filters'
@@ -66,5 +66,27 @@ describe('the phone filter sheet', () => {
 
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_FILTERS, kind: 'traffic' })
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+  })
+})
+
+describe('the phone filter sheet when the window widens', () => {
+  it('closes at the desktop width, so no backdrop or focus trap stays behind', async () => {
+    const listeners = new Set<(event: { matches: boolean }) => void>()
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.delete(listener),
+    }))
+    const user = userEvent.setup()
+    bar()
+    await user.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    await screen.findByRole('dialog', { name: 'Filters' })
+
+    act(() => listeners.forEach((listener) => listener({ matches: true })))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    vi.unstubAllGlobals()
   })
 })

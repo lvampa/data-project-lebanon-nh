@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
+import { useCloseAtDesktop } from '../../lib/use-close-at-desktop'
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../ui/sheet'
 import { ComingSoon, ComingSoonInNav } from './coming-soon'
 import { LogoMark } from './logo-mark'
@@ -57,6 +58,7 @@ export function SiteHeader() {
   const [menuPath, setMenuPath] = useState<string | null>(null)
   const menuOpen = menuPath === pathname
   const setMenuOpen = (open: boolean) => setMenuPath(open ? pathname : null)
+  useCloseAtDesktop(menuOpen, () => setMenuPath(null))
 
   return (
     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

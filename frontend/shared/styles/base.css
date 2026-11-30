@@ -10,4 +10,18 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind v4 no longer gives buttons a pointer. Utilities such as cursor-default still win. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input:is([type='checkbox'], [type='radio'], [type='submit'], [type='button']):not(:disabled) {
+    cursor: pointer;
+  }
+  :is(button, select, input):disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }

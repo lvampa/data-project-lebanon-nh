@@ -3,41 +3,24 @@ import { pinTotal } from '@/lib/police-map/map-style'
 import type { Address } from '@/lib/types'
 import { explicitRouteKey, roadKey, routeKey } from './route'
 
-export const ROADS_MODES = [
-  { id: 'roads', label: 'Roads' },
-  { id: 'crossings', label: 'Crossings' },
-] as const
-export type RoadsMode = (typeof ROADS_MODES)[number]['id']
-
-// One thing that counts at a road's crossings line: a crossing with another road, or a point on
-// the road such as an exit.
-export interface RoadCrossing {
-  // The pin that holds it.
-  id: string
-  // The other road, or the point, such as "Exit 17".
-  other: string
-  n: number
-}
-
 export interface Road {
   name: string
-  // The number on the map for the road: its own pin and the places listed on it, or, with no
-  // pin of its own, what its crossings add up to.
-  headline: number
-  hasOwnPin: boolean
-  // What counts at its crossings and points, each also counted on the other road.
-  atCrossings: number
+  // The entries on the road, the places listed on it and every crossing and point on it. A
+  // crossing counts toward both of its roads.
+  total: number
+  // The same things, by week.
   weeks: number[]
-  // Busiest first.
-  crossings: RoadCrossing[]
   // The pin "Show on the map" opens: the road's own, or its busiest crossing.
   showId: string
 }
 
-export interface Crossing {
+// One thing that counts toward a road besides its own pin: a crossing with another road, or a
+// point on the road such as an exit.
+interface Item {
+  // The pin that holds it.
   id: string
-  name: string
-  roads: [string, string]
+  // The other road, or the point, such as "Exit 17".
+  other: string
   n: number
   weeks: number[]
 }
@@ -111,17 +94,14 @@ function addWeeks(into: number[], weeks: number[]): number[] {
 interface Acc {
   name: string
   own: { id: string; n: number; weeks: number[] } | null
-  items: (RoadCrossing & { weeks: number[] })[]
+  items: Item[]
 }
 
-// A road's number is the map's number for it. What happens where it meets another road is
-// counted on its own line, and a crossing counts on both of its roads. `addresses` carry the
+// A road's total is its own pin, the places listed on it and every crossing on it, and a
+// crossing counts on both of its roads. The roads come busiest first. `addresses` carry the
 // counts the filters keep, as the map's do, and `weeks` has each pin's entries by week, keyed
 // by index into `addresses`. A pin with nothing to show is left out, as on the map.
-export function buildRoads(
-  addresses: Address[],
-  weeks: Map<number, number[]>,
-): { roads: Road[]; crossings: Crossing[] } {
+export function buildRoads(addresses: Address[], weeks: Map<number, number[]>): Road[] {
   const listedOn = hiddenCallsByStreet(addresses)
   const pins = addresses.flatMap((address, index) => {
     const n = pinTotal(address, listedOn)
@@ -168,24 +148,8 @@ export function buildRoads(
     }
   }
 
-  const crossings = new Map<string, Crossing>()
   const cross = (pin: (typeof pins)[number], a: string, b: string) => {
-    const [first, second] = [roadFor(a).name, roadFor(b).name].sort((x, y) => x.localeCompare(y))
-    const key = `${keyOf(first)}|${keyOf(second)}`
-    const known = crossings.get(key)
-    if (known) {
-      known.id = known.n >= pin.n ? known.id : pin.id
-      known.n += pin.n
-      known.weeks = addWeeks(known.weeks, pin.weeks)
-    } else {
-      crossings.set(key, {
-        id: pin.id,
-        name: `${first} and ${second}`,
-        roads: [first, second],
-        n: pin.n,
-        weeks: [...pin.weeks],
-      })
-    }
+    const [first, second] = [roadFor(a).name, roadFor(b).name]
     for (const [road, other] of [
       [first, second],
       [second, first],
@@ -236,35 +200,22 @@ export function buildRoads(
 
   const result = [...roads.values()].map((road): Road => {
     const items = mergeItems(road.items)
-    const atCrossings = items.reduce((sum, item) => sum + item.n, 0)
     const own = road.own
+    const atCrossings = items.reduce((sum, item) => sum + item.n, 0)
     return {
       name: road.name,
-      headline: own ? own.n : atCrossings,
-      hasOwnPin: own !== null,
-      atCrossings,
-      weeks: own
-        ? own.weeks
-        : items.reduce((sum, item) => addWeeks(sum, item.weeks), [] as number[]),
-      crossings: items.map(({ id, other, n }) => ({ id, other, n })),
+      total: (own?.n ?? 0) + atCrossings,
+      weeks: items.reduce((sum, item) => addWeeks(sum, item.weeks), own?.weeks ?? []),
       showId: own?.id ?? items[0].id,
     }
   })
-  // The map's number leads each card, but a road is ranked by all of its activity, so a highway
-  // whose entries are mostly at its exits and crossings is not buried.
-  // With no pin of its own the headline already is its crossings.
-  const activity = (road: Road) =>
-    road.hasOwnPin ? road.headline + road.atCrossings : road.headline
-  result.sort((a, b) => activity(b) - activity(a) || a.name.localeCompare(b.name))
-  const crossingList = [...crossings.values()].sort(
-    (a, b) => b.n - a.n || a.name.localeCompare(b.name),
-  )
-  return { roads: result, crossings: crossingList }
+  result.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+  return result
 }
 
 // One row for each other road or point, busiest first. Spellings of one crossing on a road add up.
-function mergeItems(items: (RoadCrossing & { weeks: number[] })[]) {
-  const byOther = new Map<string, RoadCrossing & { weeks: number[] }>()
+function mergeItems(items: Item[]) {
+  const byOther = new Map<string, Item>()
   for (const item of items) {
     const known = byOther.get(item.other)
     if (known) {

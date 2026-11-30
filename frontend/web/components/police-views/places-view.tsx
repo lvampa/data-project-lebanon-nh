@@ -1,6 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { Tabs } from '@project/ui/components/ui/tabs'
+import { useMemo } from 'react'
 import { TypeLabel } from '@/components/police-map/labels'
 import { alarmsLine, nameOf, streetOf } from '@/lib/police-map/format'
 import { pinName } from '@/lib/police-map/map-style'
@@ -25,51 +24,28 @@ interface Props {
 }
 
 const SHOWN = 60
-// "Most at night" only ranks places with enough calls for a share to mean something.
-const MIN_FOR_SHARE = 20
-
-type Sort = 'count' | 'night'
 
 export function PlacesView({ addresses, activity, kept, filters, range, onShow }: Props) {
-  const [sort, setSort] = useState<Sort>('count')
   const places = useMemo(() => tally(activity, kept, (i) => activity.pin[i]), [activity, kept])
   const alarms = useMemo(
     () => alarmsByPin(activity, addresses, filters),
     [activity, addresses, filters],
   )
 
-  const ranked = [...places]
-    .filter(([, t]) => sort === 'count' || t.n >= MIN_FOR_SHARE)
-    .sort(([a, ta], [b, tb]) =>
-      sort === 'count'
-        ? tb.n - ta.n || a - b
-        : tb.night / tb.n - ta.night / ta.n || tb.n - ta.n || a - b,
-    )
-    .slice(0, SHOWN)
+  const ranked = [...places].sort(([a, ta], [b, tb]) => tb.n - ta.n || a - b).slice(0, SHOWN)
   // One scale for every card, so the bars compare across places.
   const weekMax = Math.max(1, ...ranked.flatMap(([, t]) => t.weeks.slice(range.first)))
 
   return (
     <section aria-labelledby="places-heading">
-      <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2.5">
-        <div>
-          <h2 id="places-heading" className="text-display-3">
-            Places police were called to most
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Calls from the public about something at the place. Leaves out alarms, traffic stops,
-            officer patrols and checks, and the police station.
-          </p>
-        </div>
-        <Tabs
-          variant="pill"
-          items={[
-            { id: 'count', label: 'Most calls' },
-            { id: 'night', label: 'Most at night' },
-          ]}
-          value={sort}
-          onChange={(id) => setSort(id as Sort)}
-        />
+      <div className="mb-3.5">
+        <h2 id="places-heading" className="text-display-3">
+          Places police were called to most
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Calls from the public about something at the place. Leaves out alarms, traffic stops,
+          officer patrols and checks, and the police station.
+        </p>
       </div>
 
       {ranked.length === 0 ? (
@@ -97,10 +73,9 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
         </ol>
       )}
       <p className="mt-3.5 text-sm text-muted-foreground">
-        Each card uses the same scale, so you can compare them. Night is 7pm to 7am, and Most at
-        night only ranks places with {MIN_FOR_SHARE} calls or more. Striped weeks are missing some
-        logs. The station is left out because the log files reports taken there under the station,
-        not where they happened.
+        Each card uses the same scale, so you can compare them. Night is 7pm to 7am. Striped weeks
+        are missing some logs. The station is left out because the log files reports taken there
+        under the station, not where they happened.
       </p>
     </section>
   )

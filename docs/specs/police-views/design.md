@@ -76,18 +76,18 @@ It also names the officer on every entry, where `incidents.json` holds only the 
   `activity.json` loads the first time someone changes a filter or opens another tab.
 - **The map's style does not change.**
   Filtered counts go into the live map as `Address` rows with new `count` and `traffic_count`, so pins, groups, hidden places and "traffic nearby" keep working as they do.
-  `traffic_count` counts only kept traffic, so under "About a place" or "Alarms" it is 0 and no place turns into "traffic nearby".
+  `traffic_count` counts only kept traffic, so under "Incidents" or "Alarms" it is 0 and no place turns into "traffic nearby".
   A pin a filter empties leaves the map, unless hidden places with activity ride on it.
   The map updates its pin source in place instead of being rebuilt on every change.
   The selection, the hash and the search keep the year's rows, so a filter change never flies the map, and a card hides its rank while filters are on.
-- **One kind at a time:** All activity, About a place, Traffic and Alarms.
+- **One kind at a time:** All activity, Incidents, Traffic and Alarms.
   "All activity" keeps the map's rule that traffic counts on the road, not the business beside it.
   With Traffic chosen, a place shows its traffic as "traffic stops and calls nearby", as today.
 - **"Activity" and "log entries", not "calls".**
   Officers start about half the entries themselves, such as patrols, checks and stops.
   "Calls" is kept for calls from the public, on Places and for the time to arrive.
 - **Places has one fixed lens: calls from the public about something at a place.**
-  That is the "about a place" kind, started by a caller, at a place and not a road.
+  That is the "Incidents" kind, started by a caller, at a place and not a road.
   False alarms are shown apart on each card and are never in the rank.
   The police station is left out, because the log files reports taken at the station there, not where they happened.
   It is matched by its pin id, so a rename of its normalized address would bring it back; that is a known risk.

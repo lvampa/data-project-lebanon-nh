@@ -18,6 +18,8 @@ const PLAIN_TYPES: Record<string, string> = {
   'Suspicious Motor Vehicle': 'Suspicious vehicle',
   'Unwanted Subject': 'Unwanted person',
   'Request Info All Others': 'Request for information',
+  // A proper noun, so sentence case would lowercase it.
+  'Assist Department for Children and Families': 'Assist Department for Children and Families',
 }
 
 // [what to show, what it means]
@@ -42,11 +44,39 @@ function lookup<T>(table: Record<string, T>, key: string): T | undefined {
   return found === undefined ? undefined : table[found]
 }
 
-// An incident type in plain words. One with no plain label is the log's own text, with only
-// the first letter capitalized instead of the whole thing.
+// Acronyms the log writes in capitals that stay capitals when the rest of the text is lowercased.
+const ACRONYMS = new Set([
+  'ATV',
+  'CPR',
+  'DCF',
+  'DOA',
+  'DUI',
+  'DWI',
+  'EMS',
+  'FD',
+  'MV',
+  'MVA',
+  'PD',
+  'VIN',
+])
+
+// The log's own text, in sentence case. A word in capitals inside mixed-case text is an
+// acronym and stays. In text that is all capitals only the known acronyms stay.
+function sentenceCase(type: string): string {
+  const shouting = type === type.toUpperCase()
+  const words = type.split(/([\s/-]+)/).map((word) => {
+    const isAcronym = shouting ? ACRONYMS.has(word) : /^[A-Z]{2,}$/.test(word)
+    return isAcronym ? word : word.toLowerCase()
+  })
+  const text = words.join('')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+// An incident type in plain words. One with no plain label is the log's own text in sentence
+// case, instead of all capitals.
 export function plainType(type: string | null): string {
   if (!type) return 'Unknown'
-  return lookup(PLAIN_TYPES, type) ?? type.charAt(0) + type.slice(1).toLowerCase()
+  return lookup(PLAIN_TYPES, type) ?? sentenceCase(type)
 }
 
 export interface OutcomeLabel {

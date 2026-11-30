@@ -73,8 +73,6 @@ export function SiteHeader() {
         <div className={phoneBar + ' mx-auto max-w-7xl md:hidden'}>
           <SheetTrigger
             aria-label="Open menu"
-            aria-expanded={menuOpen}
-            aria-controls="site-menu"
             className="-ml-2 inline-flex size-11 items-center justify-center justify-self-start rounded-full text-foreground hover:bg-accent hover:text-primary"
           >
             <Menu className="size-[22px]" />

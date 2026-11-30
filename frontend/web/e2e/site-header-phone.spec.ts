@@ -21,7 +21,10 @@ test('menu closes from the same corner it opened from', async ({ page }) => {
   await page.goto('/')
   const open = await page.getByRole('button', { name: 'Open menu' }).boundingBox()
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const close = await page.getByRole('button', { name: 'Close menu' }).boundingBox()
+  const close = page.getByRole('button', { name: 'Close menu' })
 
-  expect(Math.abs(close!.x - open!.x)).toBeLessThanOrEqual(1)
+  // The drawer slides in from the left, so the button only lands in its corner once that ends.
+  await expect
+    .poll(async () => Math.abs(((await close.boundingBox())?.x ?? Infinity) - open!.x))
+    .toBeLessThanOrEqual(1)
 })

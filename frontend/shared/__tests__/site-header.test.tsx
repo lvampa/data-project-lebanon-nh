@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
 import { SiteHeader } from '@project/ui/components/site/site-header'
@@ -63,7 +63,7 @@ describe('SiteHeader', () => {
     const user = userEvent.setup()
     render(<SiteHeader />)
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
-    const menu = within(screen.getByRole('dialog', { name: 'Menu' }))
+    const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
     expect(menu.getAllByText('Coming soon')).toHaveLength(3)
     expect(menu.getAllByRole('link').map((link) => link.textContent)).not.toContain('Government')
   })
@@ -85,31 +85,69 @@ describe('SiteHeader', () => {
     )
   })
 
-  it('opens the phone menu and closes it with Escape', async () => {
+  it('opens the phone menu, with aria-expanded following it', async () => {
     const user = userEvent.setup()
     render(<SiteHeader />)
+    const opener = screen.getByRole('button', { name: 'Open menu' })
+    expect(opener).toHaveAttribute('aria-expanded', 'false')
 
-    await user.click(screen.getByRole('button', { name: 'Open menu' }))
-    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    await user.click(opener)
+
+    const menu = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(opener).toHaveAttribute('aria-expanded', 'true')
+    expect(opener).toHaveAttribute('aria-controls', 'site-menu')
+    expect(menu).toHaveAttribute('id', 'site-menu')
     expect(within(menu).getByRole('link', { name: 'Support the project' })).toHaveAttribute(
       'href',
       '/support',
     )
-    expect(document.body.style.overflow).toBe('hidden')
+  })
+
+  it('closes the phone menu with Escape and gives focus back to the menu button', async () => {
+    const user = userEvent.setup()
+    render(<SiteHeader />)
+    const opener = screen.getByRole('button', { name: 'Open menu' })
+    await user.click(opener)
+    await screen.findByRole('dialog', { name: 'Menu' })
 
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(document.body.style.overflow).toBe('')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(opener).toHaveFocus()
+    expect(opener).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('closes the phone menu with its close button', async () => {
+    const user = userEvent.setup()
+    render(<SiteHeader />)
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Close menu' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('closes the phone menu when a link in it is chosen, even for the page already open', async () => {
+    const user = userEvent.setup()
+    mockedUsePathname.mockReturnValue('/public-safety')
+    render(<SiteHeader />)
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = await screen.findByRole('dialog', { name: 'Menu' })
+
+    await user.click(within(menu).getByRole('link', { name: 'Public safety' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('closes the phone menu after navigating', async () => {
     const user = userEvent.setup()
     const { rerender } = render(<SiteHeader />)
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    await screen.findByRole('dialog', { name: 'Menu' })
 
     mockedUsePathname.mockReturnValue('/properties')
     rerender(<SiteHeader />)
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_FILTERS,
   inTimeOfDay,
+  KINDS,
   rangeLabel,
   readQuery,
   sheetFilterCount,
@@ -77,6 +78,12 @@ describe('the URL query', () => {
     const query = writeQuery('busy', filters)
     expect(query).toBe('?view=busy&kind=traffic&time=night&range=30&officer=C.+Day')
     expect(readQuery(query)).toEqual({ view: 'busy', filters })
+  })
+
+  it('opens a ?kind=place link on the Incidents kind', () => {
+    const { filters } = readQuery('?view=places&kind=place')
+    expect(filters.kind).toBe('place')
+    expect(KINDS.find((k) => k.id === filters.kind)?.label).toBe('Incidents')
   })
 
   it('opens an old overnight link on any time of day', () => {

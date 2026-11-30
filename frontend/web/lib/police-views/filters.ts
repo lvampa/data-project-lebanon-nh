@@ -13,7 +13,7 @@ export type View = (typeof VIEWS)[number]['id']
 // One kind at a time. `category` is the one category the kind keeps; "all" keeps every one.
 export const KINDS = [
   { id: 'all', label: 'All activity', category: null },
-  { id: 'place', label: 'About a place', category: 'premises' },
+  { id: 'place', label: 'Incidents', category: 'premises' },
   { id: 'traffic', label: 'Traffic', category: 'traffic' },
   { id: 'alarms', label: 'Alarms', category: 'alarms' },
 ] as const
@@ -131,7 +131,7 @@ export function rangeLabel(since: string, lastDay: number, range: Range): string
 export function nounFor(kind: Kind): string {
   return {
     all: 'log entries',
-    place: 'entries about a place',
+    place: 'incidents',
     traffic: 'traffic stops and calls',
     alarms: 'alarms',
   }[kind]

@@ -9,12 +9,18 @@ import {
   updatedLabel,
   windowLabel,
 } from '@/lib/police-map/format'
+import { nounFor } from '@/lib/police-views/filters'
 
 describe('entryWord', () => {
   it('says log entry for one and log entries for the rest', () => {
     expect(entryWord(1)).toBe('1 log entry')
     expect(entryWord(0)).toBe('0 log entries')
     expect(entryWord(1234)).toBe('1,234 log entries')
+  })
+
+  it('names the Incidents kind in the singular and the plural', () => {
+    expect(entryWord(1, nounFor('place'))).toBe('1 incident')
+    expect(entryWord(12, nounFor('place'))).toBe('12 incidents')
   })
 })
 

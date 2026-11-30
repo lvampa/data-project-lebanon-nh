@@ -9,6 +9,9 @@ export interface PinSummary {
   sceneTimed: number
   response: number | null
   responseTimed: number
+  // The place's total under the filters, the number its Places card shows: set for a place
+  // while every kind is on, and null for a street, the station and any one kind.
+  placeTotal: number | null
 }
 
 // What the card needs from the views when filters are on.

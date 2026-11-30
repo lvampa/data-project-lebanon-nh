@@ -207,12 +207,19 @@ describe('selectEntries', () => {
       expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(9).fill(0))
     })
 
-    it('gives a card the same total from its counts by category', () => {
-      const total = kept(entries, {}, 'place')
-        .slice(0, 7)
-        .reduce((a, v) => a + v, 0)
-      const categories = { premises: 2, traffic: 1, alarms: 2, checks: 1, admin: 1 }
-      expect(placeTotalOf(categories)).toBe(total)
+    it('gives the place the same total from a card built from its entries', () => {
+      const activity = decode(entries)
+      const mask = selectEntries(activity, ADDRESSES, DEFAULT_FILTERS, 'place')
+      const places = tally(activity, mask, (i) => activity.pin[i])
+      const fordIndex = ADDRESSES.findIndex((address) => address.id === 'ford')
+
+      const categories = { premises: 0, traffic: 0, alarms: 0, checks: 0, admin: 0 }
+      for (const entry of entries.filter((e) => e.pin === 'ford')) {
+        categories[entry.category as keyof typeof categories]++
+      }
+
+      expect(placeTotalOf(categories)).toBe(places.get(fordIndex)?.n)
+      expect(placeTotalOf(categories)).toBe(4)
     })
   })
 })

@@ -28,7 +28,7 @@ import {
   type View,
 } from '@/lib/police-views/filters'
 import { weekFlags, weeksInRange } from '@/lib/police-views/findings'
-import { lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
 import type { Address, StatsData } from '@/lib/types'
 import { BusyTimesView } from './busy-times-view'
 import { ChartTooltip } from './chart-tooltip'
@@ -93,13 +93,14 @@ export function PoliceViews({ addresses, stats }: Props) {
   const derived = useDerived(activity, addresses, stats, filters)
 
   // A place chosen on another tab opens on the map, which reads the selection from the hash.
-  // Places counts calls about a place, so the map opens on that kind, and the pin is there.
+  // A place's card leads with the number Places shows when every kind is on, so the map opens
+  // on that, and the pin is there.
   const showOnMap = (id: string, onMap: Filters) => {
     const { pathname } = window.location
     window.history.replaceState(null, '', `${pathname}${writeQuery('map', onMap)}#${id}`)
     setState({ view: 'map', filters: onMap })
   }
-  const showPlace = (id: string) => showOnMap(id, { ...filters, kind: 'place' })
+  const showPlace = (id: string) => showOnMap(id, { ...filters, kind: 'all' })
   // A road counts every kind of entry on it, so the map keeps the filters as they are.
   const showRoad = (id: string) => showOnMap(id, filters)
   const showOfficer = (officer: string) => go({ view: 'map', filters: { ...filters, officer } })
@@ -229,6 +230,7 @@ function useDerived(
     const pins = tally(activity, kept, (i) => activity.pin[i])
     // A street's filtered numbers count the places listed on it, as its headline does.
     const cards = tally(activity, kept, cardGroupOf(activity, addresses))
+    const placePins = tally(activity, placeKept, (i) => activity.pin[i])
     const town = tally(activity, kept, wholeTown).get(TOWN)
     const pinIndex = new Map(addresses.map((address, index) => [address.id, index]))
 
@@ -285,6 +287,10 @@ function useDerived(
               sceneTimed: t.scenes.length,
               response: typical(t.responses),
               responseTimed: t.responses.length,
+              placeTotal:
+                filters.kind === 'all' && addresses[index]?.kind === 'place' && pinId !== STATION_ID
+                  ? (placePins.get(index)?.n ?? 0)
+                  : null,
             }
           },
         }

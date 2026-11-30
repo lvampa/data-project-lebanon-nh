@@ -13,7 +13,7 @@ export default function IncidentsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">Incidents</h1>
+      <h1 className="text-display-2 mb-4">Incidents</h1>
       <Suspense>
         <IncidentsFilters />
         <IncidentsTable incidents={incidentsFile.data} />

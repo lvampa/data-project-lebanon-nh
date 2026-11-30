@@ -22,7 +22,7 @@ export default async function CategoriesPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">Categories ({data.total.toLocaleString()})</h1>
+      <h1 className="text-display-2 mb-4">Categories ({data.total.toLocaleString()})</h1>
       <Table>
         <TableHeader>
           <TableRow>

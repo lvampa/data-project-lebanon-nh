@@ -18,7 +18,6 @@ interface Props {
 }
 
 const SHOWN = 60
-const TOP_CROSSINGS = 3
 
 export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
   const roads = useMemo(() => {
@@ -37,9 +36,8 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
           Roads with the most activity
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The number is the same as on the map: the entries on the road and the places listed on it.
-          What happened where it meets another road is counted separately. Roads are ranked by all
-          of that activity.
+          The number counts the entries on the road, the places listed on it and its crossings. The
+          crossings show on the map.
         </p>
       </div>
 
@@ -69,17 +67,6 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
       </p>
     </section>
   )
-}
-
-// "+68 at 18 crossings" next to the road's own number, or "at 3 crossings" when the number is
-// what its crossings add up to.
-function crossingsLine(road: Road): string {
-  const n = road.crossings.length.toLocaleString('en-US')
-  const where = `at ${n} ${road.crossings.length === 1 ? 'crossing' : 'crossings'}`
-  if (!road.hasOwnPin) return `All ${where}`
-  return road.crossings.length === 0
-    ? 'No crossings with entries'
-    : `+${road.atCrossings.toLocaleString('en-US')} ${where}`
 }
 
 function Header({ rank, total }: { rank: number; total: number }) {
@@ -123,10 +110,9 @@ function RoadTile({
   since: string
   onShow: (id: string) => void
 }) {
-  const top = road.crossings.slice(0, TOP_CROSSINGS)
   return (
     <article className="flex flex-col rounded-lg border border-border bg-card p-4">
-      <Header rank={rank} total={road.headline} />
+      <Header rank={rank} total={road.total} />
       <h3 className="mt-2 font-semibold leading-tight">{road.name}</h3>
       <WeekBars
         weeks={road.weeks.slice(range.first)}
@@ -136,12 +122,6 @@ function RoadTile({
         since={since}
         noun="entries"
       />
-      <div className="mt-2.5 grid gap-0.5 text-sm text-muted-foreground">
-        <span>{crossingsLine(road)}</span>
-        {top.length > 0 && (
-          <span>{top.map((c) => `${c.other} ${c.n.toLocaleString('en-US')}`).join(' · ')}</span>
-        )}
-      </div>
       <ShowOnMap id={road.showId} onShow={onShow} />
     </article>
   )

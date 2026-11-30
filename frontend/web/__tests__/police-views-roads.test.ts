@@ -105,24 +105,23 @@ describe('parseSpot', () => {
 })
 
 describe('buildRoads', () => {
-  it('leads a road with its own number and counts its crossings on a line of their own', () => {
+  it('totals a road as its own pin plus every crossing on it', () => {
     const roads = roadsOf([
       road('Alpha Rd', 10),
       road('Beta St', 5),
       road('Alpha Rd and Beta St', 7),
     ])
 
-    const alpha = pick(roads, 'Alpha Rd')
-    expect([alpha.headline, alpha.atCrossings, alpha.hasOwnPin]).toEqual([10, 7, true])
-    expect(pick(roads, 'Beta St').headline).toBe(5)
+    expect(pick(roads, 'Alpha Rd').total).toBe(17)
+    expect(pick(roads, 'Beta St').total).toBe(12)
   })
 
   it('counts a crossing on both of its roads', () => {
     const roads = roadsOf([road('Alpha Rd and Beta St', 7)])
 
-    expect(roads.map((r) => [r.name, r.headline, r.atCrossings])).toEqual([
-      ['Alpha Rd', 7, 7],
-      ['Beta St', 7, 7],
+    expect(roads.map((r) => [r.name, r.total])).toEqual([
+      ['Alpha Rd', 7],
+      ['Beta St', 7],
     ])
   })
 
@@ -135,14 +134,14 @@ describe('buildRoads', () => {
 
     const roads = roadsOf([road('Alpha Rd', 10), listed])
 
-    expect(roads.map((r) => [r.name, r.headline])).toEqual([['Alpha Rd', 14]])
+    expect(roads.map((r) => [r.name, r.total])).toEqual([['Alpha Rd', 14]])
   })
 
   it('gives a road with no pin of its own a card, led by its crossings and shown on the busiest', () => {
     const roads = roadsOf([road('Side St and Alpha Rd', 4), road('Other Ln and Side St', 9)])
 
     const side = pick(roads, 'Side St')
-    expect([side.headline, side.hasOwnPin, side.atCrossings]).toEqual([13, false, 13])
+    expect(side.total).toBe(13)
     expect(side.showId).toBe('other-ln-and-side-st')
   })
 
@@ -152,31 +151,18 @@ describe('buildRoads', () => {
     expect(pick(roads, 'Alpha Rd').showId).toBe('alpha-rd')
   })
 
-  it('lists the crossings busiest first, with ties by the other road', () => {
-    const roads = roadsOf([
-      road('Main St', 1),
-      road('Main St and Zed Ave', 20),
-      road('Birch Ln and Main St', 11),
-      road('Main St and Oak Ln', 11),
-      road('Main St and Pine Ct', 3),
-    ])
-
-    expect(pick(roads, 'Main St').crossings.map((c) => [c.other, c.n])).toEqual([
-      ['Zed Ave', 20],
-      ['Birch Ln', 11],
-      ['Oak Ln', 11],
-      ['Pine Ct', 3],
-    ])
-  })
-
-  it('sorts roads by all of their activity, not only the number they lead with', () => {
+  it('lists roads in the order of the number each card shows', () => {
     const roads = roadsOf([
       road('Small St', 3),
       road('Big St', 30),
       road('Alpha Rd and Small St', 50),
     ])
 
-    expect(roads.map((r) => r.name)).toEqual(['Small St', 'Alpha Rd', 'Big St'])
+    expect(roads.map((r) => [r.name, r.total])).toEqual([
+      ['Small St', 53],
+      ['Alpha Rd', 50],
+      ['Big St', 30],
+    ])
   })
 
   it('ranks a highway whose entries are mostly at its exits above a busier street', () => {
@@ -187,11 +173,10 @@ describe('buildRoads', () => {
       road('Mechanic St', 700),
     ])
 
-    expect(roads.map((r) => [r.name, r.headline])).toEqual([
-      ['Mechanic St', 700],
-      ['I-89', 79],
+    expect(roads.map((r) => [r.name, r.total])).toEqual([
+      ['Mechanic St', 1000],
+      ['I-89', 879],
     ])
-    expect(roads[0].atCrossings).toBe(300)
   })
 
   it('leaves out a pin with no entries', () => {
@@ -218,6 +203,19 @@ describe('buildRoads', () => {
     expect(pick(roads, 'Beta St').weeks).toEqual([0, 1, 1])
   })
 
+  it("adds the weeks of a road's crossings to its own weeks, and a crossing to both roads", () => {
+    const roads = buildRoads(
+      [road('Alpha Rd', 3), road('Alpha Rd and Beta St', 2)],
+      new Map([
+        [0, [1, 2, 0]],
+        [1, [0, 1, 1]],
+      ]),
+    )
+
+    expect(pick(roads, 'Alpha Rd').weeks).toEqual([1, 3, 1])
+    expect(pick(roads, 'Beta St').weeks).toEqual([0, 1, 1])
+  })
+
   it('joins spellings of one route, so a crossing with Route 120 is a crossing with NH Route 120', () => {
     const roads = roadsOf([
       road('NH Route 120', 149),
@@ -225,8 +223,7 @@ describe('buildRoads', () => {
       road('Alta Blvd and Route 120', 79),
     ])
 
-    const route = pick(roads, 'NH Route 120')
-    expect([route.headline, route.atCrossings]).toEqual([149, 193])
+    expect(pick(roads, 'NH Route 120').total).toBe(342)
     expect(roads.filter((r) => routeKey(r.name) === 'NH 120')).toHaveLength(1)
   })
 
@@ -238,8 +235,8 @@ describe('buildRoads', () => {
         road('I-89 near Mechanic St', 66),
       ])
 
-      expect(pick(roads, 'I-89').atCrossings).toBe(66)
-      expect(pick(roads, 'Mechanic St').atCrossings).toBe(66)
+      expect(pick(roads, 'I-89').total).toBe(71)
+      expect(pick(roads, 'Mechanic St').total).toBe(86)
     })
 
     it('counts a highway and a route by its number, however it is spelled', () => {
@@ -249,8 +246,8 @@ describe('buildRoads', () => {
         road('I-89 at NH Route 120 interchange', 46),
       ])
 
-      expect(pick(roads, 'Interstate 89').atCrossings).toBe(46)
-      expect(pick(roads, 'Route 120').atCrossings).toBe(46)
+      expect(pick(roads, 'Interstate 89').total).toBe(51)
+      expect(pick(roads, 'Route 120').total).toBe(195)
       expect(roads).toHaveLength(2)
     })
 
@@ -262,10 +259,8 @@ describe('buildRoads', () => {
       ])
 
       const interstate = pick(roads, 'I-89')
-      expect(interstate.headline).toBe(5)
-      expect(interstate.crossings).toEqual([
-        { id: 'i-89-southbound-near-exit-17', other: 'Exit 17', n: 17 },
-      ])
+      expect(interstate.total).toBe(22)
+      expect(interstate.showId).toBe('i-89')
       expect(roads).toHaveLength(1)
     })
 
@@ -275,9 +270,8 @@ describe('buildRoads', () => {
         road('Plainfield Rd and I-89 near Exit 20', 2),
       ])
 
-      expect(pick(roads, 'I-89').crossings).toEqual([
-        { id: 'plainfield-rd-and-i-89', other: 'Plainfield Rd', n: 8 },
-      ])
+      const interstate = pick(roads, 'I-89')
+      expect([interstate.total, interstate.showId]).toEqual([8, 'plainfield-rd-and-i-89'])
     })
 
     it('counts a crossing of a road named Lane, and a left lane on a highway as the highway', () => {
@@ -288,10 +282,8 @@ describe('buildRoads', () => {
         road('I-89 southbound left lane near Exit 17', 3),
       ])
 
-      expect(pick(roads, 'Main St').crossings).toEqual([
-        { id: 'poverty-lane-and-main-st', other: 'Poverty Lane', n: 9 },
-      ])
-      expect(pick(roads, 'I-89').atCrossings).toBe(3)
+      expect(pick(roads, 'Main St').total).toBe(13)
+      expect(pick(roads, 'I-89').total).toBe(4)
     })
 
     it('joins a bare Route 4 to US Route 4', () => {
@@ -303,7 +295,7 @@ describe('buildRoads', () => {
 
       const route = roads.filter((r) => routeKey(r.name, new Set(['US 4'])) === 'US 4')
       expect(route).toHaveLength(1)
-      expect([route[0].headline, route[0].atCrossings]).toEqual([15, 2])
+      expect(route[0].total).toBe(17)
     })
 
     it.each([
@@ -315,7 +307,7 @@ describe('buildRoads', () => {
       const roads = roadsOf([road('I-89', 5), road(name, 2)])
 
       expect(roads).toHaveLength(1)
-      expect(roads[0].crossings.map((c) => [c.other, c.n])).toEqual([['Exit 20', 2]])
+      expect(roads[0].total).toBe(7)
     })
 
     it('joins "I-89 South" and "Route 120 North" to their routes', () => {
@@ -326,7 +318,7 @@ describe('buildRoads', () => {
         road('Route 120 North', 1),
       ])
 
-      expect(roads.map((r) => [r.name, r.headline])).toEqual([
+      expect(roads.map((r) => [r.name, r.total])).toEqual([
         ['NH Route 120', 150],
         ['I-89', 81],
       ])
@@ -336,7 +328,7 @@ describe('buildRoads', () => {
       const roads = roadsOf([road('Village Ln', 8), road('Between 14 and 17 Village Ln', 3)])
 
       expect(roads).toHaveLength(1)
-      expect([roads[0].name, roads[0].headline, roads[0].atCrossings]).toEqual(['Village Ln', 8, 3])
+      expect([roads[0].name, roads[0].total]).toEqual(['Village Ln', 11])
     })
 
     it('keeps a name with no road in it as a road of its own', () => {
@@ -367,22 +359,22 @@ describe('road counts under the filters', () => {
     const shown = filteredAddresses(ADDRESSES, activity, kept)
     const cards = tally(activity, kept, cardGroupOf(activity, shown))
     const roads = buildRoads(shown, new Map([...cards].map(([pin, t]) => [pin, t.weeks])))
-    return roads.map((r) => [r.name, r.headline, r.atCrossings])
+    return roads.map((r) => [r.name, r.total])
   }
 
   it('counts every entry with no filter', () => {
     expect(totals({})).toEqual([
-      ['Alpha Rd', 2, 1],
-      ['Beta St', 1, 1],
+      ['Alpha Rd', 3],
+      ['Beta St', 1],
     ])
   })
 
   it('counts only the entries the filters keep', () => {
     expect(totals({ time: 'night' })).toEqual([
-      ['Alpha Rd', 1, 1],
-      ['Beta St', 1, 1],
+      ['Alpha Rd', 2],
+      ['Beta St', 1],
     ])
-    expect(totals({ time: 'day' })).toEqual([['Alpha Rd', 1, 0]])
+    expect(totals({ time: 'day' })).toEqual([['Alpha Rd', 1]])
   })
 })
 

@@ -335,9 +335,7 @@ export function StayChart({ rows, calls }: { rows: StayRow[]; calls: number[] })
 function StayBar({ row, max }: { row: StayRow; max: number }) {
   return (
     <>
-      <span data-tip-title={row.label} data-tip={`In the log: ${row.type}`}>
-        {row.label}
-      </span>
+      <span>{row.label}</span>
       <div
         className="h-5"
         role="img"

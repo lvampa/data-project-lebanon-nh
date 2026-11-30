@@ -76,3 +76,17 @@ describe('StayChart', () => {
     expect(screen.getByText('Not enough timed calls with these filters.')).toBeInTheDocument()
   })
 })
+
+describe('StayChart row labels', () => {
+  it('puts no log text in a tooltip on the kind of call', () => {
+    const { container } = render(
+      <StayChart
+        rows={[{ ...row('Welfare check', 24), type: 'EXAMPLE RAW TYPE' }]}
+        calls={CALLS}
+      />,
+    )
+
+    expect(container.innerHTML).not.toContain('EXAMPLE RAW TYPE')
+    expect(container.innerHTML).not.toContain('In the log')
+  })
+})

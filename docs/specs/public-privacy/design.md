@@ -9,7 +9,8 @@
 Two rules for the public static site, applied in two database views that report-gen reads instead of the tables.
 A location that names or describes a person publishes only its street; that one is privacy.
 Counts, charts and type lists show the AI's plain name for a type, or "Other" when it has none; that one is presentation.
-The log's own type text still shows in a place card's details, since the city's report carries it anyway.
+The site never shows the log's own type text on hover or beside a name; a type shows as its plain name only.
+A place card keeps its link to the city's PDF, which carries the log's own words.
 The tables, the admin app and the future API keep the full text.
 
 On dev, the AI has a plain name for 351 of 877 raw types (an age-and-symptom note becomes "Cardiac arrest"), and about 13,500 entries have a type it has not named yet, so the type normalize run must finish before this ships.
@@ -79,4 +80,4 @@ A Rust test reads every `.sql` file and fails if one names either table or calls
 - Dropping flagged text at normalize: the API needs it.
 - Rules on words for people ("yo", "juv", "male"): they miss plain names.
 - Showing a raw type as "Other" when it is seen under 3 times: it hides useful one-offs, and passes a repeated note like "DEP INFO - <name>", which is poor presentation whatever its count.
-- Hiding the raw type everywhere: the card's details are where a reader looks for the log's own words.
+- Hiding the raw type from the export: the card's PDF link is where a reader looks for the log's own words, and the files still carry it.

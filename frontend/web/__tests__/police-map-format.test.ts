@@ -18,6 +18,14 @@ describe('entryWord', () => {
     expect(entryWord(1234)).toBe('1,234 log entries')
   })
 
+  it.each([
+    ['checks', '1 patrol or check', '12 patrols and checks'],
+    ['paperwork', '1 paperwork entry', '12 paperwork entries'],
+  ] as const)('names the %s kind in the singular and the plural', (kind, one, many) => {
+    expect(entryWord(1, nounFor(kind))).toBe(one)
+    expect(entryWord(12, nounFor(kind))).toBe(many)
+  })
+
   it('names the Incidents kind in the singular and the plural', () => {
     expect(entryWord(1, nounFor('place'))).toBe('1 incident')
     expect(entryWord(12, nounFor('place'))).toBe('12 incidents')

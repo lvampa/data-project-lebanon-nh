@@ -16,6 +16,8 @@ export const KINDS = [
   { id: 'place', label: 'Incidents', category: 'premises' },
   { id: 'traffic', label: 'Traffic', category: 'traffic' },
   { id: 'alarms', label: 'Alarms', category: 'alarms' },
+  { id: 'checks', label: 'Patrols and checks', category: 'checks' },
+  { id: 'paperwork', label: 'Paperwork', category: 'admin' },
 ] as const
 export type Kind = (typeof KINDS)[number]['id']
 
@@ -134,5 +136,7 @@ export function nounFor(kind: Kind): string {
     place: 'incidents',
     traffic: 'traffic stops and calls',
     alarms: 'alarms',
+    checks: 'patrols and checks',
+    paperwork: 'paperwork entries',
   }[kind]
 }

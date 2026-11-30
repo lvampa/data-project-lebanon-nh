@@ -403,9 +403,12 @@ describe('the kind on the Roads tab', () => {
     expect(withRoadsKind('places', filters).kind).toBe('alarms')
   })
 
-  it.each(['place', 'alarms'] as const)('opens a link with kind %s on all activity', (kind) => {
-    expect(withRoadsKind('roads', { ...DEFAULT_FILTERS, kind }).kind).toBe('all')
-  })
+  it.each(['place', 'alarms', 'checks', 'paperwork'] as const)(
+    'opens a link with kind %s on all activity',
+    (kind) => {
+      expect(withRoadsKind('roads', { ...DEFAULT_FILTERS, kind }).kind).toBe('all')
+    },
+  )
 
   it('keeps all activity and traffic, and leaves the other tabs alone', () => {
     expect(withRoadsKind('roads', { ...DEFAULT_FILTERS, kind: 'traffic' }).kind).toBe('traffic')

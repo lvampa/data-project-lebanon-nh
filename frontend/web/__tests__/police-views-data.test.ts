@@ -93,6 +93,14 @@ describe('the URL query', () => {
     })
   })
 
+  it.each(['checks', 'paperwork'] as const)('carries ?kind=%s and reads it back', (kind) => {
+    const filters: Filters = { ...DEFAULT_FILTERS, kind }
+    const query = writeQuery('officers', filters)
+
+    expect(query).toBe(`?view=officers&kind=${kind}`)
+    expect(readQuery(query).filters.kind).toBe(kind)
+  })
+
   it('falls back to the default for a value it does not know', () => {
     expect(readQuery('?view=charts&kind=fire&time=dusk&range=7')).toEqual({
       view: 'map',
@@ -126,13 +134,16 @@ describe('selectEntries', () => {
     { pin: 'ford', day: 100, category: 'traffic' },
     { pin: 'ford', day: 100, category: 'alarms' },
     { pin: 'ford', day: 100, category: 'checks' },
+    { pin: 'ford', day: 100, category: 'admin' },
   ]
 
   it('keeps every kind for all activity, and one kind when one is chosen', () => {
-    expect(kept(mixed, {})).toEqual([1, 1, 1, 1])
-    expect(kept(mixed, { kind: 'traffic' })).toEqual([0, 1, 0, 0])
-    expect(kept(mixed, { kind: 'place' })).toEqual([1, 0, 0, 0])
-    expect(kept(mixed, { kind: 'alarms' })).toEqual([0, 0, 1, 0])
+    expect(kept(mixed, {})).toEqual([1, 1, 1, 1, 1])
+    expect(kept(mixed, { kind: 'traffic' })).toEqual([0, 1, 0, 0, 0])
+    expect(kept(mixed, { kind: 'place' })).toEqual([1, 0, 0, 0, 0])
+    expect(kept(mixed, { kind: 'alarms' })).toEqual([0, 0, 1, 0, 0])
+    expect(kept(mixed, { kind: 'checks' })).toEqual([0, 0, 0, 1, 0])
+    expect(kept(mixed, { kind: 'paperwork' })).toEqual([0, 0, 0, 0, 1])
   })
 
   it('counts a date range back from the last day the log covers', () => {

@@ -10,6 +10,8 @@ const ONE_OF: Record<string, string> = {
   entries: 'entry',
   'traffic stops and calls': 'traffic stop or call',
   alarms: 'alarm',
+  'patrols and checks': 'patrol or check',
+  'paperwork entries': 'paperwork entry',
 }
 
 export function entryWord(count: number, noun = 'log entries'): string {

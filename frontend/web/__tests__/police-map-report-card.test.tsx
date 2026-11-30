@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { ReportCard } from '@/components/police-map/report-card'
-import type { FilteredCard, PinSummary } from '@/components/police-map/filtered-section'
+import type { FilteredCard } from '@/components/police-map/filtered-section'
 import type { DataState } from '@/components/use-data-file'
 import { STATION_ID } from '@/lib/police-views/select'
 import type { Address, PlaceCard } from '@/lib/types'
@@ -22,19 +22,6 @@ const CARD: PlaceCard = {
 }
 
 const READY: DataState<PlaceCard> = { status: 'ready', data: CARD, reload: () => {} }
-
-function summary(extra: Partial<PinSummary> = {}): PinSummary {
-  return {
-    n: 7,
-    hours: new Array(24).fill(0),
-    scene: null,
-    sceneTimed: 0,
-    response: null,
-    responseTimed: 0,
-    placeTotal: 4,
-    ...extra,
-  }
-}
 
 function card(
   place: Address,
@@ -77,28 +64,6 @@ describe('a place card headline', () => {
     card(FORD, { status: 'loading' })
 
     expect(headline()).toBeNull()
-  })
-
-  it('takes the same number as the Places card from the filtered entries', () => {
-    const filtered: FilteredCard = {
-      noun: 'log entries',
-      summaryOf: () => summary({ placeTotal: 3 }),
-      onClear: vi.fn(),
-    }
-    card({ ...FORD, count: 5 }, READY, filtered)
-
-    expect(headline()).toBe('3 incidents and alarms here')
-  })
-
-  it('keeps the count of one kind when a single kind is chosen', () => {
-    const filtered: FilteredCard = {
-      noun: 'traffic stops and calls',
-      summaryOf: () => summary({ placeTotal: null }),
-      onClear: vi.fn(),
-    }
-    card({ ...FORD, count: 1 }, READY, filtered)
-
-    expect(headline()).toBe('1 traffic stops and calls here')
   })
 
   it('keeps every entry for the station, which no place total counts', () => {

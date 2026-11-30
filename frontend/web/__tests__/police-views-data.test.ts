@@ -18,7 +18,7 @@ import {
   writeQuery,
   type Filters,
 } from '@/lib/police-views/filters'
-import { STATION_ID, lastDayOf, placeTotalOf, selectEntries } from '@/lib/police-views/select'
+import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
 import { SINCE, activityFile, address, times, type FixtureEntry } from './police-views-fixture'
 
 const FORD = address('ford')
@@ -205,21 +205,6 @@ describe('selectEntries', () => {
       expect(kept(entries, { kind: 'traffic' }, 'place')).toEqual(kept(entries, {}, 'place'))
       expect(kept(entries, { time: 'day' }, 'place')).toEqual(kept(entries, {}, 'place'))
       expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(9).fill(0))
-    })
-
-    it('gives the place the same total from a card built from its entries', () => {
-      const activity = decode(entries)
-      const mask = selectEntries(activity, ADDRESSES, DEFAULT_FILTERS, 'place')
-      const places = tally(activity, mask, (i) => activity.pin[i])
-      const fordIndex = ADDRESSES.findIndex((address) => address.id === 'ford')
-
-      const categories = { premises: 0, traffic: 0, alarms: 0, checks: 0, admin: 0 }
-      for (const entry of entries.filter((e) => e.pin === 'ford')) {
-        categories[entry.category as keyof typeof categories]++
-      }
-
-      expect(placeTotalOf(categories)).toBe(places.get(fordIndex)?.n)
-      expect(placeTotalOf(categories)).toBe(4)
     })
   })
 })

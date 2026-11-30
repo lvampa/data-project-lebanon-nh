@@ -1,4 +1,5 @@
 import type { Address } from '@/lib/types'
+import type { CategoryKey } from '@/lib/police-map/categories'
 import { CATEGORY_KEYS, type Activity } from './activity'
 import { KINDS, inTimeOfDay, rangeDays, type Filters } from './filters'
 
@@ -7,9 +8,17 @@ import { KINDS, inTimeOfDay, rangeDays, type Filters } from './filters'
 export const STATION_ID = 'lebanon-police-department-poverty-ln'
 
 // What a view counts. `all` is every entry, for the map, busy times and officers.
-// `public` is calls from the public about something at a place, for Places: an incident at
-// a place, started by a caller, never road traffic, an officer's own check or the station.
-export type Lens = 'all' | 'public'
+// `place` is a place's total, for Places and the place's card: every incident at the place,
+// whoever started it, and every alarm, false or not. Never road traffic, patrols and checks,
+// paperwork or the station.
+export type Lens = 'all' | 'place'
+
+export const PLACE_CATEGORIES: CategoryKey[] = ['premises', 'alarms']
+
+// The same total from a card's counts by category, for a place whose entries are not loaded.
+export function placeTotalOf(categories: Record<CategoryKey, number>): number {
+  return PLACE_CATEGORIES.reduce((sum, key) => sum + categories[key], 0)
+}
 
 // The last day the log covers, which the date ranges count back from.
 export function lastDayOf(activity: Activity): number {
@@ -31,18 +40,16 @@ export function selectEntries(
   const onlyCategory = kindCategory === null ? -1 : CATEGORY_KEYS.indexOf(kindCategory)
   // An officer no entry names keeps nothing, rather than everything.
   const officer = filters.officer === null ? -1 : activity.officers.indexOf(filters.officer)
-  const premises = CATEGORY_KEYS.indexOf('premises')
-  const initiated = activity.sources.indexOf('Initiated')
+  const placeCategories = PLACE_CATEGORIES.map((key) => CATEGORY_KEYS.indexOf(key))
   const station = addresses.findIndex((address) => address.id === STATION_ID)
 
   for (let i = 0; i < activity.size; i++) {
     if (activity.day[i] < firstDay) continue
     if (!inTimeOfDay(activity.hour[i], filters.time)) continue
     if (filters.officer !== null && activity.officer[i] !== officer) continue
-    if (lens === 'public') {
+    if (lens === 'place') {
       const pin = activity.pin[i]
-      if (activity.category[i] !== premises) continue
-      if (activity.source[i] === initiated) continue
+      if (!placeCategories.includes(activity.category[i])) continue
       if (addresses[pin].kind !== 'place' || pin === station) continue
     } else if (onlyCategory >= 0 && activity.category[i] !== onlyCategory) {
       continue

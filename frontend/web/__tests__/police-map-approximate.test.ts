@@ -9,12 +9,10 @@ import {
   streetTotal,
 } from '@/lib/police-map/approximate'
 import {
-  alarmsLine,
   approximateLine,
   nearbyTrafficLine,
   clusterHolds,
   entryWord,
-  whoStartedLine,
   onStreetHeading,
   streetBreakdown,
   streetItselfLine,
@@ -99,19 +97,6 @@ describe("a street's total", () => {
     expect(clusterHolds(0, 300, 'traffic stops and calls')).toBe('300 traffic stops and calls')
     expect(clusterHolds(120, 300, 'traffic stops and calls')).toBe('300 traffic stops and calls')
     expect(clusterHolds(120, 300)).toBe('120 log entries')
-  })
-
-  // Both counted: "the rest were started by officers" was false at the station and on streets.
-  it('says how many of a filtered count came from the public and from officers', () => {
-    expect(whoStartedLine(202, 399)).toBe(
-      '202 were calls from the public and 399 were started by officers.',
-    )
-    expect(whoStartedLine(1, 1)).toBe('1 was a call from the public and 1 was started by officers.')
-  })
-
-  it('says a Places card leaves out all of its alarms, not only the false ones', () => {
-    expect(alarmsLine(3, 1)).toBe('3 alarms, 1 false, not counted above')
-    expect(alarmsLine(1, 0)).toBe('1 alarm, not counted above')
   })
 
   it("says a place's traffic counts toward its street, not the place", () => {

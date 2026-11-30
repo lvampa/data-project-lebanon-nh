@@ -1,13 +1,12 @@
 'use client'
 import { useMemo } from 'react'
 import { TypeLabel } from '@/components/police-map/labels'
-import { alarmsLine, nameOf, streetOf } from '@/lib/police-map/format'
+import { nameOf, streetOf } from '@/lib/police-map/format'
 import { pinName } from '@/lib/police-map/map-style'
 import type { Activity } from '@/lib/police-views/activity'
 import { tally, topOf, type Tally } from '@/lib/police-views/counts'
 import { type Filters } from '@/lib/police-views/filters'
 import type { WeekRange } from '@/lib/police-views/findings'
-import { selectEntries } from '@/lib/police-views/select'
 import type { Address } from '@/lib/types'
 import { HourStrip } from './hour-strip'
 import { WeekBars } from './week-bars'
@@ -15,7 +14,7 @@ import { WeekBars } from './week-bars'
 interface Props {
   addresses: Address[]
   activity: Activity
-  // The public lens, from the page, so the count line and the cards agree.
+  // The place lens, from the page, so the count line and the cards agree.
   kept: Uint8Array
   filters: Filters
   // The weeks the date range covers.
@@ -27,10 +26,6 @@ const SHOWN = 60
 
 export function PlacesView({ addresses, activity, kept, filters, range, onShow }: Props) {
   const places = useMemo(() => tally(activity, kept, (i) => activity.pin[i]), [activity, kept])
-  const alarms = useMemo(
-    () => alarmsByPin(activity, addresses, filters),
-    [activity, addresses, filters],
-  )
 
   const ranked = [...places].sort(([a, ta], [b, tb]) => tb.n - ta.n || a - b).slice(0, SHOWN)
   // One scale for every card, so the bars compare across places.
@@ -43,8 +38,8 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
           Places police were called to most
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Calls from the public about something at the place. Leaves out alarms, traffic stops,
-          officer patrols and checks, and the police station.
+          Incidents at the place, whoever started them, and every alarm, false or not. Leaves out
+          traffic stops, patrols and checks, paperwork, and the police station.
         </p>
       </div>
 
@@ -60,7 +55,6 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
                 rank={index + 1}
                 address={addresses[pin]}
                 tally={t}
-                alarms={alarms.get(pin) ?? NO_ALARMS}
                 showNight={filters.time === 'all'}
                 weekMax={weekMax}
                 range={range}
@@ -84,7 +78,6 @@ function PlaceTile({
   rank,
   address,
   tally: t,
-  alarms,
   showNight,
   weekMax,
   range,
@@ -95,7 +88,6 @@ function PlaceTile({
   rank: number
   address: Address
   tally: Tally
-  alarms: Alarms
   showNight: boolean
   weekMax: number
   range: WeekRange
@@ -142,7 +134,6 @@ function PlaceTile({
             </b>
           </span>
         )}
-        {alarms.all > 0 && <span>{alarmsLine(alarms.all, alarms.false)}</span>}
       </div>
       <button
         type="button"
@@ -153,32 +144,4 @@ function PlaceTile({
       </button>
     </article>
   )
-}
-
-interface Alarms {
-  all: number
-  false: number
-}
-const NO_ALARMS: Alarms = { all: 0, false: 0 }
-
-// A place's alarms, and how many were false, under the same dates, hours and officer as its
-// calls. None of them is in the card's count, which is only calls from the public.
-function alarmsByPin(
-  activity: Activity,
-  addresses: Address[],
-  filters: Filters,
-): Map<number, Alarms> {
-  const kept = selectEntries(activity, addresses, { ...filters, kind: 'alarms' }, 'all')
-  const falseAlarm = activity.dispositions.indexOf('False Alarm')
-  const counts = new Map<number, Alarms>()
-  for (let i = 0; i < activity.size; i++) {
-    if (!kept[i]) continue
-    const pin = activity.pin[i]
-    if (addresses[pin].kind !== 'place') continue
-    const c = counts.get(pin) ?? { all: 0, false: 0 }
-    c.all++
-    if (activity.disposition[i] === falseAlarm) c.false++
-    counts.set(pin, c)
-  }
-  return counts
 }

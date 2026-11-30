@@ -129,6 +129,9 @@ export function rangeLabel(since: string, lastDay: number, range: Range): string
   return fromMonth === toMonth ? `${toMonth} ${toYear}` : `${fromMonth} to ${toMonth} ${toYear}`
 }
 
+// What a place's total is made of, in words.
+export const PLACE_NOUN = 'incidents and alarms'
+
 // What a count of kept entries is made of, in words.
 export function nounFor(kind: Kind): string {
   return {

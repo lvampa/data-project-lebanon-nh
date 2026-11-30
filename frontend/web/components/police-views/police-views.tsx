@@ -18,6 +18,7 @@ import {
   VIEWS,
   isDefault,
   nounFor,
+  PLACE_NOUN,
   rangeDays,
   rangeLabel,
   readQuery,
@@ -27,7 +28,7 @@ import {
   type View,
 } from '@/lib/police-views/filters'
 import { weekFlags, weeksInRange } from '@/lib/police-views/findings'
-import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { lastDayOf, selectEntries } from '@/lib/police-views/select'
 import type { Address, StatsData } from '@/lib/types'
 import { BusyTimesView } from './busy-times-view'
 import { ChartTooltip } from './chart-tooltip'
@@ -125,7 +126,7 @@ export function PoliceViews({ addresses, stats }: Props) {
           filters={filters}
           onChange={setFilters}
           count={derived ? derived.countLine(view) : null}
-          lens={view === 'places' ? 'Calls from the public only' : null}
+          lens={view === 'places' ? 'Incidents and alarms at places' : null}
           roadsKind={view === 'roads'}
           showOfficer={view !== 'officers'}
         />
@@ -154,7 +155,7 @@ export function PoliceViews({ addresses, stats }: Props) {
             <PlacesView
               addresses={addresses}
               activity={activity}
-              kept={derived.publicKept}
+              kept={derived.placeKept}
               filters={filters}
               range={derived.weeks}
               onShow={showPlace}
@@ -205,7 +206,7 @@ function useDerived(
     const lastDay = lastDayOf(activity)
     const firstDay = lastDay - rangeDays(filters.range) + 1
     const kept = selectEntries(activity, addresses, filters, 'all')
-    const publicKept = selectEntries(activity, addresses, filters, 'public')
+    const placeKept = selectEntries(activity, addresses, filters, 'place')
     const everyOfficerKept = selectEntries(
       activity,
       addresses,
@@ -217,25 +218,23 @@ function useDerived(
     const narrowedButOfficer = filters.time !== kindOnly.time || filters.range !== kindOnly.range
     const narrowed = narrowedButOfficer || filters.officer !== null
     const sum = (mask: Uint8Array) => mask.reduce((a, v) => a + v, 0)
-    const shown = { all: sum(kept), public: sum(publicKept), everyOfficer: sum(everyOfficerKept) }
+    const shown = { all: sum(kept), place: sum(placeKept), everyOfficer: sum(everyOfficerKept) }
     const totals = narrowed
       ? {
           all: sum(selectEntries(activity, addresses, kindOnly, 'all')),
-          public: sum(selectEntries(activity, addresses, kindOnly, 'public')),
+          place: sum(selectEntries(activity, addresses, kindOnly, 'place')),
         }
-      : { all: shown.all, public: shown.public }
+      : { all: shown.all, place: shown.place }
 
     const pins = tally(activity, kept, (i) => activity.pin[i])
     // A street's filtered numbers count the places listed on it, as its headline does.
     const cards = tally(activity, kept, cardGroupOf(activity, addresses))
-    const publicPins = tally(activity, publicKept, (i) => activity.pin[i])
-    const publicCards = tally(activity, publicKept, cardGroupOf(activity, addresses))
     const town = tally(activity, kept, wholeTown).get(TOWN)
     const pinIndex = new Map(addresses.map((address, index) => [address.id, index]))
 
     return {
       kept,
-      publicKept,
+      placeKept,
       everyOfficerKept,
       weeks: weeksInRange(weekFlags(activity), firstDay),
       rangeText: rangeLabel(activity.since, lastDay, filters.range),
@@ -264,8 +263,8 @@ function useDerived(
           const total = totals.all.toLocaleString('en-US')
           return narrowedButOfficer ? `${n} of ${total} ${noun}` : `${n} ${noun}`
         }
-        const lens = view === 'places' ? 'public' : 'all'
-        const noun = view === 'places' ? 'calls from the public' : nounFor(filters.kind)
+        const lens = view === 'places' ? 'place' : 'all'
+        const noun = view === 'places' ? PLACE_NOUN : nounFor(filters.kind)
         const n = shown[lens].toLocaleString('en-US')
         return narrowed ? `${n} of ${totals[lens].toLocaleString('en-US')} ${noun}` : `${n} ${noun}`
       },
@@ -279,7 +278,6 @@ function useDerived(
             const listedOnStreet = addresses[index]?.hidden
             const t = listedOnStreet ? pins.get(index) : cards.get(index)
             if (!t) return null
-            const fromPublic = (listedOnStreet ? publicPins : publicCards).get(index)?.n ?? 0
             return {
               n: t.n,
               hours: t.hours,
@@ -287,12 +285,6 @@ function useDerived(
               sceneTimed: t.scenes.length,
               response: typical(t.responses),
               responseTimed: t.responses.length,
-              started:
-                filters.kind !== 'place'
-                  ? null
-                  : pinId === STATION_ID
-                    ? 'station'
-                    : { fromPublic, byOfficers: t.initiated },
             }
           },
         }

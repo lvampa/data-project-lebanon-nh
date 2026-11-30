@@ -18,7 +18,7 @@ import {
   writeQuery,
   type Filters,
 } from '@/lib/police-views/filters'
-import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { STATION_ID, lastDayOf, placeTotalOf, selectEntries } from '@/lib/police-views/select'
 import { SINCE, activityFile, address, times, type FixtureEntry } from './police-views-fixture'
 
 const FORD = address('ford')
@@ -36,7 +36,7 @@ function decode(entries: FixtureEntry[]) {
   )
 }
 
-function kept(entries: FixtureEntry[], filters: Partial<Filters>, lens: 'all' | 'public' = 'all') {
+function kept(entries: FixtureEntry[], filters: Partial<Filters>, lens: 'all' | 'place' = 'all') {
   const activity = decode(entries)
   return Array.from(selectEntries(activity, ADDRESSES, { ...DEFAULT_FILTERS, ...filters }, lens))
 }
@@ -173,16 +173,47 @@ describe('selectEntries', () => {
     expect(kept(entries, { officer: 'Nobody' })).toEqual([0, 0])
   })
 
-  it('counts only calls from the public about a place for Places', () => {
+  describe('the place lens', () => {
     const entries: FixtureEntry[] = [
       { pin: 'ford', day: 1, category: 'premises', source: 'Telephone' },
       { pin: 'ford', day: 1, category: 'premises', source: 'Initiated' },
-      { pin: 'ford', day: 1, category: 'traffic', source: 'Telephone' },
+      {
+        pin: 'ford',
+        day: 1,
+        category: 'alarms',
+        source: 'Alarm System',
+        disposition: 'False Alarm',
+      },
       { pin: 'ford', day: 1, category: 'alarms', source: 'Alarm System' },
+      { pin: 'ford', day: 1, category: 'checks', source: 'Initiated' },
+      { pin: 'ford', day: 1, category: 'admin', source: 'Telephone' },
+      { pin: 'ford', day: 1, category: 'traffic', source: 'Telephone' },
       { pin: 'main-st', day: 1, category: 'premises', source: 'Telephone' },
       { pin: STATION_ID, day: 1, category: 'premises', source: 'Walk-In' },
     ]
-    expect(kept(entries, { kind: 'traffic' }, 'public')).toEqual([1, 0, 0, 0, 0, 0])
+
+    it('counts an incident however it started, and every alarm, false or not', () => {
+      expect(kept(entries, {}, 'place')).toEqual([1, 1, 1, 1, 0, 0, 0, 0, 0])
+    })
+
+    it('leaves out patrols and checks, paperwork, traffic, a road and the station', () => {
+      const left = kept(entries, {}, 'place').flatMap((v, i) => (v === 0 ? [i] : []))
+      expect(left).toEqual([4, 5, 6, 7, 8])
+    })
+
+    it('ignores the kind filter, and follows the others', () => {
+      expect(kept(entries, { kind: 'traffic' }, 'place')).toEqual(kept(entries, {}, 'place'))
+      expect(kept(entries, { time: 'day' }, 'place')).toEqual(kept(entries, {}, 'place'))
+      expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(9).fill(0))
+    })
+
+    it('gives a card the same total from its counts by category', () => {
+      const total = kept(entries, {}, 'place')
+        .slice(0, 7)
+        .reduce((a, v) => a + v, 0)
+      const categories = { premises: 2, traffic: 1, alarms: 2, checks: 1, admin: 1 }
+      expect(placeTotalOf(categories)).toBe(total)
+    })
   })
 })
 

@@ -29,7 +29,7 @@ describe('SiteFooter', () => {
 
   it('opens with a call-out that links to About the data', () => {
     render(<SiteFooter />)
-    const callout = screen.getByRole('region', { name: /Lorem ipsum/ })
+    const callout = screen.getByRole('region', { name: /independent, nonpartisan project/ })
     expect(within(callout).getByRole('link', { name: 'Learn more about us' })).toHaveAttribute(
       'href',
       '/about',

@@ -42,9 +42,9 @@ export function SiteFooter() {
         className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 md:px-8 md:py-24"
       >
         <LogoMark size={48} strokeWidth={5.2} />
-        {/* Placeholder copy until the mission statement is written. */}
         <h2 id="footer-callout-heading" className="max-w-5xl text-pretty text-display-2">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor incididunt.
+          Lebanon Data Project is an independent, nonpartisan project making Lebanon&apos;s public
+          records easy to read.
         </h2>
         <Link href="/about" className={cn(buttonVariants({ variant: 'highlight', size: 'pill' }))}>
           Learn more about us
@@ -60,10 +60,6 @@ export function SiteFooter() {
               <LogoMark size={40} strokeWidth={5.6} />
               <span className="text-[17px] font-semibold">Lebanon Data Project</span>
             </div>
-            <p className="max-w-[360px] text-[15px] leading-[22px] text-brand-foreground/70">
-              Lebanon Data Project is an independent, nonpartisan project making Lebanon&apos;s
-              public records easy to read.
-            </p>
           </div>
           <Column title="Explore" items={NAV_ITEMS} />
           <Column title="About" items={ABOUT_ITEMS} />

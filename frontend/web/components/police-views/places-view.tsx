@@ -73,9 +73,8 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
         </ol>
       )}
       <p className="mt-3.5 text-sm text-muted-foreground">
-        Each card uses the same scale, so you can compare them. Night is 7pm to 7am. Striped weeks
-        are missing some logs. The station is left out because the log files reports taken there
-        under the station, not where they happened.
+        Night is 7pm to 7am. Striped weeks are missing some logs. The station is left out because
+        the log files reports taken there under the station, not where they happened.
       </p>
     </section>
   )

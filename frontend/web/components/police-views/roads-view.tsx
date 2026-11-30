@@ -61,10 +61,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
           ))}
         </ol>
       )}
-      <p className="mt-3.5 text-sm text-muted-foreground">
-        A crossing counts toward both of its roads, so roads don&apos;t add up to the town total.
-        Each card uses the same scale, so you can compare them. Striped weeks are missing some logs.
-      </p>
+      <p className="mt-3.5 text-sm text-muted-foreground">Striped weeks are missing some logs.</p>
     </section>
   )
 }

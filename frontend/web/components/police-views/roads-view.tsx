@@ -26,7 +26,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
     return buildRoads(addresses, new Map([...cards].map(([pin, t]) => [pin, t.weeks])))
   }, [addresses, activity, kept])
   const shown = roads.slice(0, SHOWN)
-  // One scale for every card, so the bars compare across cards.
+  // One shared scale. A quiet card is drawn on half of it, so its bars are not specks.
   const weekMax = Math.max(1, ...shown.flatMap((road) => road.weeks.slice(range.first)))
 
   return (

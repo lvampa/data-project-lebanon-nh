@@ -28,7 +28,7 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
   const places = useMemo(() => tally(activity, kept, (i) => activity.pin[i]), [activity, kept])
 
   const ranked = [...places].sort(([a, ta], [b, tb]) => tb.n - ta.n || a - b).slice(0, SHOWN)
-  // One scale for every card, so the bars compare across places.
+  // One shared scale. A quiet card is drawn on half of it, so its bars are not specks.
   const weekMax = Math.max(1, ...ranked.flatMap(([, t]) => t.weeks.slice(range.first)))
 
   return (

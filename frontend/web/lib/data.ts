@@ -1,3 +1,5 @@
+import type * as z from 'zod/mini'
+
 // Where the exported JSON lives. Local dev and the built site serve it from /data; a separate
 // data host is set with NEXT_PUBLIC_DATA_URL when the build is deployed without data.
 // An empty value, as an unset CI variable gives, counts as unset.
@@ -21,8 +23,14 @@ export function dataUrl(filename: string): string {
   return `${DATA_URL}/${filename}`
 }
 
-export async function fetchDataFile<T>(filename: string, signal?: AbortSignal): Promise<T> {
+// A file that does not match its schema throws like a failed fetch, so the page shows the
+// error state instead of crashing on a missing field. Without a schema the JSON is trusted.
+export async function fetchDataFile<T>(
+  filename: string,
+  { signal, schema }: { signal?: AbortSignal; schema?: z.ZodMiniType<T> } = {},
+): Promise<T> {
   const response = await fetch(dataUrl(filename), { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return (await response.json()) as T
+  const body: unknown = await response.json()
+  return schema ? schema.parse(body) : (body as T)
 }

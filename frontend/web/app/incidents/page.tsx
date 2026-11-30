@@ -5,10 +5,10 @@ import { DataStatus } from '@/components/data-status'
 import { useDataFile } from '@/components/use-data-file'
 import { IncidentsFilters } from '@/components/incidents-filters'
 import { IncidentsTable } from '@/components/incidents-table'
-import type { Incident } from '@/lib/types'
+import { incidentsSchema } from '@project/ui/lib/schemas'
 
 export default function IncidentsPage() {
-  const incidentsFile = useDataFile<Incident[]>(DATA_FILES.incidents)
+  const incidentsFile = useDataFile(DATA_FILES.incidents, { schema: incidentsSchema })
   if (incidentsFile.status !== 'ready') return <DataStatus states={[incidentsFile]} />
 
   return (

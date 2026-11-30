@@ -23,7 +23,6 @@ export const TIMES = [
   { id: 'all', label: 'Any time of day' },
   { id: 'day', label: 'Daytime, 7am to 7pm' },
   { id: 'night', label: 'Night, 7pm to 7am' },
-  { id: 'overnight', label: 'Overnight, 11pm to 5am' },
 ] as const
 export type TimeOfDay = (typeof TIMES)[number]['id']
 
@@ -76,7 +75,6 @@ export function rangeDays(range: Range): number {
 export function inTimeOfDay(hour: number, time: TimeOfDay): boolean {
   if (time === 'day') return hour >= 7 && hour < 19
   if (time === 'night') return hour >= 19 || hour < 7
-  if (time === 'overnight') return hour >= 23 || hour < 5
   return true
 }
 

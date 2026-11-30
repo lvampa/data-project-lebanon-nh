@@ -79,6 +79,13 @@ describe('the URL query', () => {
     expect(readQuery(query)).toEqual({ view: 'busy', filters })
   })
 
+  it('opens an old overnight link on any time of day', () => {
+    expect(readQuery('?view=places&time=overnight')).toEqual({
+      view: 'places',
+      filters: DEFAULT_FILTERS,
+    })
+  })
+
   it('falls back to the default for a value it does not know', () => {
     expect(readQuery('?view=charts&kind=fire&time=dusk&range=7')).toEqual({
       view: 'map',
@@ -101,9 +108,6 @@ describe('inTimeOfDay', () => {
     ['night', 19, true],
     ['night', 6, true],
     ['night', 7, false],
-    ['overnight', 23, true],
-    ['overnight', 4, true],
-    ['overnight', 5, false],
   ] as const)('%s at %i is %s', (time, hour, inside) => {
     expect(inTimeOfDay(hour, time)).toBe(inside)
   })

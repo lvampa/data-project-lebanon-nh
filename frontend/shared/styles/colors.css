@@ -1,6 +1,5 @@
 /* Color tokens. Light on :root, dark on .dark. */
 :root {
-  --font-display: 'Source Serif 4', Georgia, serif;
   --background: oklch(1 0 0);
   --foreground: oklch(0.257 0.052 260.1);
   --card: oklch(1 0 0);

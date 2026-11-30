@@ -281,14 +281,16 @@ function WeeklyChart({
 }
 
 const NOT_A_PLAIN_NOUN =
-  /,|\b(a|an|the|for|about|or|of|to|and|with)\b|^something\b|^\w+ing\b|person$|(s|x|z|ch|sh)$/i
+  /,|\b(a|an|the|for|about|or|of|to|and|with)\b|^something\b|^\w+ing\b|person$|(s|x|z|ch|sh|y)$/i
 
 // The kind of call as the subject of a sentence: "welfare checks". A label that would not
 // pluralize cleanly, such as "Business check, after hours", reads "calls for ..." instead.
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function kindOfCalls(label: string): string {
-  const lower = label.charAt(0).toLowerCase() + label.slice(1)
+  // A first word in capitals is an acronym, such as DUI, so it keeps them.
+  const startsWithAcronym = /^[A-Z]{2,}\b/.test(label)
+  const lower = startsWithAcronym ? label : label.charAt(0).toLowerCase() + label.slice(1)
   return NOT_A_PLAIN_NOUN.test(lower) ? `calls for ${lower}` : `${lower}s`
 }
 

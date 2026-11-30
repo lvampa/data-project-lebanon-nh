@@ -32,6 +32,10 @@ describe('StayChart', () => {
     ['Unwanted person', 'calls for unwanted person'],
     ['Search', 'calls for search'],
     ['Arrest', 'arrests'],
+    ['DUI arrest', 'DUI arrests'],
+    ['MVA accident', 'MVA accidents'],
+    ['Larceny', 'calls for larceny'],
+    ['Burglary', 'calls for burglary'],
   ])('writes the label %s as "%s"', (label, written) => {
     render(<StayChart rows={[row(label, 30), row('Traffic stop', 5)]} calls={CALLS} />)
 

@@ -1,23 +1,7 @@
 /** Types shared between web and admin packages. */
+import type * as z from 'zod/mini'
+import type { incidentSchema, typeStatSchema, weekdayStatSchema } from './schemas'
 
-export interface Incident {
-  case_number: string | null
-  reported_at: string | null
-  call_source: string | null
-  incident_type: string | null
-  disposition: string | null
-  location: string | null
-  officer: string | null
-  reference_number: string | null
-  source_url: string
-}
-
-export interface TypeStat {
-  incident_type: string
-  count: number
-}
-
-export interface WeekdayStat {
-  day: string
-  count: number
-}
+export type Incident = z.infer<typeof incidentSchema>
+export type TypeStat = z.infer<typeof typeStatSchema>
+export type WeekdayStat = z.infer<typeof weekdayStatSchema>

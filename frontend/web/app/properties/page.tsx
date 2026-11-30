@@ -4,10 +4,10 @@ import { DATA_FILES } from '@/lib/data'
 import { DataStatus } from '@/components/data-status'
 import { useDataFile } from '@/components/use-data-file'
 import { PropertySearch } from '@/components/property-search'
-import type { PropertyRecord } from '@/lib/types'
+import { propertiesSchema } from '@project/ui/lib/schemas'
 
 export default function PropertiesPage() {
-  const propertiesFile = useDataFile<PropertyRecord[]>(DATA_FILES.properties)
+  const propertiesFile = useDataFile(DATA_FILES.properties, { schema: propertiesSchema })
   if (propertiesFile.status !== 'ready') return <DataStatus states={[propertiesFile]} />
 
   const properties = propertiesFile.data

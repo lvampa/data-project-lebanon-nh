@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import type * as z from 'zod/mini'
 import { fetchDataFile } from '@/lib/data'
 
 // `reload` fetches the file again, for a caller that finds it unusable after it arrived.
@@ -12,11 +13,11 @@ export type DataState<T> =
 // it again. A failed fetch is dropped, so Try again asks the host again.
 const loads = new Map<string, Promise<unknown>>()
 
-function loadOnce<T>(filename: string): Promise<T> {
+function loadOnce<T>(filename: string, schema?: z.ZodMiniType<T>): Promise<T> {
   let load = loads.get(filename) as Promise<T> | undefined
   if (!load) {
     // The load is shared, so no single page's unmount can abort it.
-    load = fetchDataFile<T>(filename)
+    load = fetchDataFile<T>(filename, { schema })
     loads.set(filename, load)
     load.catch(() => loads.delete(filename))
   }
@@ -29,10 +30,11 @@ export function clearDataFileCache(): void {
 
 // One exported JSON file, fetched in the browser when the page mounts. A null filename fetches
 // nothing and stays loading. A file with `shared: false` is not kept, and its fetch is aborted
-// when the caller moves on, which suits many small files such as place cards.
+// when the caller moves on, which suits many small files such as place cards. A file that does
+// not match `schema` is an error, like a failed fetch.
 export function useDataFile<T>(
   filename: string | null,
-  { shared = true }: { shared?: boolean } = {},
+  { shared = true, schema }: { shared?: boolean; schema?: z.ZodMiniType<T> } = {},
 ): DataState<T> {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{
@@ -47,7 +49,9 @@ export function useDataFile<T>(
     if (filename === null) return
     let current = true
     const controller = shared ? null : new AbortController()
-    const load = controller ? fetchDataFile<T>(filename, controller.signal) : loadOnce<T>(filename)
+    const load = controller
+      ? fetchDataFile<T>(filename, { signal: controller.signal, schema })
+      : loadOnce<T>(filename, schema)
     load
       .then((data) => current && setResult({ key, value: { ok: true, data } }))
       .catch(() => current && setResult({ key, value: { ok: false } }))
@@ -55,7 +59,7 @@ export function useDataFile<T>(
       current = false
       controller?.abort()
     }
-  }, [filename, key, shared])
+  }, [filename, key, shared, schema])
 
   if (result?.key !== key) return { status: 'loading' }
   const reload = () => {

@@ -3,10 +3,10 @@ import { DATA_FILES } from '@/lib/data'
 import { DataStatus } from '@/components/data-status'
 import { useDataFile } from '@/components/use-data-file'
 import { StaffTable } from '@/components/staff-table'
-import type { StaffMember } from '@/lib/types'
+import { staffSchema } from '@project/ui/lib/schemas'
 
 export default function StaffPage() {
-  const staffFile = useDataFile<StaffMember[]>(DATA_FILES.staff)
+  const staffFile = useDataFile(DATA_FILES.staff, { schema: staffSchema })
   if (staffFile.status !== 'ready') return <DataStatus states={[staffFile]} />
 
   const staff = staffFile.data

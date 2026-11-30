@@ -36,19 +36,10 @@ function Column({ title, items }: { title: string; items: NavItem[] }) {
 
 export function SiteFooter() {
   return (
-    // The top fades from the page into the brand color instead of a hard edge. Mixed in oklab
-    // so the middle stays navy and does not pass through gray. bg-brand stays under it for a
-    // browser without `in oklab`. The call-out's top padding is
-    // longer than the fade, so its content sits on the full brand color.
-    <footer
-      className="bg-brand text-brand-foreground"
-      style={{
-        backgroundImage: 'linear-gradient(in oklab, var(--background), var(--brand) 120px)',
-      }}
-    >
+    <footer className="bg-brand text-brand-foreground">
       <section
         aria-labelledby="footer-callout-heading"
-        className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 pt-36 pb-16 md:px-8 md:pt-44 md:pb-24"
+        className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 md:px-8 md:py-24"
       >
         <LogoMark size={48} strokeWidth={5.2} />
         {/* Placeholder copy until the mission statement is written. */}

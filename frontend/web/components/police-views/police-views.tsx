@@ -28,7 +28,6 @@ import {
 } from '@/lib/police-views/filters'
 import { weekFlags, weeksInRange } from '@/lib/police-views/findings'
 import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
-import type { RoadsMode } from '@/lib/police-views/roads'
 import type { Address, StatsData } from '@/lib/types'
 import { BusyTimesView } from './busy-times-view'
 import { ChartTooltip } from './chart-tooltip'
@@ -54,7 +53,6 @@ const PoliceMap = dynamic(
 interface State {
   view: View
   filters: Filters
-  mode: RoadsMode
 }
 
 interface Props {
@@ -63,10 +61,9 @@ interface Props {
 }
 
 export function PoliceViews({ addresses, stats }: Props) {
-  const [{ view, filters: asRead, mode }, setState] = useState<State>({
+  const [{ view, filters: asRead }, setState] = useState<State>({
     view: 'map',
     filters: DEFAULT_FILTERS,
-    mode: 'roads',
   })
   // Roads count every entry or only traffic, so a link with another kind opens on all.
   const filters = withRoadsKind(view, asRead)
@@ -83,10 +80,10 @@ export function PoliceViews({ addresses, stats }: Props) {
     window.history.replaceState(
       null,
       '',
-      `${pathname}${writeQuery(next.view, next.filters, next.mode)}${hash}`,
+      `${pathname}${writeQuery(next.view, next.filters)}${hash}`,
     )
   }, [])
-  const setFilters = (next: Filters) => go({ view, filters: next, mode })
+  const setFilters = (next: Filters) => go({ view, filters: next })
 
   const wanted = view !== 'map' || !isDefault(filters)
   const state = useActivity(addresses, wanted)
@@ -98,14 +95,13 @@ export function PoliceViews({ addresses, stats }: Props) {
   // Places counts calls about a place, so the map opens on that kind, and the pin is there.
   const showOnMap = (id: string, onMap: Filters) => {
     const { pathname } = window.location
-    window.history.replaceState(null, '', `${pathname}${writeQuery('map', onMap, mode)}#${id}`)
-    setState({ view: 'map', filters: onMap, mode })
+    window.history.replaceState(null, '', `${pathname}${writeQuery('map', onMap)}#${id}`)
+    setState({ view: 'map', filters: onMap })
   }
   const showPlace = (id: string) => showOnMap(id, { ...filters, kind: 'place' })
   // A road counts every kind of entry on it, so the map keeps the filters as they are.
   const showRoad = (id: string) => showOnMap(id, filters)
-  const showOfficer = (officer: string) =>
-    go({ view: 'map', filters: { ...filters, officer }, mode })
+  const showOfficer = (officer: string) => go({ view: 'map', filters: { ...filters, officer } })
 
   const onMap = view === 'map'
 
@@ -123,7 +119,7 @@ export function PoliceViews({ addresses, stats }: Props) {
           className="mb-3.5 w-full overflow-x-auto pb-px"
           items={VIEWS.map((v) => ({ id: v.id, label: v.label }))}
           value={view}
-          onChange={(id) => go({ view: id as View, filters, mode })}
+          onChange={(id) => go({ view: id as View, filters })}
         />
         <FilterBar
           filters={filters}
@@ -169,8 +165,6 @@ export function PoliceViews({ addresses, stats }: Props) {
               activity={activity}
               kept={derived.kept}
               range={derived.weeks}
-              mode={mode}
-              onMode={(next) => go({ view, filters, mode: next })}
               onShow={showRoad}
             />
           ) : view === 'busy' ? (

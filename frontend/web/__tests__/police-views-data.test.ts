@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_FILTERS,
   inTimeOfDay,
+  KINDS,
   rangeLabel,
   readQuery,
   sheetFilterCount,
@@ -69,21 +70,33 @@ describe('decodeActivity', () => {
 
 describe('the URL query', () => {
   it('is empty for the map with the default filters', () => {
-    expect(writeQuery('map', DEFAULT_FILTERS, 'roads')).toBe('')
+    expect(writeQuery('map', DEFAULT_FILTERS)).toBe('')
   })
 
   it('carries the view and every changed filter, and reads back the same', () => {
     const filters: Filters = { kind: 'traffic', time: 'night', range: '30', officer: 'C. Day' }
-    const query = writeQuery('busy', filters, 'roads')
+    const query = writeQuery('busy', filters)
     expect(query).toBe('?view=busy&kind=traffic&time=night&range=30&officer=C.+Day')
-    expect(readQuery(query)).toEqual({ view: 'busy', filters, mode: 'roads' })
+    expect(readQuery(query)).toEqual({ view: 'busy', filters })
+  })
+
+  it('opens a ?kind=place link on the Incidents kind', () => {
+    const { filters } = readQuery('?view=places&kind=place')
+    expect(filters.kind).toBe('place')
+    expect(KINDS.find((k) => k.id === filters.kind)?.label).toBe('Incidents')
+  })
+
+  it('opens an old overnight link on any time of day', () => {
+    expect(readQuery('?view=places&time=overnight')).toEqual({
+      view: 'places',
+      filters: DEFAULT_FILTERS,
+    })
   })
 
   it('falls back to the default for a value it does not know', () => {
     expect(readQuery('?view=charts&kind=fire&time=dusk&range=7')).toEqual({
       view: 'map',
       filters: DEFAULT_FILTERS,
-      mode: 'roads',
     })
   })
 
@@ -102,9 +115,6 @@ describe('inTimeOfDay', () => {
     ['night', 19, true],
     ['night', 6, true],
     ['night', 7, false],
-    ['overnight', 23, true],
-    ['overnight', 4, true],
-    ['overnight', 5, false],
   ] as const)('%s at %i is %s', (time, hour, inside) => {
     expect(inTimeOfDay(hour, time)).toBe(inside)
   })

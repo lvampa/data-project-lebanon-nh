@@ -1,8 +1,6 @@
 // The views, the filters they share, and how both live in the URL query, so a filtered view
 // can be shared. Defaults are left out, so the plain page keeps its plain URL.
 
-import { ROADS_MODES, type RoadsMode } from './roads'
-
 export const VIEWS = [
   { id: 'map', label: 'Map' },
   { id: 'places', label: 'Places' },
@@ -15,7 +13,7 @@ export type View = (typeof VIEWS)[number]['id']
 // One kind at a time. `category` is the one category the kind keeps; "all" keeps every one.
 export const KINDS = [
   { id: 'all', label: 'All activity', category: null },
-  { id: 'place', label: 'About a place', category: 'premises' },
+  { id: 'place', label: 'Incidents', category: 'premises' },
   { id: 'traffic', label: 'Traffic', category: 'traffic' },
   { id: 'alarms', label: 'Alarms', category: 'alarms' },
 ] as const
@@ -25,7 +23,6 @@ export const TIMES = [
   { id: 'all', label: 'Any time of day' },
   { id: 'day', label: 'Daytime, 7am to 7pm' },
   { id: 'night', label: 'Night, 7pm to 7am' },
-  { id: 'overnight', label: 'Overnight, 11pm to 5am' },
 ] as const
 export type TimeOfDay = (typeof TIMES)[number]['id']
 
@@ -78,7 +75,6 @@ export function rangeDays(range: Range): number {
 export function inTimeOfDay(hour: number, time: TimeOfDay): boolean {
   if (time === 'day') return hour >= 7 && hour < 19
   if (time === 'night') return hour >= 19 || hour < 7
-  if (time === 'overnight') return hour >= 23 || hour < 5
   return true
 }
 
@@ -91,11 +87,10 @@ function oneOf<T extends string>(value: string | null, allowed: readonly { id: T
 
 // A value the page does not know falls back to its default, so an old or mistyped link
 // still opens.
-export function readQuery(search: string): { view: View; filters: Filters; mode: RoadsMode } {
+export function readQuery(search: string): { view: View; filters: Filters } {
   const query = new URLSearchParams(search)
   return {
     view: oneOf(query.get('view'), VIEWS, 'map'),
-    mode: oneOf(query.get('mode'), ROADS_MODES, 'roads'),
     filters: {
       kind: oneOf(query.get('kind'), KINDS, DEFAULT_FILTERS.kind),
       time: oneOf(query.get('time'), TIMES, DEFAULT_FILTERS.time),
@@ -106,10 +101,9 @@ export function readQuery(search: string): { view: View; filters: Filters; mode:
 }
 
 // "?view=places&time=night", or "" for the map with the default filters.
-export function writeQuery(view: View, filters: Filters, mode: RoadsMode): string {
+export function writeQuery(view: View, filters: Filters): string {
   const query = new URLSearchParams()
   if (view !== 'map') query.set('view', view)
-  if (view === 'roads' && mode !== 'roads') query.set('mode', mode)
   if (filters.kind !== DEFAULT_FILTERS.kind) query.set('kind', filters.kind)
   if (filters.time !== DEFAULT_FILTERS.time) query.set('time', filters.time)
   if (filters.range !== DEFAULT_FILTERS.range) query.set('range', filters.range)
@@ -137,7 +131,7 @@ export function rangeLabel(since: string, lastDay: number, range: Range): string
 export function nounFor(kind: Kind): string {
   return {
     all: 'log entries',
-    place: 'entries about a place',
+    place: 'incidents',
     traffic: 'traffic stops and calls',
     alarms: 'alarms',
   }[kind]

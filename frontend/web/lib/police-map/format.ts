@@ -5,7 +5,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // A filter names its own kind, as the count line does: "54 traffic stops and calls".
 const ONE_OF: Record<string, string> = {
   'log entries': 'log entry',
-  'entries about a place': 'entry about a place',
+  incidents: 'incident',
   'traffic stops and calls': 'traffic stop or call',
   alarms: 'alarm',
 }

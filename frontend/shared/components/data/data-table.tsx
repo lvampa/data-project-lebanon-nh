@@ -29,6 +29,12 @@ interface DataTableProps<T> {
   className?: string
 }
 
+function ariaSort(dir: 'asc' | 'desc' | undefined) {
+  if (dir === 'asc') return 'ascending'
+  if (dir === 'desc') return 'descending'
+  return 'none'
+}
+
 export function DataTable<T extends Record<string, unknown>>({
   columns,
   rows,
@@ -95,16 +101,20 @@ export function DataTable<T extends Record<string, unknown>>({
                     'px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap',
                     headPy,
                     !col.align && (isNumeric ? 'text-right' : 'text-left'),
-                    col.sortable && 'cursor-pointer select-none hover:text-foreground',
                     stickyHeader && 'sticky top-0 z-10 bg-muted',
                   )}
                   data-sort={isActive ? sort?.dir : undefined}
-                  onClick={() => handleHeaderClick(col)}
+                  aria-sort={col.sortable ? ariaSort(isActive ? sort?.dir : undefined) : undefined}
                 >
-                  <span className="inline-flex items-center gap-1">
-                    <span>{col.header}</span>
-                    {col.sortable && (
+                  {col.sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => handleHeaderClick(col)}
+                      className="inline-flex items-center gap-1 rounded-sm font-semibold uppercase tracking-wide outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span>{col.header}</span>
                       <span
+                        aria-hidden
                         className={cn(
                           'text-[9px]',
                           isActive ? 'text-foreground' : 'text-muted-foreground/50',
@@ -112,8 +122,10 @@ export function DataTable<T extends Record<string, unknown>>({
                       >
                         {isActive ? (sort?.dir === 'asc' ? '▲' : '▼') : '▴▾'}
                       </span>
-                    )}
-                  </span>
+                    </button>
+                  ) : (
+                    col.header
+                  )}
                 </th>
               )
             })}
@@ -133,11 +145,22 @@ export function DataTable<T extends Record<string, unknown>>({
             sorted.map((row, i) => (
               <tr
                 key={rowKey(row, i)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                {...(onRowClick && {
+                  tabIndex: 0,
+                  onClick: () => onRowClick(row),
+                  onKeyDown: (event: React.KeyboardEvent) => {
+                    // A key pressed inside a control in the row belongs to that control.
+                    if (event.target !== event.currentTarget) return
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    onRowClick(row)
+                  },
+                })}
                 className={cn(
                   'border-b border-border/60 last:border-b-0 transition-colors',
                   hoverable && 'hover:bg-muted/30',
-                  onRowClick && 'cursor-pointer',
+                  onRowClick &&
+                    'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 )}
               >
                 {columns.map((col) => {

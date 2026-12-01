@@ -14,14 +14,18 @@ test('phone header has the menu left, the mark centered and Support right', asyn
   expect(menu!.x).toBeLessThan(viewportWidth / 4)
   expect(Math.abs(home!.x + home!.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1)
   expect(support!.x + support!.width).toBeGreaterThan((viewportWidth * 3) / 4)
-  await expect(header.getByText('Lebanon Data Project')).toBeHidden()
+  // The name shows beside the mark, down to the width where Support would be cut off.
+  await expect(header.getByText('Lebanon Data Project')).toBeVisible()
 })
 
 test('menu closes from the same corner it opened from', async ({ page }) => {
   await page.goto('/')
   const open = await page.getByRole('button', { name: 'Open menu' }).boundingBox()
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const close = await page.getByRole('button', { name: 'Close menu' }).boundingBox()
+  const close = page.getByRole('button', { name: 'Close menu' })
 
-  expect(Math.abs(close!.x - open!.x)).toBeLessThanOrEqual(1)
+  // The drawer slides in from the left, so the button only lands in its corner once that ends.
+  await expect
+    .poll(async () => Math.abs(((await close.boundingBox())?.x ?? Infinity) - open!.x))
+    .toBeLessThanOrEqual(1)
 })

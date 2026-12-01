@@ -1,6 +1,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* A small phone is about 360px wide, and below it the phone header drops the site name. */
+  --breakpoint-xs: 22.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-highlight: var(--highlight);

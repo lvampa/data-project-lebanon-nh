@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
+import { useCloseAtDesktop } from '../../lib/use-close-at-desktop'
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../ui/sheet'
 import { ComingSoon, ComingSoonInNav } from './coming-soon'
 import { LogoMark } from './logo-mark'
 import { NAV_ITEMS, SUPPORT_HREF, isActive } from './nav-items'
@@ -13,25 +15,39 @@ const supportClass =
   'inline-flex items-center justify-center rounded-full bg-highlight text-highlight-foreground font-semibold ' +
   'transition-colors hover:bg-highlight/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
-function Brand({ compact = false }: { compact?: boolean }) {
+// The phone header and the menu's top bar share it, so the logo does not move when the menu opens.
+const phoneBar = 'grid h-16 grid-cols-[1fr_auto_1fr] items-center px-5'
+
+function Brand() {
   return (
     <Link
       href="/"
       aria-label="Lebanon Data Project home"
       className="flex items-center gap-3 text-foreground"
     >
-      <LogoMark size={compact ? 36 : 44} strokeWidth={compact ? 6 : 5.2} />
+      <LogoMark size={44} strokeWidth={5.2} />
       <span className="flex flex-col">
-        <span
-          className={compact ? 'text-base font-semibold' : 'text-lg leading-[22px] font-semibold'}
-        >
-          Lebanon Data Project
+        <span className="text-lg leading-[22px] font-semibold">Lebanon Data Project</span>
+        <span className="font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          Lebanon, NH · public records
         </span>
-        {!compact && (
-          <span className="font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            Lebanon, NH · public records
-          </span>
-        )}
+      </span>
+    </Link>
+  )
+}
+
+// The mark and the name, so a phone visitor knows the site at a glance.
+function PhoneBrand({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link
+      href="/"
+      aria-label="Lebanon Data Project home"
+      onClick={onClick}
+      className="flex items-center gap-2 text-foreground"
+    >
+      <LogoMark size={28} strokeWidth={6} />
+      <span className="hidden text-sm font-semibold whitespace-nowrap xs:inline">
+        Lebanon Data Project
       </span>
     </Link>
   )
@@ -44,41 +60,24 @@ export function SiteHeader() {
   const [menuPath, setMenuPath] = useState<string | null>(null)
   const menuOpen = menuPath === pathname
   const setMenuOpen = (open: boolean) => setMenuPath(open ? pathname : null)
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuPath(null)
-    document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
-  }, [menuOpen])
+  useCloseAtDesktop(menuOpen, () => setMenuPath(null))
 
   return (
-    <>
+    <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
       <header
         className={
           'sticky top-0 z-40 bg-background motion-safe:transition-transform motion-safe:duration-300 ' +
           (hidden && !menuOpen ? '-translate-y-full' : 'translate-y-0')
         }
       >
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-5 md:hidden">
-          <button
-            type="button"
+        <div className={phoneBar + ' mx-auto max-w-7xl md:hidden'}>
+          <SheetTrigger
             aria-label="Open menu"
-            aria-expanded={menuOpen}
-            aria-controls="site-menu"
-            onClick={() => setMenuOpen(true)}
             className="-ml-2 inline-flex size-11 items-center justify-center justify-self-start rounded-full text-foreground hover:bg-accent hover:text-primary"
           >
             <Menu className="size-[22px]" />
-          </button>
-          <Link href="/" aria-label="Lebanon Data Project home" className="text-foreground">
-            <LogoMark size={36} strokeWidth={6} />
-          </Link>
+          </SheetTrigger>
+          <PhoneBrand />
           <Link
             href={SUPPORT_HREF}
             className={supportClass + ' h-9 justify-self-end px-3.5 text-sm'}
@@ -134,63 +133,65 @@ export function SiteHeader() {
         </div>
       </header>
 
-      {menuOpen && (
-        <div
-          id="site-menu"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu"
-          className="fixed inset-0 z-50 flex flex-col bg-background md:hidden"
-        >
-          <div className="flex h-16 items-center gap-2.5 px-5">
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={() => setMenuOpen(false)}
-              className="-ml-2 inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-accent"
-            >
-              <X className="size-[22px]" />
-            </button>
-            <Brand compact />
-          </div>
-          <nav aria-label="Main" className="flex flex-col pt-2">
-            {NAV_ITEMS.map((item) => {
-              if (item.soon) {
-                return (
-                  <span
-                    key={item.href}
-                    className="flex h-13 items-center gap-2 px-5 text-lg font-medium text-muted-foreground"
-                  >
-                    {item.label}
-                    <ComingSoon />
-                  </span>
-                )
-              }
-              const active = isActive(pathname, item.href)
+      <SheetContent
+        id="site-menu"
+        side="left"
+        showCloseButton={false}
+        className="gap-0 border-r-0 bg-background md:hidden data-[side=left]:w-full data-[side=left]:sm:max-w-none"
+      >
+        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <div className={phoneBar}>
+          <SheetClose
+            aria-label="Close menu"
+            className="-ml-2 inline-flex size-11 items-center justify-center justify-self-start rounded-full text-foreground hover:bg-accent"
+          >
+            <X className="size-[22px]" />
+          </SheetClose>
+          <PhoneBrand onClick={() => setMenuOpen(false)} />
+          <span aria-hidden />
+        </div>
+        <nav aria-label="Main" className="flex flex-col pt-2">
+          {NAV_ITEMS.map((item) => {
+            if (item.soon) {
               return (
-                <Link
+                <span
                   key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={
-                    'flex h-13 items-center px-5 text-lg ' +
-                    (active
-                      ? 'font-bold underline decoration-2 underline-offset-8'
-                      : 'font-medium hover:text-primary')
-                  }
+                  className="flex h-13 items-center gap-2 px-5 text-lg font-medium text-muted-foreground"
                 >
                   {item.label}
-                </Link>
+                  <ComingSoon />
+                </span>
               )
-            })}
-          </nav>
-          <div className="p-5">
-            <Link href={SUPPORT_HREF} className={supportClass + ' h-12 w-full text-base'}>
-              Support the project
-            </Link>
-          </div>
+            }
+            const active = isActive(pathname, item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={
+                  'flex h-13 items-center px-5 text-lg ' +
+                  (active
+                    ? 'font-bold underline decoration-2 underline-offset-8'
+                    : 'font-medium hover:text-primary')
+                }
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+        <div className="mt-auto px-5 pt-5 pb-safe">
+          <Link
+            href={SUPPORT_HREF}
+            onClick={() => setMenuOpen(false)}
+            className={supportClass + ' h-12 w-full text-base'}
+          >
+            Support the project
+          </Link>
         </div>
-      )}
-    </>
+      </SheetContent>
+    </Sheet>
   )
 }

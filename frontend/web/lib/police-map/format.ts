@@ -6,8 +6,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const ONE_OF: Record<string, string> = {
   'log entries': 'log entry',
   incidents: 'incident',
+  calls: 'call',
+  entries: 'entry',
   'traffic stops and calls': 'traffic stop or call',
   alarms: 'alarm',
+  'incidents and alarms': 'incident or alarm',
+  'patrols and checks': 'patrol or check',
+  'paperwork entries': 'paperwork entry',
 }
 
 export function entryWord(count: number, noun = 'log entries'): string {
@@ -59,26 +64,6 @@ export function streetBreakdown(own: number, onStreet: { count: number }[]): str
   const places = onStreet.length === 1 ? '1 place' : `${onStreet.length} places`
   return `${own.toLocaleString('en-US')} at the street itself · ${theirs.toLocaleString('en-US')} at ${places} on it`
 }
-
-// Under a Places card: its alarms, none of which the card counts. "3 alarms, 1 false, not
-// counted above".
-export function alarmsLine(alarms: number, falseAlarms: number): string {
-  const noun = alarms === 1 ? 'alarm' : 'alarms'
-  const falseNote = falseAlarms > 0 ? `, ${falseAlarms.toLocaleString('en-US')} false` : ''
-  return `${alarms.toLocaleString('en-US')} ${noun}${falseNote}, not counted above`
-}
-
-// Under a place's filtered count: the calls from the public, which is the number its Places
-// card shows, and the entries officers started. Both are counted; the rest is neither.
-export function whoStartedLine(fromPublic: number, byOfficers: number): string {
-  const calls =
-    fromPublic === 1 ? '1 was a call' : `${fromPublic.toLocaleString('en-US')} were calls`
-  const started = byOfficers === 1 ? '1 was' : `${byOfficers.toLocaleString('en-US')} were`
-  return `${calls} from the public and ${started} started by officers.`
-}
-
-export const STATION_NOTE =
-  'The Places tab leaves out the station, since the log records reports taken there under the station.'
 
 // Over a street card's lists, which cover the street itself, and the whole year, never the
 // places on it or a filter.

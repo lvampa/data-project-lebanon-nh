@@ -36,24 +36,15 @@ function Column({ title, items }: { title: string; items: NavItem[] }) {
 
 export function SiteFooter() {
   return (
-    // The top fades from the page into the brand color instead of a hard edge. Mixed in oklab
-    // so the middle stays navy and does not pass through gray. bg-brand stays under it for a
-    // browser without `in oklab`. The call-out's top padding is
-    // longer than the fade, so its content sits on the full brand color.
-    <footer
-      className="bg-brand text-brand-foreground"
-      style={{
-        backgroundImage: 'linear-gradient(in oklab, var(--background), var(--brand) 120px)',
-      }}
-    >
+    <footer className="mt-16 bg-brand text-brand-foreground md:mt-24">
       <section
         aria-labelledby="footer-callout-heading"
-        className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 pt-36 pb-16 md:px-8 md:pt-44 md:pb-24"
+        className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 md:px-8 md:py-24"
       >
         <LogoMark size={48} strokeWidth={5.2} />
-        {/* Placeholder copy until the mission statement is written. */}
         <h2 id="footer-callout-heading" className="max-w-5xl text-pretty text-display-2">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor incididunt.
+          Lebanon Data Project is an independent, nonpartisan project making Lebanon&apos;s public
+          records easy to read.
         </h2>
         <Link href="/about" className={cn(buttonVariants({ variant: 'highlight', size: 'pill' }))}>
           Learn more about us
@@ -69,10 +60,6 @@ export function SiteFooter() {
               <LogoMark size={40} strokeWidth={5.6} />
               <span className="text-[17px] font-semibold">Lebanon Data Project</span>
             </div>
-            <p className="max-w-[360px] text-[15px] leading-[22px] text-brand-foreground/70">
-              Public records from Lebanon, New Hampshire, gathered in one place and linked back to
-              every original source.
-            </p>
           </div>
           <Column title="Explore" items={NAV_ITEMS} />
           <Column title="About" items={ABOUT_ITEMS} />

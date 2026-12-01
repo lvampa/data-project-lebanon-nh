@@ -16,6 +16,23 @@ describe('plainType', () => {
     expect(plainType('LARCENY FROM VEHICLE')).toBe('Larceny from vehicle')
   })
 
+  it('keeps an acronym in capitals, in mixed-case text and in all-capitals text', () => {
+    expect(plainType('Assist VIN Verification')).toBe('Assist VIN verification')
+    expect(plainType('DUI ARREST')).toBe('DUI arrest')
+    expect(plainType('Dui arrest')).toBe('Dui arrest')
+    expect(plainType('2 CAR MVA ACCIDENT')).toBe('2 car MVA accident')
+  })
+
+  it('does not decode a code it does not know, only lowercases it', () => {
+    expect(plainType('BOL/ATL')).toBe('Bol/atl')
+  })
+
+  it('keeps the name of a state agency in capitals', () => {
+    expect(plainType('Assist Department for Children and Families')).toBe(
+      'Assist Department for Children and Families',
+    )
+  })
+
   it('says unknown for no type', () => {
     expect(plainType(null)).toBe('Unknown')
   })

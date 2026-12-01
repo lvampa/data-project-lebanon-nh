@@ -26,7 +26,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
     return buildRoads(addresses, new Map([...cards].map(([pin, t]) => [pin, t.weeks])))
   }, [addresses, activity, kept])
   const shown = roads.slice(0, SHOWN)
-  // One scale for every card, so the bars compare across cards.
+  // One shared scale. A quiet card is drawn on half of it, so its bars are not specks.
   const weekMax = Math.max(1, ...shown.flatMap((road) => road.weeks.slice(range.first)))
 
   return (
@@ -61,10 +61,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
           ))}
         </ol>
       )}
-      <p className="mt-3.5 text-sm text-muted-foreground">
-        A crossing counts toward both of its roads, so roads don&apos;t add up to the town total.
-        Each card uses the same scale, so you can compare them. Striped weeks are missing some logs.
-      </p>
+      <p className="mt-3.5 text-sm text-muted-foreground">Striped weeks are missing some logs.</p>
     </section>
   )
 }
@@ -111,7 +108,7 @@ function RoadTile({
   onShow: (id: string) => void
 }) {
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-md">
       <Header rank={rank} total={road.total} />
       <h3 className="mt-2 font-semibold leading-tight">{road.name}</h3>
       <WeekBars

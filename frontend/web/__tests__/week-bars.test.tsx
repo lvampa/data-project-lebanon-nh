@@ -20,6 +20,57 @@ describe('weekRangeLabel', () => {
   })
 })
 
+function heights(weeks: number[], max: number): (string | undefined)[] {
+  const { container } = render(
+    <WeekBars
+      weeks={weeks}
+      first={0}
+      max={max}
+      flags={new Array(weeks.length).fill(null)}
+      since={SINCE}
+      noun="calls"
+    />,
+  )
+  return [...container.querySelectorAll<HTMLElement>('[data-tip-title]')].map(
+    (bar) => bar.style.height,
+  )
+}
+
+describe('WeekBars scale', () => {
+  it('draws a quiet card on half the shared max, so its bars are twice as tall', () => {
+    // 3 entries over 6 weeks is under one a week.
+    expect(heights([0, 1, 0, 2, 0, 0], 8)).toEqual(['0%', '25%', '0%', '50%', '0%', '0%'])
+  })
+
+  it('caps a bar of a quiet card at the full height', () => {
+    // 2 entries over 3 weeks is quiet, so the scale is 1 and a bar of 2 would pass the top.
+    expect(heights([2, 0, 0], 2)).toEqual(['100%', '0%', '0%'])
+  })
+
+  it('leaves a card that averages a week or more on the shared scale', () => {
+    expect(heights([1, 1, 2, 4], 8)).toEqual(['12.5%', '12.5%', '25%', '50%'])
+  })
+
+  it('keeps a week with one entry visible, and a week with none empty', () => {
+    const { container } = render(
+      <WeekBars
+        weeks={[0, 1, 400]}
+        first={0}
+        max={400}
+        flags={[null, null, null]}
+        since={SINCE}
+        noun="calls"
+      />,
+    )
+    const [none, one, many] = [...container.querySelectorAll<HTMLElement>('[data-tip-title]')]
+    expect(none.style.minHeight).toBe('')
+    expect(one.style.minHeight).toBe('2px')
+    expect(many.style.minHeight).toBe('2px')
+    expect(one).toHaveAttribute('data-tip', '1 call')
+    expect(many).toHaveAttribute('data-tip', '400 calls')
+  })
+})
+
 describe('WeekBars', () => {
   function bars(first: number, count: number, noun = 'calls') {
     render(

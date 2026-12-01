@@ -114,3 +114,22 @@ describe('useDataFile', () => {
     expect(signal?.aborted).toBe(true)
   })
 })
+
+describe('useDataFile with two schemas for one file', () => {
+  const loose = z.object({ total: z.unknown() })
+  const strict = z.object({ total: z.int() })
+
+  function Both() {
+    const first = useDataFile('stats.json', { schema: loose })
+    const second = useDataFile('stats.json', { schema: strict })
+    if (first.status === 'ready' && second.status === 'error') return <p>loose ok, strict failed</p>
+    return <DataStatus states={[first, second]} />
+  }
+
+  it('applies each caller own schema instead of the first one that asked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ total: 'many' })))
+    render(<Both />)
+
+    expect(await screen.findByText('loose ok, strict failed')).toBeInTheDocument()
+  })
+})

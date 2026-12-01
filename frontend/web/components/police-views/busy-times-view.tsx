@@ -48,7 +48,7 @@ const MONTHS = [
 const ROW_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const HEAT_STEPS = 4
 
-const BOX = 'rounded-lg border border-border bg-card p-5'
+const BOX = 'rounded-lg border border-border bg-card p-5 shadow-md'
 const FINDING = 'mb-3.5 text-lg [&_b]:font-semibold [&_b]:text-highlight'
 
 export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) {
@@ -87,9 +87,9 @@ export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) 
         <WeeklyChart activity={activity} kept={kept} range={range} />
       </div>
 
-      <h2 className="mt-2 text-display-3">How long police stay</h2>
+      <h2 className="mt-2 text-display-3">Time on scene</h2>
       <div className={BOX}>
-        <StayChart rows={stayRows(activity, kept)} visits={allVisits(activity, kept)} />
+        <StayChart rows={stayRows(activity, kept)} calls={allVisits(activity, kept)} />
       </div>
     </section>
   )
@@ -280,19 +280,43 @@ function WeeklyChart({
   )
 }
 
-function StayChart({ rows, visits }: { rows: StayRow[]; visits: number[] }) {
-  const overall = typical(visits)
+const NOT_A_PLAIN_NOUN =
+  /,|\b(a|an|the|for|about|or|of|to|and|with)\b|^something\b|^\w+ing\b|person$|(s|x|z|ch|sh|y)$/i
+
+// The kind of call as the subject of a sentence: "welfare checks". A label that would not
+// pluralize cleanly, such as "Business check, after hours", reads "calls for ..." instead.
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+function kindOfCalls(label: string): string {
+  // A first word in capitals is an acronym, such as DUI, so it keeps them.
+  const startsWithAcronym = /^[A-Z]{2,}\b/.test(label)
+  const lower = startsWithAcronym ? label : label.charAt(0).toLowerCase() + label.slice(1)
+  return NOT_A_PLAIN_NOUN.test(lower) ? `calls for ${lower}` : `${lower}s`
+}
+
+export function StayChart({ rows, calls }: { rows: StayRow[]; calls: number[] }) {
+  const overall = typical(calls)
   if (rows.length === 0 || overall === null) {
-    return <p className="text-muted-foreground">Not enough timed visits with these filters.</p>
+    return <p className="text-muted-foreground">Not enough timed calls with these filters.</p>
   }
   const [longest, shortest] = [rows[0], rows[rows.length - 1]]
   const max = Math.max(...rows.map((row) => row.typical))
   return (
     <>
       <p className={FINDING}>
-        A typical visit lasts <b>{overall} minutes</b>. The longest are &ldquo;{longest.label}
-        &rdquo;, about {longest.typical} minutes. The quickest are &ldquo;{shortest.label}&rdquo;,
-        about {shortest.typical}.
+        Police typically spend <b>{overall} minutes</b> at a call.{' '}
+        {rows.length === 1 ? (
+          <>
+            {capitalized(kindOfCalls(longest.label))}, the most common kind of call, take about{' '}
+            {longest.typical} minutes.
+          </>
+        ) : (
+          <>
+            Of the {rows.length} most common kinds of call, {kindOfCalls(longest.label)} take the
+            longest, about {longest.typical} minutes, and {kindOfCalls(shortest.label)} are the
+            quickest, about {shortest.typical}.
+          </>
+        )}
       </p>
       <div className="grid grid-cols-[minmax(120px,220px)_1fr_64px] items-center gap-x-3 gap-y-1.5 text-sm">
         {rows.map((row) => (
@@ -300,8 +324,9 @@ function StayChart({ rows, visits }: { rows: StayRow[]; visits: number[] }) {
         ))}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Minutes from arrival to clearing, for a typical visit. Paid details and paperwork are left
-        out.
+        From when officers arrive to when they leave. Typical means half of calls take longer and
+        half take less. Paperwork isn&apos;t counted, and neither are paid details, where an officer
+        is hired for a job like traffic control at road work.
       </p>
     </>
   )
@@ -310,15 +335,13 @@ function StayChart({ rows, visits }: { rows: StayRow[]; visits: number[] }) {
 function StayBar({ row, max }: { row: StayRow; max: number }) {
   return (
     <>
-      <span data-tip-title={row.label} data-tip={`In the log: ${row.type}`}>
-        {row.label}
-      </span>
+      <span>{row.label}</span>
       <div
         className="h-5"
         role="img"
-        aria-label={`${row.label}: about ${row.typical} minutes`}
+        aria-label={`${row.label}: typical call ${row.typical} minutes`}
         data-tip-title={row.label}
-        data-tip={`Typical visit ${row.typical} min.\nHalf of visits take ${row.low} to ${row.high} min.\nFrom ${row.n.toLocaleString('en-US')} timed entries.`}
+        data-tip={`Typical call ${row.typical} min.\nHalf of calls take ${row.low} to ${row.high} min.\nFrom ${row.n.toLocaleString('en-US')} timed entries.`}
       >
         <i
           className="block h-full rounded-r"

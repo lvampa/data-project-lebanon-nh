@@ -36,7 +36,7 @@ function decode(entries: FixtureEntry[]) {
   )
 }
 
-function kept(entries: FixtureEntry[], filters: Partial<Filters>, lens: 'all' | 'public' = 'all') {
+function kept(entries: FixtureEntry[], filters: Partial<Filters>, lens: 'all' | 'place' = 'all') {
   const activity = decode(entries)
   return Array.from(selectEntries(activity, ADDRESSES, { ...DEFAULT_FILTERS, ...filters }, lens))
 }
@@ -93,6 +93,14 @@ describe('the URL query', () => {
     })
   })
 
+  it.each(['checks', 'paperwork'] as const)('carries ?kind=%s and reads it back', (kind) => {
+    const filters: Filters = { ...DEFAULT_FILTERS, kind }
+    const query = writeQuery('officers', filters)
+
+    expect(query).toBe(`?view=officers&kind=${kind}`)
+    expect(readQuery(query).filters.kind).toBe(kind)
+  })
+
   it('falls back to the default for a value it does not know', () => {
     expect(readQuery('?view=charts&kind=fire&time=dusk&range=7')).toEqual({
       view: 'map',
@@ -126,13 +134,16 @@ describe('selectEntries', () => {
     { pin: 'ford', day: 100, category: 'traffic' },
     { pin: 'ford', day: 100, category: 'alarms' },
     { pin: 'ford', day: 100, category: 'checks' },
+    { pin: 'ford', day: 100, category: 'admin' },
   ]
 
   it('keeps every kind for all activity, and one kind when one is chosen', () => {
-    expect(kept(mixed, {})).toEqual([1, 1, 1, 1])
-    expect(kept(mixed, { kind: 'traffic' })).toEqual([0, 1, 0, 0])
-    expect(kept(mixed, { kind: 'place' })).toEqual([1, 0, 0, 0])
-    expect(kept(mixed, { kind: 'alarms' })).toEqual([0, 0, 1, 0])
+    expect(kept(mixed, {})).toEqual([1, 1, 1, 1, 1])
+    expect(kept(mixed, { kind: 'traffic' })).toEqual([0, 1, 0, 0, 0])
+    expect(kept(mixed, { kind: 'place' })).toEqual([1, 0, 0, 0, 0])
+    expect(kept(mixed, { kind: 'alarms' })).toEqual([0, 0, 1, 0, 0])
+    expect(kept(mixed, { kind: 'checks' })).toEqual([0, 0, 0, 1, 0])
+    expect(kept(mixed, { kind: 'paperwork' })).toEqual([0, 0, 0, 0, 1])
   })
 
   it('counts a date range back from the last day the log covers', () => {
@@ -162,16 +173,39 @@ describe('selectEntries', () => {
     expect(kept(entries, { officer: 'Nobody' })).toEqual([0, 0])
   })
 
-  it('counts only calls from the public about a place for Places', () => {
+  describe('the place lens', () => {
     const entries: FixtureEntry[] = [
       { pin: 'ford', day: 1, category: 'premises', source: 'Telephone' },
       { pin: 'ford', day: 1, category: 'premises', source: 'Initiated' },
-      { pin: 'ford', day: 1, category: 'traffic', source: 'Telephone' },
+      {
+        pin: 'ford',
+        day: 1,
+        category: 'alarms',
+        source: 'Alarm System',
+        disposition: 'False Alarm',
+      },
       { pin: 'ford', day: 1, category: 'alarms', source: 'Alarm System' },
+      { pin: 'ford', day: 1, category: 'checks', source: 'Initiated' },
+      { pin: 'ford', day: 1, category: 'admin', source: 'Telephone' },
+      { pin: 'ford', day: 1, category: 'traffic', source: 'Telephone' },
       { pin: 'main-st', day: 1, category: 'premises', source: 'Telephone' },
       { pin: STATION_ID, day: 1, category: 'premises', source: 'Walk-In' },
     ]
-    expect(kept(entries, { kind: 'traffic' }, 'public')).toEqual([1, 0, 0, 0, 0, 0])
+
+    it('counts an incident however it started, and every alarm, false or not', () => {
+      expect(kept(entries, {}, 'place')).toEqual([1, 1, 1, 1, 0, 0, 0, 0, 0])
+    })
+
+    it('leaves out patrols and checks, paperwork, traffic, a road and the station', () => {
+      const left = kept(entries, {}, 'place').flatMap((v, i) => (v === 0 ? [i] : []))
+      expect(left).toEqual([4, 5, 6, 7, 8])
+    })
+
+    it('ignores the kind filter, and follows the others', () => {
+      expect(kept(entries, { kind: 'traffic' }, 'place')).toEqual(kept(entries, {}, 'place'))
+      expect(kept(entries, { time: 'day' }, 'place')).toEqual(kept(entries, {}, 'place'))
+      expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(9).fill(0))
+    })
   })
 })
 

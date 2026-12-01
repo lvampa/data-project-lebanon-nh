@@ -18,6 +18,7 @@ import {
   VIEWS,
   isDefault,
   nounFor,
+  PLACE_NOUN,
   rangeDays,
   rangeLabel,
   readQuery,
@@ -43,7 +44,7 @@ const PoliceMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="police-map-stage place-items-center rounded-lg border text-sm text-muted-foreground">
+      <div className="police-map-stage place-items-center rounded-lg border text-sm shadow-md text-muted-foreground">
         Loading the map…
       </div>
     ),
@@ -92,13 +93,14 @@ export function PoliceViews({ addresses, stats }: Props) {
   const derived = useDerived(activity, addresses, stats, filters)
 
   // A place chosen on another tab opens on the map, which reads the selection from the hash.
-  // Places counts calls about a place, so the map opens on that kind, and the pin is there.
+  // A place's card leads with the number Places shows when every kind is on, so the map opens
+  // on that, and the pin is there.
   const showOnMap = (id: string, onMap: Filters) => {
     const { pathname } = window.location
     window.history.replaceState(null, '', `${pathname}${writeQuery('map', onMap)}#${id}`)
     setState({ view: 'map', filters: onMap })
   }
-  const showPlace = (id: string) => showOnMap(id, { ...filters, kind: 'place' })
+  const showPlace = (id: string) => showOnMap(id, { ...filters, kind: 'all' })
   // A road counts every kind of entry on it, so the map keeps the filters as they are.
   const showRoad = (id: string) => showOnMap(id, filters)
   const showOfficer = (officer: string) => go({ view: 'map', filters: { ...filters, officer } })
@@ -125,7 +127,7 @@ export function PoliceViews({ addresses, stats }: Props) {
           filters={filters}
           onChange={setFilters}
           count={derived ? derived.countLine(view) : null}
-          lens={view === 'places' ? 'Calls from the public only' : null}
+          lens={view === 'places' ? 'Incidents and alarms at places' : null}
           roadsKind={view === 'roads'}
           showOfficer={view !== 'officers'}
         />
@@ -154,7 +156,7 @@ export function PoliceViews({ addresses, stats }: Props) {
             <PlacesView
               addresses={addresses}
               activity={activity}
-              kept={derived.publicKept}
+              kept={derived.placeKept}
               filters={filters}
               range={derived.weeks}
               onShow={showPlace}
@@ -205,7 +207,7 @@ function useDerived(
     const lastDay = lastDayOf(activity)
     const firstDay = lastDay - rangeDays(filters.range) + 1
     const kept = selectEntries(activity, addresses, filters, 'all')
-    const publicKept = selectEntries(activity, addresses, filters, 'public')
+    const placeKept = selectEntries(activity, addresses, filters, 'place')
     const everyOfficerKept = selectEntries(
       activity,
       addresses,
@@ -217,25 +219,24 @@ function useDerived(
     const narrowedButOfficer = filters.time !== kindOnly.time || filters.range !== kindOnly.range
     const narrowed = narrowedButOfficer || filters.officer !== null
     const sum = (mask: Uint8Array) => mask.reduce((a, v) => a + v, 0)
-    const shown = { all: sum(kept), public: sum(publicKept), everyOfficer: sum(everyOfficerKept) }
+    const shown = { all: sum(kept), place: sum(placeKept), everyOfficer: sum(everyOfficerKept) }
     const totals = narrowed
       ? {
           all: sum(selectEntries(activity, addresses, kindOnly, 'all')),
-          public: sum(selectEntries(activity, addresses, kindOnly, 'public')),
+          place: sum(selectEntries(activity, addresses, kindOnly, 'place')),
         }
-      : { all: shown.all, public: shown.public }
+      : { all: shown.all, place: shown.place }
 
     const pins = tally(activity, kept, (i) => activity.pin[i])
     // A street's filtered numbers count the places listed on it, as its headline does.
     const cards = tally(activity, kept, cardGroupOf(activity, addresses))
-    const publicPins = tally(activity, publicKept, (i) => activity.pin[i])
-    const publicCards = tally(activity, publicKept, cardGroupOf(activity, addresses))
+    const placePins = tally(activity, placeKept, (i) => activity.pin[i])
     const town = tally(activity, kept, wholeTown).get(TOWN)
     const pinIndex = new Map(addresses.map((address, index) => [address.id, index]))
 
     return {
       kept,
-      publicKept,
+      placeKept,
       everyOfficerKept,
       weeks: weeksInRange(weekFlags(activity), firstDay),
       rangeText: rangeLabel(activity.since, lastDay, filters.range),
@@ -264,8 +265,8 @@ function useDerived(
           const total = totals.all.toLocaleString('en-US')
           return narrowedButOfficer ? `${n} of ${total} ${noun}` : `${n} ${noun}`
         }
-        const lens = view === 'places' ? 'public' : 'all'
-        const noun = view === 'places' ? 'calls from the public' : nounFor(filters.kind)
+        const lens = view === 'places' ? 'place' : 'all'
+        const noun = view === 'places' ? PLACE_NOUN : nounFor(filters.kind)
         const n = shown[lens].toLocaleString('en-US')
         return narrowed ? `${n} of ${totals[lens].toLocaleString('en-US')} ${noun}` : `${n} ${noun}`
       },
@@ -279,7 +280,6 @@ function useDerived(
             const listedOnStreet = addresses[index]?.hidden
             const t = listedOnStreet ? pins.get(index) : cards.get(index)
             if (!t) return null
-            const fromPublic = (listedOnStreet ? publicPins : publicCards).get(index)?.n ?? 0
             return {
               n: t.n,
               hours: t.hours,
@@ -287,12 +287,10 @@ function useDerived(
               sceneTimed: t.scenes.length,
               response: typical(t.responses),
               responseTimed: t.responses.length,
-              started:
-                filters.kind !== 'place'
-                  ? null
-                  : pinId === STATION_ID
-                    ? 'station'
-                    : { fromPublic, byOfficers: t.initiated },
+              placeTotal:
+                filters.kind === 'all' && addresses[index]?.kind === 'place' && pinId !== STATION_ID
+                  ? (placePins.get(index)?.n ?? 0)
+                  : null,
             }
           },
         }

@@ -85,11 +85,12 @@ It also names the officer on every entry, where `incidents.json` holds only the 
   With Traffic chosen, a place shows its traffic as "traffic stops and calls nearby", as today.
 - **"Activity" and "log entries", not "calls".**
   Officers start about half the entries themselves, such as patrols, checks and stops.
-  "Calls" is kept for calls from the public, on Places and for the time to arrive.
-- **Places has one fixed lens: calls from the public about something at a place.**
-  That is the "Incidents" kind, started by a caller, at a place and not a road.
-  False alarms are shown apart on each card and are never in the rank.
-  The police station is left out, because the log files reports taken at the station there, not where they happened.
+  "Calls" is kept for the time to arrive.
+- **A place's total is one rule, in `select.ts`, for Places and the map card.**
+  It counts every incident at the place, whoever started it, and every alarm, false or not.
+  It leaves out traffic, patrols and checks, paperwork and any entry on a road.
+  A place's card shows the same number while every kind is on, and the other kinds on their own lines.
+  The police station is left out, because reports taken there are logged at the station, not where they happened.
   It is matched by its pin id, so a rename of its normalized address would bring it back; that is a known risk.
   Its count was 1,217, made of 602 walk-ins and 615 calls.
   The kind chips step aside on this tab.
@@ -106,7 +107,7 @@ It also names the officer on every entry, where `incidents.json` holds only the 
   A week with under half the typical activity is missing logs, and the current week is still filling in.
   Neither counts as the busiest week.
 - **Officers are shown descriptively.**
-  A card shows the officer's entries, how many they started themselves, the hours they work, what they handle most and their typical time on scene.
+  A card shows the officer's entries, how many were self-initiated and how many dispatched, their busy times, what they handle most and their typical time on scene.
   The only sorts are most entries and A to Z.
   Entries with no officer, about a fifth, are left out and the page says how many.
   "See on the map" filters every tab to that officer.
@@ -128,8 +129,6 @@ It also names the officer on every entry, where `incidents.json` holds only the 
 
 ## Open questions
 
-- Whether a caller's alarm that turns out real counts as a call from the public about the place.
-  Today no alarm counts.
 - Whether the Officers tab goes public with this change, since an officer's hours and time on scene sit close to a performance view.
   It also decides whether `activity.json` carries the officer column.
 - Under narrow filters most pins drop to the smallest size, because the size scale is tuned to a year of all activity.

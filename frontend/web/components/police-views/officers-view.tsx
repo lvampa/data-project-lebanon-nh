@@ -19,9 +19,6 @@ interface Props {
   onShow: (officer: string) => void
 }
 
-// An officer with fewer entries than this is more likely a log slip than a beat.
-const MIN_ENTRIES = 25
-
 type Sort = 'count' | 'name'
 
 export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onShow }: Props) {
@@ -39,12 +36,9 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
   }, [activity, kept, unnamed])
 
   const nameOf = (officer: number) => activity.officers[officer] ?? ''
-  const few = [...officers.values()].filter((t) => t.n < MIN_ENTRIES)
-  const shown = [...officers]
-    .filter(([, t]) => t.n >= MIN_ENTRIES)
-    .sort(([a, ta], [b, tb]) =>
-      sort === 'name' ? nameOf(a).localeCompare(nameOf(b)) : tb.n - ta.n || a - b,
-    )
+  const shown = [...officers].sort(([a, ta], [b, tb]) =>
+    sort === 'name' ? nameOf(a).localeCompare(nameOf(b)) : tb.n - ta.n || a - b,
+  )
 
   return (
     <section aria-labelledby="officers-heading">
@@ -54,13 +48,8 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
             Who handled the activity
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {shown.length} officers with {MIN_ENTRIES} or more {noun} in {rangeLabel}.{' '}
-            {leftOutLine(
-              leftOut,
-              few.length,
-              few.reduce((sum, t) => sum + t.n, 0),
-              MIN_ENTRIES,
-            )}
+            {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}
+            {rangeLabel}. {leftOutLine(leftOut)}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">{coverage}</p>
         </div>
@@ -94,8 +83,8 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
         </ol>
       )}
       <p className="mt-3.5 text-sm text-muted-foreground">
-        An officer who started an entry was on patrol, on a check or making a stop. One who was sent
-        went because someone called. Time on scene runs from arrival to clearing.
+        Self-initiated means the officer started the entry: a patrol, a check or a stop. Dispatched
+        means the officer was sent to a call. Time on scene runs from arrival to clearing.
       </p>
     </section>
   )
@@ -115,7 +104,7 @@ function OfficerCard({
   const started = Math.round((100 * t.initiated) / t.n)
   const scene = typical(t.scenes)
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-md">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-semibold leading-tight">{name}</h3>
         <b
@@ -128,17 +117,17 @@ function OfficerCard({
       <div
         className="mt-3 mb-1 flex h-2.5 gap-0.5 overflow-hidden rounded"
         role="img"
-        aria-label={`${started}% started by the officer, ${100 - started}% sent`}
+        aria-label={`${started}% self-initiated, ${100 - started}% dispatched`}
       >
         <i className="block" style={{ width: `${started}%`, background: 'var(--chart-1)' }} />
         <i className="block" style={{ width: `${100 - started}%`, background: 'var(--chart-4)' }} />
       </div>
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{started}% started themselves</span>
-        <span>{100 - started}% sent</span>
+        <span>{started}% self-initiated</span>
+        <span>{100 - started}% dispatched</span>
       </div>
       <h4 className="mt-3.5 mb-1.5 font-mono text-xs font-medium uppercase tracking-widest text-muted-foreground">
-        When they work
+        Busy times
       </h4>
       <HourStrip hours={t.hours} />
       <div className="mt-2.5 grid gap-0.5 text-sm text-muted-foreground">

@@ -1,5 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useCloseAtDesktop } from '@project/ui/lib/use-close-at-desktop'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@project/ui/components/ui/sheet'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { categoryOf } from '@/lib/police-map/categories'
 import {
@@ -32,6 +34,7 @@ const SELECT =
 
 export function FilterBar({ filters, onChange, count, lens, roadsKind, showOfficer }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
+  useCloseAtDesktop(sheetOpen, () => setSheetOpen(false))
   const set = (change: Partial<Filters>) => onChange({ ...filters, ...change })
   const hidden = sheetFilterCount(filters)
 
@@ -82,7 +85,7 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
         <div
           role="group"
           aria-label="Kind of activity"
-          className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 md:flex-none"
+          className="flex min-w-0 flex-1 flex-wrap gap-1.5 md:flex-none"
         >
           {KINDS.map((kind) => (
             <button
@@ -121,9 +124,14 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
         </span>
       )}
 
-      <button type="button" onClick={() => setSheetOpen(true)} className={`${CHIP} md:hidden`}>
-        {hidden ? `Filters (${hidden})` : 'Filters'}
-      </button>
+      <FilterSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        trigger={hidden ? `Filters (${hidden})` : 'Filters'}
+        onClear={() => onChange({ ...DEFAULT_FILTERS, kind: filters.kind })}
+      >
+        {selects}
+      </FilterSheet>
 
       <div className="flex w-full items-center gap-3 text-sm text-muted-foreground md:ml-auto md:w-auto">
         {count && <span className="tabular-nums">{count}</span>}
@@ -137,50 +145,35 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
           </button>
         )}
       </div>
-
-      {sheetOpen && (
-        <FilterSheet
-          onClose={() => setSheetOpen(false)}
-          onClear={() => onChange({ ...DEFAULT_FILTERS, kind: filters.kind })}
-          count={count}
-        >
-          {selects}
-        </FilterSheet>
-      )}
     </div>
   )
 }
 
-// The filters a phone has no room for, in a sheet from the bottom of the screen.
+// The filters a phone has no room for, in a sheet from the right. The page shows behind it.
+// Its button comes first in the row, so it sits where the chip did.
 function FilterSheet({
-  onClose,
+  open,
+  onOpenChange,
+  trigger,
   onClear,
-  count,
   children,
 }: {
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  trigger: string
   onClear: () => void
-  count: string | null
   children: React.ReactNode
 }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="fixed inset-0 z-50 md:hidden">
-      <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Filters"
-        className="absolute inset-x-0 bottom-0 grid gap-3.5 rounded-t-2xl bg-background px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5 [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetTrigger className={`${CHIP} md:hidden`}>{trigger}</SheetTrigger>
+      <SheetContent
+        side="right"
+        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
       >
-        <h2 className="text-display-3">Filters</h2>
+        <SheetTitle className="text-display-3">Filters</SheetTitle>
         {children}
-        <div className="grid grid-cols-[1fr_2fr] gap-2.5">
+        <div className="mt-auto grid grid-cols-[1fr_2fr] gap-2.5">
           <button
             type="button"
             onClick={onClear}
@@ -190,13 +183,13 @@ function FilterSheet({
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onOpenChange(false)}
             className="h-12 rounded-full bg-primary font-semibold text-primary-foreground"
           >
-            {count ? `Show ${count}` : 'Done'}
+            Apply
           </button>
         </div>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   )
 }

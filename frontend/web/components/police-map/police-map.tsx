@@ -60,7 +60,7 @@ export function PoliceMap({ addresses, stats, shown, filtered = null }: Props) {
   const ringed = selected ? (selected.hidden ? (selected.street_id ?? null) : selected.id) : null
 
   return (
-    <div className="police-map-stage overflow-hidden rounded-lg border border-border bg-card">
+    <div className="police-map-stage overflow-hidden rounded-lg border border-border bg-card shadow-md">
       <div className="relative min-h-90">
         <IncidentMap
           addresses={current}

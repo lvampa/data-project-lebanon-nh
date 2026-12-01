@@ -1,13 +1,12 @@
 'use client'
 import { useMemo } from 'react'
 import { TypeLabel } from '@/components/police-map/labels'
-import { alarmsLine, nameOf, streetOf } from '@/lib/police-map/format'
+import { nameOf, streetOf } from '@/lib/police-map/format'
 import { pinName } from '@/lib/police-map/map-style'
 import type { Activity } from '@/lib/police-views/activity'
 import { tally, topOf, type Tally } from '@/lib/police-views/counts'
-import { type Filters } from '@/lib/police-views/filters'
+import { PLACE_NOUN, type Filters } from '@/lib/police-views/filters'
 import type { WeekRange } from '@/lib/police-views/findings'
-import { selectEntries } from '@/lib/police-views/select'
 import type { Address } from '@/lib/types'
 import { HourStrip } from './hour-strip'
 import { WeekBars } from './week-bars'
@@ -15,7 +14,7 @@ import { WeekBars } from './week-bars'
 interface Props {
   addresses: Address[]
   activity: Activity
-  // The public lens, from the page, so the count line and the cards agree.
+  // The place lens, from the page, so the count line and the cards agree.
   kept: Uint8Array
   filters: Filters
   // The weeks the date range covers.
@@ -27,30 +26,26 @@ const SHOWN = 60
 
 export function PlacesView({ addresses, activity, kept, filters, range, onShow }: Props) {
   const places = useMemo(() => tally(activity, kept, (i) => activity.pin[i]), [activity, kept])
-  const alarms = useMemo(
-    () => alarmsByPin(activity, addresses, filters),
-    [activity, addresses, filters],
-  )
 
   const ranked = [...places].sort(([a, ta], [b, tb]) => tb.n - ta.n || a - b).slice(0, SHOWN)
-  // One scale for every card, so the bars compare across places.
+  // One shared scale. A quiet card is drawn on half of it, so its bars are not specks.
   const weekMax = Math.max(1, ...ranked.flatMap(([, t]) => t.weeks.slice(range.first)))
 
   return (
     <section aria-labelledby="places-heading">
       <div className="mb-3.5">
         <h2 id="places-heading" className="text-display-3">
-          Places police were called to most
+          Places with the most incidents and alarms
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Calls from the public about something at the place. Leaves out alarms, traffic stops,
-          officer patrols and checks, and the police station.
+          Incidents at the place, whoever started them, and every alarm, false or not. Leaves out
+          traffic stops, patrols and checks, paperwork, and the police station.
         </p>
       </div>
 
       {ranked.length === 0 ? (
         <p className="text-muted-foreground">
-          No calls match these filters. Try a wider date range.
+          No incidents or alarms match these filters. Try a wider date range.
         </p>
       ) : (
         <ol className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
@@ -60,7 +55,6 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
                 rank={index + 1}
                 address={addresses[pin]}
                 tally={t}
-                alarms={alarms.get(pin) ?? NO_ALARMS}
                 showNight={filters.time === 'all'}
                 weekMax={weekMax}
                 range={range}
@@ -73,9 +67,8 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
         </ol>
       )}
       <p className="mt-3.5 text-sm text-muted-foreground">
-        Each card uses the same scale, so you can compare them. Night is 7pm to 7am. Striped weeks
-        are missing some logs. The station is left out because the log files reports taken there
-        under the station, not where they happened.
+        Night is 7pm to 7am. Striped weeks are missing some logs. The station is left out because
+        reports taken there are logged at the station, not where they happened.
       </p>
     </section>
   )
@@ -85,7 +78,6 @@ function PlaceTile({
   rank,
   address,
   tally: t,
-  alarms,
   showNight,
   weekMax,
   range,
@@ -96,7 +88,6 @@ function PlaceTile({
   rank: number
   address: Address
   tally: Tally
-  alarms: Alarms
   showNight: boolean
   weekMax: number
   range: WeekRange
@@ -107,7 +98,7 @@ function PlaceTile({
   const name = pinName(address)
   const [top] = topOf(t.types, 1)
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col rounded-lg border border-border bg-card p-4 shadow-md">
       <div className="flex items-baseline justify-between">
         <span className="font-mono text-xs text-muted-foreground">#{rank}</span>
         <b
@@ -125,7 +116,7 @@ function PlaceTile({
         max={weekMax}
         flags={range.flags}
         since={since}
-        noun="calls"
+        noun={PLACE_NOUN}
       />
       <HourStrip hours={t.hours} compact />
       <div className="mt-2.5 grid gap-0.5 text-sm text-muted-foreground">
@@ -143,7 +134,6 @@ function PlaceTile({
             </b>
           </span>
         )}
-        {alarms.all > 0 && <span>{alarmsLine(alarms.all, alarms.false)}</span>}
       </div>
       <button
         type="button"
@@ -154,32 +144,4 @@ function PlaceTile({
       </button>
     </article>
   )
-}
-
-interface Alarms {
-  all: number
-  false: number
-}
-const NO_ALARMS: Alarms = { all: 0, false: 0 }
-
-// A place's alarms, and how many were false, under the same dates, hours and officer as its
-// calls. None of them is in the card's count, which is only calls from the public.
-function alarmsByPin(
-  activity: Activity,
-  addresses: Address[],
-  filters: Filters,
-): Map<number, Alarms> {
-  const kept = selectEntries(activity, addresses, { ...filters, kind: 'alarms' }, 'all')
-  const falseAlarm = activity.dispositions.indexOf('False Alarm')
-  const counts = new Map<number, Alarms>()
-  for (let i = 0; i < activity.size; i++) {
-    if (!kept[i]) continue
-    const pin = activity.pin[i]
-    if (addresses[pin].kind !== 'place') continue
-    const c = counts.get(pin) ?? { all: 0, false: 0 }
-    c.all++
-    if (activity.disposition[i] === falseAlarm) c.false++
-    counts.set(pin, c)
-  }
-  return counts
 }

@@ -8,25 +8,10 @@ export type WeekFlag = 'thin' | 'partial' | null
 
 // Under the Officers heading: every entry the list leaves out, so its rows and this line add
 // up to the count line.
-export function leftOutLine(
-  unnamed: number,
-  fewOfficers: number,
-  fewEntries: number,
-  least: number,
-): string {
-  const parts: string[] = []
-  if (unnamed > 0) {
-    const that = unnamed === 1 ? 'entry that names' : 'entries that name'
-    parts.push(`${unnamed.toLocaleString('en-US')} ${that} no officer`)
-  }
-  if (fewOfficers > 0) {
-    const officers = fewOfficers === 1 ? '1 officer' : `${fewOfficers} officers`
-    const each = fewOfficers === 1 ? '' : ' each'
-    parts.push(
-      `${fewEntries.toLocaleString('en-US')} by ${officers} with fewer than ${least}${each}`,
-    )
-  }
-  return parts.length === 0 ? '' : `Left out: ${parts.join(', and ')}.`
+export function leftOutLine(unnamed: number): string {
+  if (unnamed === 0) return ''
+  const that = unnamed === 1 ? 'entry that names' : 'entries that name'
+  return `Left out: ${unnamed.toLocaleString('en-US')} ${that} no officer.`
 }
 
 // A week with under half the usual activity is missing logs, not a quiet week, and the last

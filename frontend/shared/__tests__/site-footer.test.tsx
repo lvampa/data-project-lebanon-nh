@@ -27,9 +27,15 @@ describe('SiteFooter', () => {
     ])
   })
 
+  it('lists the AI policy under About as coming soon, not a link', () => {
+    render(<SiteFooter />)
+    const heading = screen.getByRole('heading', { name: 'About' })
+    expect(heading.parentElement!.textContent).toContain('AI policyComing soon')
+  })
+
   it('opens with a call-out that links to About the data', () => {
     render(<SiteFooter />)
-    const callout = screen.getByRole('region', { name: /Lorem ipsum/ })
+    const callout = screen.getByRole('region', { name: /independent, nonpartisan project/ })
     expect(within(callout).getByRole('link', { name: 'Learn more about us' })).toHaveAttribute(
       'href',
       '/about',

@@ -12,11 +12,16 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const ABOUT_ITEMS: NavItem[] = [
   { label: 'About the data', href: '/about' },
-  { label: 'Support the project', href: '/support' },
   { label: 'AI policy', href: '/ai-policy' },
   { label: 'Privacy', href: '/privacy' },
   { label: 'Terms', href: '/terms' },
+]
+
+// Under the footer's name: the ways to reach the project.
+export const REACH_ITEMS: NavItem[] = [
+  { label: 'Support the project', href: '/support' },
   { label: 'Contact', href: '/contact' },
+  { label: 'Request data removal', href: '/data-removal' },
 ]
 
 // TODO: point at the real support destination (page or donation service).

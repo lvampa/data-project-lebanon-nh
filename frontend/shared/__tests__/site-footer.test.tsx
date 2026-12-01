@@ -18,15 +18,27 @@ describe('SiteFooter', () => {
     expect(column('Explore').map((link) => link.textContent)).toEqual(['Public safety'])
   })
 
-  it('links the pages under About, with the policies after Support', () => {
+  it('links About the data and the three policies under About', () => {
     render(<SiteFooter />)
     expect(column('About').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['About the data', '/about'],
-      ['Support the project', '/support'],
       ['AI policy', '/ai-policy'],
       ['Privacy', '/privacy'],
       ['Terms', '/terms'],
+    ])
+  })
+
+  it('links Support, Contact and data removal under the name', () => {
+    render(<SiteFooter />)
+    const reach = screen.getByRole('navigation', { name: 'Reach the project' })
+    expect(
+      within(reach)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Support the project', '/support'],
       ['Contact', '/contact'],
+      ['Request data removal', '/data-removal'],
     ])
   })
 

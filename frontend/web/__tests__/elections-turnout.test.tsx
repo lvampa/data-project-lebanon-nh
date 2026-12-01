@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // MapLibre needs a canvas. This stand-in keeps the handlers so a test can fire the map's events.
@@ -63,7 +63,7 @@ describe('the elections page', () => {
     expect(
       screen.getByText(/turnout in the November 3, 2026 state general election/),
     ).toBeInTheDocument()
-    const rows = screen.getAllByRole('row')
+    const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row')
     expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
       'Ward',
       'Ward 1',

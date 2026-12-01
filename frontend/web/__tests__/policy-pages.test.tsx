@@ -48,21 +48,26 @@ describe.each(PAGES)('the %s page', (route, title) => {
 })
 
 describe('the terms page', () => {
-  it('has no placeholder section, and its sections run in order', async () => {
+  it('has no placeholder text, and its sections run in order', async () => {
     const { default: Page } = await load('terms')
     const { container } = render(<Page />)
 
-    expect(container).not.toHaveTextContent(/Pending|Limits on liability/)
+    expect(container).not.toHaveTextContent(/Pending|\[license\]/)
     const numbers = [...container.querySelectorAll('h2')].map((h2) =>
       Number.parseInt(h2.textContent!),
     )
-    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 
-  it('keeps the license placeholder until a license is chosen', async () => {
+  it('licenses the data under CC BY 4.0 and limits liability', async () => {
     const { default: Page } = await load('terms')
-    const { container } = render(<Page />)
+    render(<Page />)
 
-    expect(container.textContent?.match(/\[license\]/g)).toHaveLength(2)
+    expect(
+      screen.getByRole('link', { name: 'Creative Commons Attribution 4.0 license' }),
+    ).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
+    expect(
+      screen.getByRole('heading', { level: 2, name: '9. Limits on liability' }),
+    ).toBeInTheDocument()
   })
 })

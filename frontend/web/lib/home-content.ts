@@ -12,9 +12,9 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
   {
     eyebrow: 'Public safety',
-    title: 'Duis aute irure dolor in reprehenderit in voluptate',
-    body: 'Velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.',
-    cta: { label: 'Dolor sit', href: '/public-safety' },
+    title: 'Lebanon police daily activity, mapped',
+    body: 'Entries from logs are compiled, categorized, and placed on a map of the city.',
+    cta: { label: 'View the logs', href: '/public-safety' },
   },
   {
     eyebrow: 'Properties',

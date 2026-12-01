@@ -1,0 +1,144 @@
+export const metadata = {
+    title: 'AI policy - Lebanon Data Project',
+    description:
+        'How the Lebanon Data Project uses AI, what it sees, how its work is checked and where it is not used.',
+}
+
+# AI policy
+
+**Effective:** March 18, 2026
+
+**Last updated:** December 1, 2026
+
+## 1. Why this page exists
+
+The Lebanon Data Project uses AI in a few narrow places.
+This page says where, what the AI sees, how its work is checked, and where it is not used.
+It sits beside the project's [privacy policy](/privacy) and [terms of use](/terms).
+
+## 2. What it covers
+
+This policy covers:
+
+- the public site and the data on it;
+- the scripts that turn city records into that data;
+- the tools used to build the site.
+
+It does not cover sites the project links to, such as the City of Lebanon's own pages, or the AI companies' own services.
+
+## 3. Words used here
+
+- **AI** means a large language model, a program that reads text and writes text back.
+- **Raw text** means the words exactly as they appear in a city record, such as a line in the police log.
+- **Cleaned value** means the tidy version the site publishes, such as a plain name for a call type or a standard form of an address.
+
+## 4. How the project uses AI
+
+### 4.1 Cleaning up the police log
+
+The daily police log is written fast, by people on shift.
+The same street or call type shows up spelled many ways.
+The project turns each spelling into one cleaned value, so calls can be counted and mapped.
+
+Fixed rules go first.
+AI only sees the spellings the rules cannot settle.
+For a call type, it gives a plain name and a category.
+For a location, it gives a standard address, the kind of place, and the street.
+
+Each distinct spelling is cleaned once.
+After that, the stored answer is reused.
+
+### 4.2 Putting places on the map
+
+Most locations are placed from map data with no AI at all.
+For a named place, like a store, AI may be shown a short list of real map features near its street and asked to pick one, or none.
+It never supplies coordinates.
+
+### 4.3 Flagging text that may describe a person
+
+The police log sometimes names or describes a person where a location should be.
+When AI cleans a location, it also says whether the text names or describes a person.
+A flagged location is published as its street only.
+Some are held off the map until a person has looked at them.
+
+### 4.4 Building the site
+
+The site and its scripts are written with help from AI coding tools.
+A person reviews every change before it is merged.
+
+## 5. Where the project does not use AI
+
+- AI does not write summaries, commentary or labels about anyone on the police cards.
+- AI does not write anything a reader sees, beyond the cleaned values described above.
+- There is no chatbot on the site.
+- AI does not decide what the city's records say.
+  Each call links to the city's PDF, where the city's own wording is the record.
+
+The site counts visits with Cloudflare Web Analytics.
+The [privacy policy](/privacy) covers it.
+
+## 6. The AI tools the project uses
+
+- **Claude, made by Anthropic.**
+  The data scripts call it through Anthropic's Claude Code command-line tool.
+  The default model is Claude Haiku.
+- **Claude Code**, also by Anthropic, helps write the code.
+
+Map data comes from OpenStreetMap, and addresses are looked up with Nominatim.
+Neither is AI.
+
+## 7. Data and AI
+
+### 7.1 What AI sees
+
+The data scripts send AI raw text from public city records and nothing else.
+The AI gets no database access, no files and no tools.
+Because the text comes from public records, some of it can name a person, the same way the city's own PDF does.
+
+### 7.2 What the project keeps
+
+The project keeps a record of every AI call: what was sent, what came back, and whether it passed the checks.
+That record is not published.
+
+### 7.3 Public data
+
+Everything on this site is public, and anyone can copy it, including AI companies.
+The project cannot control what others do with it.
+
+## 8. Checks and accuracy
+
+AI makes mistakes.
+The project assumes it will, and is built around that.
+
+- **Every answer is checked.**
+  An answer that is off form, skips a value, or answers a value that was not sent is thrown out.
+- **Unsure answers are marked.**
+  When AI says it is unsure, or names a street that is not on the town's street list, the value is marked for a person to review.
+- **People win.**
+  A value a person has corrected is never overwritten by a later AI run.
+- **Privacy fails closed.**
+  A location a person has placed by hand is treated as if it were flagged, so it publishes as its street only.
+- **You can check the work.**
+  Each call on the map links to the city PDF it came from.
+
+## 9. How AI use is shown
+
+This page is the notice.
+The site does not mark each cleaned value as AI-made.
+If a cleaned value and the city's PDF seem to disagree, the city's PDF is the record.
+
+## 10. Corrections
+
+If a call type or a place looks wrong, email [corrections@example.com](mailto:corrections@example.com).
+Send the link to the call and what you think it should say.
+A person reads every report.
+A correction form is coming.
+
+## 11. Changes to this policy
+
+When the way the project uses AI changes, this page and its date are updated.
+
+## 12. Contact
+
+The Lebanon Data Project
+[corrections@example.com](mailto:corrections@example.com)

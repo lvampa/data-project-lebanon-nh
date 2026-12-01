@@ -1,0 +1,57 @@
+import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import * as runtime from 'react/jsx-runtime'
+import { evaluate } from '@mdx-js/mdx'
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { useMDXComponents } from '../mdx-components'
+
+const APP = join(__dirname, '..', 'app')
+
+// Compiles a page.mdx the way next.config does, with the site's own components.
+async function load(route: string) {
+  const source = readFileSync(join(APP, route, 'page.mdx'), 'utf8')
+  return evaluate(source, { ...runtime, useMDXComponents })
+}
+
+const PAGES = [
+  ['ai-policy', 'AI policy'],
+  ['privacy', 'Privacy policy'],
+  ['terms', 'Terms of use'],
+] as const
+
+describe.each(PAGES)('the %s page', (route, title) => {
+  it('renders its h1', async () => {
+    const { default: Page } = await load(route)
+    render(<Page />)
+
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+  })
+
+  it('has a title and a description for the tab and search results', async () => {
+    const { metadata } = (await load(route)) as unknown as {
+      metadata: { title: string; description: string }
+    }
+
+    expect(metadata.title).toBe(`${title} - Lebanon Data Project`)
+    expect(metadata.description.length).toBeGreaterThan(20)
+  })
+
+  it('carries the update date and none of the draft or Sentry text', async () => {
+    const { default: Page } = await load(route)
+    const { container } = render(<Page />)
+
+    expect(container).toHaveTextContent('Last updated: December 1, 2026')
+    expect(container).not.toHaveTextContent(/Open questions|working draft|Sentry|\[date\]/)
+  })
+})
+
+describe('the terms page', () => {
+  it('keeps the license placeholder until a license is chosen', async () => {
+    const { default: Page } = await load('terms')
+    const { container } = render(<Page />)
+
+    expect(container.textContent?.match(/\[license\]/g)).toHaveLength(2)
+  })
+})

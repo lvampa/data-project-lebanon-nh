@@ -13,7 +13,9 @@ export const NAV_ITEMS: NavItem[] = [
 export const ABOUT_ITEMS: NavItem[] = [
   { label: 'About the data', href: '/about' },
   { label: 'Support the project', href: '/support' },
-  { label: 'AI policy', href: '/ai-policy', soon: true },
+  { label: 'AI policy', href: '/ai-policy' },
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
   { label: 'Contact', href: '/contact' },
 ]
 

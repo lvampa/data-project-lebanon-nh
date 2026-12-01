@@ -13,7 +13,7 @@ describe('the site nav', () => {
       .filter((item) => !item.soon)
       .map((item) => item.href)
     const missing = [...new Set([...hrefs, SUPPORT_HREF])].filter(
-      (href) => !existsSync(join(APP, href, 'page.tsx')),
+      (href) => !['page.tsx', 'page.mdx'].some((page) => existsSync(join(APP, href, page))),
     )
     expect(missing).toEqual([])
   })

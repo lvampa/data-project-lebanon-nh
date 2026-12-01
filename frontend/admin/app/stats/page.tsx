@@ -10,7 +10,7 @@ export default async function StatsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">Stats</h1>
+      <h1 className="text-display-2 mb-6">Stats</h1>
       <div className="grid gap-6">
         <Card>
           <CardHeader>

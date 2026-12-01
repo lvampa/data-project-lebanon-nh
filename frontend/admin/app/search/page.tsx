@@ -37,11 +37,9 @@ function ResultCard({ result }: { result: SearchResult }) {
 
   return (
     <div className="rounded-md border border-border bg-card px-4 py-3">
-      <div className="text-[13px] font-medium text-foreground">{primary}</div>
-      {secondary && <div className="mt-0.5 text-[12px] text-muted-foreground">{secondary}</div>}
-      <div className="mt-1 text-[11px] text-muted-foreground/60">
-        score {result.score.toFixed(2)}
-      </div>
+      <div className="text-sm font-medium text-foreground">{primary}</div>
+      {secondary && <div className="mt-0.5 text-xs text-muted-foreground">{secondary}</div>}
+      <div className="mt-1 text-xs text-muted-foreground/60">score {result.score.toFixed(2)}</div>
     </div>
   )
 }
@@ -50,7 +48,7 @@ function ResultSection({ label, results }: { label: string; results: SearchResul
   if (results.length === 0) return null
   return (
     <div>
-      <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
         {label} ({results.length})
       </h2>
       <div className="flex flex-col gap-2">
@@ -91,7 +89,7 @@ export default function SearchPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-4 text-2xl font-bold">Search</h1>
+      <h1 className="mb-4 text-display-2">Search</h1>
 
       <form onSubmit={handleSubmit} className="mb-6 flex gap-2">
         <div className="relative flex-1">
@@ -105,28 +103,28 @@ export default function SearchPage() {
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search"
             placeholder="Search address, person, or keyword…"
-            className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-[13px] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="rounded-md bg-foreground px-4 py-2 text-[13px] font-medium text-background disabled:opacity-50"
+          className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
         >
           {loading ? 'Searching…' : 'Search'}
         </button>
       </form>
 
       {response?.normalized_query && response.normalized_query !== submittedQuery && (
-        <p className="mb-4 text-[12px] text-muted-foreground">
+        <p className="mb-4 text-xs text-muted-foreground">
           Showing results for <span className="font-medium">{response.normalized_query}</span>
         </p>
       )}
 
-      {error && <p className="mb-4 text-[13px] text-destructive">{error}</p>}
+      {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
 
       {response && !hasResults && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           No results found for &ldquo;{response.query}&rdquo;.
         </p>
       )}

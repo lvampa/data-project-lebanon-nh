@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import * as z from 'zod/mini'
 import { DataStatus } from '@/components/data-status'
 import { clearDataFileCache, useDataFile } from '@/components/use-data-file'
 
@@ -28,6 +29,17 @@ afterEach(() => {
 })
 
 describe('useDataFile', () => {
+  it('shows the error state for a file that does not match the schema', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ total: 'many' })))
+    function Checked() {
+      const file = useDataFile('stats.json', { schema: z.object({ total: z.int() }) })
+      if (file.status !== 'ready') return <DataStatus states={[file]} />
+      return <p>total {file.data.total}</p>
+    }
+    render(<Checked />)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
   it('shows loading, then the data', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ total: 42 })))
     render(<Probe />)

@@ -13,7 +13,8 @@
     "clsx": "catalog:",
     "lucide-react": "catalog:",
     "recharts": "catalog:",
-    "tailwind-merge": "catalog:"
+    "tailwind-merge": "catalog:",
+    "zod": "catalog:"
   },
   "peerDependencies": {
     "next": "catalog:",

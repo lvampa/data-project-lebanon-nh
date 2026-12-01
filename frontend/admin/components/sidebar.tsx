@@ -34,10 +34,7 @@ export function Sidebar() {
           LN
         </div>
         <div>
-          <div
-            className="text-[15px] font-medium leading-tight tracking-tight text-foreground"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
+          <div className="text-[15px] font-medium leading-tight tracking-tight text-foreground">
             Lebanon NH
           </div>
           <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">

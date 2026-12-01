@@ -30,7 +30,7 @@ describe('SiteHeader', () => {
   it('lists the four topics in order', () => {
     render(<SiteHeader />)
     const text = desktopNav().textContent ?? ''
-    const order = ['Voter Info', 'Public safety', 'Properties', 'Government'].map((label) =>
+    const order = ['Elections', 'Public safety', 'Properties', 'Government'].map((label) =>
       text.indexOf(label),
     )
     expect(order.every((at) => at >= 0)).toBe(true)
@@ -48,7 +48,7 @@ describe('SiteHeader', () => {
   // The chip shows from xl up and the screen-reader text below it, so each topic has both.
   it('says each topic that is not ready is coming soon', () => {
     render(<SiteHeader />)
-    for (const label of ['Voter Info', 'Properties', 'Government']) {
+    for (const label of ['Elections', 'Properties', 'Government']) {
       const topic = within(desktopNav()).getByText(
         (_, element) => element?.tagName === 'SPAN' && element.firstChild?.textContent === label,
       )

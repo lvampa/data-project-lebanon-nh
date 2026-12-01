@@ -5,7 +5,7 @@ import { type HeroSlide, type FeaturedItem } from '@/components/home'
 
 export const HERO_SLIDES: HeroSlide[] = [
   {
-    eyebrow: 'Voter Info',
+    eyebrow: 'Elections',
     title: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit',
     body: 'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.',
     cta: { label: 'Lorem ipsum', href: '/elections' },
@@ -26,7 +26,7 @@ export const HERO_SLIDES: HeroSlide[] = [
 
 export const FEATURED_ITEMS: FeaturedItem[] = [
   {
-    eyebrow: 'Voter Info',
+    eyebrow: 'Elections',
     title: 'Lorem ipsum dolor sit amet consectetur',
     description:
       'Adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',

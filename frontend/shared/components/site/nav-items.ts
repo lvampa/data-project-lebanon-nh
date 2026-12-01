@@ -4,7 +4,7 @@ export type NavItem = { label: string; href: string; soon?: boolean }
 
 // Four topics, no dropdowns. Government holds budgets and meetings.
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Voter Info', href: '/elections', soon: true },
+  { label: 'Elections', href: '/elections', soon: true },
   { label: 'Public safety', href: '/public-safety' },
   { label: 'Properties', href: '/properties', soon: true },
   { label: 'Government', href: '/government', soon: true },

@@ -25,6 +25,8 @@ export interface MissingElection {
   kind: ElectionKind
   missing: string
   wards?: undefined
+  note?: undefined
+  preliminary?: undefined
 }
 
 export type Election = CountedElection | MissingElection

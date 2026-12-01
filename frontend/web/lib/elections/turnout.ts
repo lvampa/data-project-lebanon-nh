@@ -25,6 +25,8 @@ export const KIND_COLOR: Record<ElectionKind, string> = {
 export const isCounted = (election: Election): election is CountedElection =>
   election.wards !== undefined
 
+export const electionId = (election: Election): string => `${election.date}-${election.kind}`
+
 export const yearOf = (election: Election): string => election.date.slice(0, 4)
 
 export function longDate(date: string): string {

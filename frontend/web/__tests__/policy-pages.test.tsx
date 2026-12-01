@@ -15,11 +15,12 @@ async function load(route: string) {
   return evaluate(source, { ...runtime, useMDXComponents })
 }
 
-const PAGES = [
+const POLICIES = [
   ['ai-policy', 'AI policy'],
   ['privacy', 'Privacy policy'],
   ['terms', 'Terms of use'],
 ] as const
+const PAGES = [['about', 'About the data'], ...POLICIES] as const
 
 describe.each(PAGES)('the %s page', (route, title) => {
   it('renders its h1', async () => {
@@ -38,12 +39,13 @@ describe.each(PAGES)('the %s page', (route, title) => {
     expect(metadata.description.length).toBeGreaterThan(20)
   })
 
-  it('carries the update date and none of the draft or Sentry text', async () => {
+  it('leaves out the draft notes', async () => {
     const { default: Page } = await load(route)
     const { container } = render(<Page />)
 
-    expect(container).toHaveTextContent('Last updated: December 1, 2026')
-    expect(container).not.toHaveTextContent(/Open questions|working draft|Sentry|\[date\]/)
+    expect(container).not.toHaveTextContent(
+      /Open questions|Notes for the team lead|not page text|working draft|Sentry|\[date\]/,
+    )
   })
 })
 
@@ -69,5 +71,32 @@ describe('the terms page', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: '9. Limits on liability' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe.each(POLICIES)('the %s page', (route) => {
+  it('carries the update date', async () => {
+    const { default: Page } = await load(route)
+    const { container } = render(<Page />)
+
+    expect(container).toHaveTextContent('Last updated: December 1, 2026')
+  })
+})
+
+describe('the about page', () => {
+  it("says the counts come within 13 of the city's, and keeps its links", async () => {
+    const { default: Page } = await load('about')
+    const { container } = render(<Page />)
+
+    expect(container).toHaveTextContent("this site's count comes within 13 of the city's")
+    expect(container).not.toHaveTextContent('within a dozen')
+    const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(
+      expect.arrayContaining([
+        'https://www.lebanonnh.gov/232/Daily-Police-Log',
+        '/ai-policy',
+        '/privacy',
+      ]),
+    )
   })
 })

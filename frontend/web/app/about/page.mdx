@@ -1,0 +1,71 @@
+export const metadata = {
+    title: 'About the data - Lebanon Data Project',
+    description:
+        "Where the police data comes from, what it holds, why its numbers differ from the city's and how entries are sorted and placed.",
+}
+
+# About the data
+
+The Lebanon Data Project turns Lebanon's public records into pages you can read.
+This page covers the police data: where it comes from, what it holds, and why its numbers won't match the city's.
+
+## Where the data comes from
+
+The data comes from the Lebanon Police Department's [Daily Police Log](https://www.lebanonnh.gov/232/Daily-Police-Log).
+The city posts it once a week, usually on Mondays, as one PDF per day.
+
+The city removes part of every entry before posting.
+In its words, "The narrative portion of all log entries has been deleted to avoid the accidental release of confidential information."
+So the log shows what kind of call it was, where it was and how it ended, but not why.
+
+Each entry on this site links to the city's PDF it came from.
+
+## What the log is, and what it isn't
+
+It is the police department's log.
+About half the entries are work officers start themselves, such as patrols, property checks and traffic stops.
+The rest come in by phone, 911, alarms and people walking in.
+
+The log has some fire and medical entries.
+It is not the fire department's record, though, and most fire and ambulance calls never appear in it.
+
+A log entry records that police were called or went somewhere.
+It is not a finding that anyone did anything wrong.
+
+## Why these numbers differ from the city's
+
+The city publishes its own monthly figures in its [Monthly Activity Highlights](https://www.lebanonnh.gov/230).
+Those figures and the counts on this site measure different things.
+The reasons below are the likely ones, not confirmed by the city.
+
+**Calls for service.**
+From January to October 2026, the public log held about 97% of the police calls for service the city reports: 24,743 against 25,552.
+No day was missing, and every PDF was read without error.
+So the gap is most likely entries the city leaves out of the public log, such as sensitive cases.
+
+**Traffic stops.**
+This site counts every traffic stop in the log.
+The city appears to count a stop that ends in an arrest as an arrest instead.
+Take those out, and this site's count comes within 13 of the city's.
+
+**Arrests.**
+This site counts log entries that ended in an arrest.
+One entry can cover more than one person.
+The city counts arrests, likely including warrant arrests that the log records under other outcomes.
+
+Because the two measure different things, this site does not put its numbers next to the city's.
+
+## How entries are sorted and placed
+
+Software reads the city's PDFs.
+Fixed rules and AI then turn each call type into a plain name, and each location into a standard address.
+Most entries get a pin on the map.
+Some can only be placed on their street, and the site says so.
+The public site shows the most recent year.
+
+The [AI policy](/ai-policy) explains how AI is used and checked.
+The [privacy policy](/privacy) explains what the site holds back to protect people.
+
+## Corrections
+
+If something looks wrong, email [corrections@example.com](mailto:corrections@example.com) with a link to it.

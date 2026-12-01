@@ -1,5 +1,8 @@
 'use client'
 import { useState } from 'react'
+import { PopulationSection } from '@/components/elections/population-section'
+import { RegisteredChart } from '@/components/elections/registered-chart'
+import { TurnoutChart } from '@/components/elections/turnout-chart'
 import { TurnoutSection } from '@/components/elections/turnout-section'
 import { electionId, isCounted } from '@/lib/elections/turnout'
 import type { ElectionsFile } from '@/lib/elections/types'
@@ -9,6 +12,8 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
   const [selectedId, setSelectedId] = useState(() =>
     electionId(data.elections.filter(isCounted).at(-1)!),
   )
+
+  const counted = data.elections.filter(isCounted)
 
   return (
     <div className="flex flex-col gap-12">
@@ -21,6 +26,11 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
         </p>
       </header>
       <TurnoutSection data={data} selectedId={selectedId} onSelect={setSelectedId} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TurnoutChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
+        <RegisteredChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
+      </div>
+      <PopulationSection data={data} />
     </div>
   )
 }

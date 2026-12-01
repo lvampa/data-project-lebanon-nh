@@ -35,10 +35,10 @@ export const FEATURED_ITEMS: FeaturedItem[] = [
   },
   {
     eyebrow: 'Public safety',
-    title: 'Ut enim ad minim veniam quis nostrud',
+    title: 'Traffic Report 2026',
     description:
-      'Exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat duis aute irure.',
-    href: '/public-safety',
+      'Traffic stops, crashes and driver complaints on each Lebanon road, busiest first.',
+    href: '/public-safety?view=roads&kind=traffic',
     icon: ShieldCheck,
   },
   {

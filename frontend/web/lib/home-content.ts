@@ -6,9 +6,9 @@ import { type HeroSlide, type FeaturedItem } from '@/components/home'
 export const HERO_SLIDES: HeroSlide[] = [
   {
     eyebrow: 'Elections',
-    title: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit',
-    body: 'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.',
-    cta: { label: 'Lorem ipsum', href: '/elections' },
+    title: 'How many Lebanon voters turn out, ward by ward',
+    body: 'Turnout in every election since 2015 on a map of the three wards, and how the number of registered voters compares with the number of residents.',
+    cta: { label: 'See turnout', href: '/elections' },
   },
   {
     eyebrow: 'Public safety',
@@ -27,9 +27,9 @@ export const HERO_SLIDES: HeroSlide[] = [
 export const FEATURED_ITEMS: FeaturedItem[] = [
   {
     eyebrow: 'Elections',
-    title: 'Lorem ipsum dolor sit amet consectetur',
+    title: 'Turnout by ward, since 2015',
     description:
-      'Adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
+      'Ballots cast in every Lebanon election, and how registered voters compare with residents.',
     href: '/elections',
     icon: Vote,
   },

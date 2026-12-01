@@ -13,9 +13,12 @@ describe('SiteFooter', () => {
     render(<SiteFooter />)
     const heading = screen.getByRole('heading', { name: 'Explore' })
     expect(heading.parentElement!.textContent).toBe(
-      'ExploreElectionsComing soonPublic safetyPropertiesComing soonGovernmentComing soon',
+      'ExploreElectionsPublic safetyPropertiesComing soonGovernmentComing soon',
     )
-    expect(column('Explore').map((link) => link.textContent)).toEqual(['Public safety'])
+    expect(column('Explore').map((link) => link.textContent)).toEqual([
+      'Elections',
+      'Public safety',
+    ])
   })
 
   it('links About the data and the three policies under About', () => {

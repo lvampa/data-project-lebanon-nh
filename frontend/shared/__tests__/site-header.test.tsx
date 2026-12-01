@@ -41,6 +41,7 @@ describe('SiteHeader', () => {
     render(<SiteHeader />)
     const links = within(desktopNav()).getAllByRole('link')
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Elections', '/elections'],
       ['Public safety', '/public-safety'],
     ])
   })
@@ -48,7 +49,7 @@ describe('SiteHeader', () => {
   // The chip shows from xl up and the screen-reader text below it, so each topic has both.
   it('says each topic that is not ready is coming soon', () => {
     render(<SiteHeader />)
-    for (const label of ['Elections', 'Properties', 'Government']) {
+    for (const label of ['Properties', 'Government']) {
       const topic = within(desktopNav()).getByText(
         (_, element) => element?.tagName === 'SPAN' && element.firstChild?.textContent === label,
       )
@@ -64,8 +65,10 @@ describe('SiteHeader', () => {
     render(<SiteHeader />)
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
-    expect(menu.getAllByText('Coming soon')).toHaveLength(3)
-    expect(menu.getAllByRole('link').map((link) => link.textContent)).not.toContain('Government')
+    expect(menu.getAllByText('Coming soon')).toHaveLength(2)
+    const links = menu.getAllByRole('link').map((link) => link.textContent)
+    expect(links).not.toContain('Government')
+    expect(menu.getByRole('link', { name: 'Elections' })).toHaveAttribute('href', '/elections')
   })
 
   it('drops the site name from the phone bar below the xs width, keeping the mark', () => {

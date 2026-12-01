@@ -48,6 +48,17 @@ describe.each(PAGES)('the %s page', (route, title) => {
 })
 
 describe('the terms page', () => {
+  it('has no placeholder section, and its sections run in order', async () => {
+    const { default: Page } = await load('terms')
+    const { container } = render(<Page />)
+
+    expect(container).not.toHaveTextContent(/Pending|Limits on liability/)
+    const numbers = [...container.querySelectorAll('h2')].map((h2) =>
+      Number.parseInt(h2.textContent!),
+    )
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
   it('keeps the license placeholder until a license is chosen', async () => {
     const { default: Page } = await load('terms')
     const { container } = render(<Page />)

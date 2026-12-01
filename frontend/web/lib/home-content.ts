@@ -5,16 +5,16 @@ import { type HeroSlide, type FeaturedItem } from '@/components/home'
 
 export const HERO_SLIDES: HeroSlide[] = [
   {
-    eyebrow: 'Voter Info',
-    title: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit',
-    body: 'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation.',
-    cta: { label: 'Lorem ipsum', href: '/elections' },
+    eyebrow: 'Elections',
+    title: 'How many Lebanon voters turn out, ward by ward',
+    body: 'Turnout in every election since 2015 on a map of the three wards, and how the number of registered voters compares with the number of residents.',
+    cta: { label: 'See turnout', href: '/elections' },
   },
   {
     eyebrow: 'Public safety',
-    title: 'Duis aute irure dolor in reprehenderit in voluptate',
-    body: 'Velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.',
-    cta: { label: 'Dolor sit', href: '/public-safety' },
+    title: 'Lebanon police daily activity, mapped',
+    body: 'Entries from logs are compiled, categorized, and placed on a map of the city.',
+    cta: { label: 'View the logs', href: '/public-safety' },
   },
   {
     eyebrow: 'Properties',
@@ -26,19 +26,19 @@ export const HERO_SLIDES: HeroSlide[] = [
 
 export const FEATURED_ITEMS: FeaturedItem[] = [
   {
-    eyebrow: 'Voter Info',
-    title: 'Lorem ipsum dolor sit amet consectetur',
+    eyebrow: 'Elections',
+    title: 'Turnout by ward, since 2015',
     description:
-      'Adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
+      'Ballots cast in every Lebanon election, and how registered voters compare with residents.',
     href: '/elections',
     icon: Vote,
   },
   {
     eyebrow: 'Public safety',
-    title: 'Ut enim ad minim veniam quis nostrud',
+    title: 'Traffic Report 2026',
     description:
-      'Exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat duis aute irure.',
-    href: '/public-safety',
+      'Traffic stops, crashes and driver complaints on each Lebanon road, busiest first.',
+    href: '/public-safety?view=roads&kind=traffic',
     icon: ShieldCheck,
   },
   {

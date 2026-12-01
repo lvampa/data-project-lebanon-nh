@@ -13,24 +13,42 @@ describe('SiteFooter', () => {
     render(<SiteFooter />)
     const heading = screen.getByRole('heading', { name: 'Explore' })
     expect(heading.parentElement!.textContent).toBe(
-      'ExploreVoter InfoComing soonPublic safetyPropertiesComing soonGovernmentComing soon',
+      'ExploreElectionsPublic safetyPropertiesComing soonGovernmentComing soon',
     )
-    expect(column('Explore').map((link) => link.textContent)).toEqual(['Public safety'])
-  })
-
-  it('links About the data, Support and Contact under About', () => {
-    render(<SiteFooter />)
-    expect(column('About').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['About the data', '/about'],
-      ['Support the project', '/support'],
-      ['Contact', '/contact'],
+    expect(column('Explore').map((link) => link.textContent)).toEqual([
+      'Elections',
+      'Public safety',
     ])
   })
 
-  it('lists the AI policy under About as coming soon, not a link', () => {
+  it('links About the data and the three policies under About', () => {
+    render(<SiteFooter />)
+    expect(column('About').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['About the data', '/about'],
+      ['AI policy', '/ai-policy'],
+      ['Privacy', '/privacy'],
+      ['Terms', '/terms'],
+    ])
+  })
+
+  it('links Support, Contact and data removal under the name', () => {
+    render(<SiteFooter />)
+    const reach = screen.getByRole('navigation', { name: 'Reach the project' })
+    expect(
+      within(reach)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Support the project', '/support'],
+      ['Contact', '/contact'],
+      ['Request data removal', '/data-removal'],
+    ])
+  })
+
+  it('links the three policies as pages that are ready, not as coming soon', () => {
     render(<SiteFooter />)
     const heading = screen.getByRole('heading', { name: 'About' })
-    expect(heading.parentElement!.textContent).toContain('AI policyComing soon')
+    expect(heading.parentElement!.textContent).not.toContain('Coming soon')
   })
 
   it('opens with a call-out that links to About the data', () => {

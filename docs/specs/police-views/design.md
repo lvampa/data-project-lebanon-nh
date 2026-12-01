@@ -123,7 +123,7 @@ It also names the officer on every entry, where `incidents.json` holds only the 
 ## Also in this change
 
 - One click on a group of pins zooms until every place in it shows, instead of only to where the group first splits.
-- The nav and the footer mark Voter Info, Properties and Government "Coming soon" with a small chip.
+- The nav and the footer mark Elections, Properties and Government "Coming soon" with a small chip.
 - The footer's top edge fades from the page into the brand color.
 - On the map page, the map is full width and fills the window under the tabs and filters.
 

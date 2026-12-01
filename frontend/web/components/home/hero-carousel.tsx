@@ -29,7 +29,6 @@ export function HeroCarousel({ slides, interval = 7000 }: Props) {
 
   const isPlaying = preference === 'playing' || (preference === 'auto' && !prefersReducedMotion)
   const isRotating = isPlaying && !isInteracting
-  const slide = slides[index]
 
   const showNext = () => setIndex((i) => (i + 1) % slides.length)
   const showPrevious = () => setIndex((i) => (i - 1 + slides.length) % slides.length)
@@ -57,27 +56,42 @@ export function HeroCarousel({ slides, interval = 7000 }: Props) {
     >
       <h1 className="sr-only">Lebanon Data Project</h1>
 
-      <div aria-live={isPlaying ? 'off' : 'polite'}>
-        <div
-          key={index}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${index + 1} of ${slides.length}`}
-          className="flex max-w-4xl flex-col gap-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-        >
-          <p className="eyebrow">{slide.eyebrow}</p>
-          <h2 className="text-display-1 text-foreground">{slide.title}</h2>
-          <p className="max-w-2xl text-base leading-6.5 text-muted-foreground md:text-lg md:leading-7">
-            {slide.body}
-          </p>
-          <Link
-            href={slide.cta.href}
-            className={cn(buttonVariants({ size: 'pill' }), 'mt-2 w-fit')}
-          >
-            {slide.cta.label}
-            <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </div>
+      {/* Every slide sits in the one grid cell, so the hero is as tall as its tallest slide and
+          the page below never moves when the slide changes. A slide that is not showing keeps its
+          space but is invisible, inert and hidden from screen readers. */}
+      <div aria-live={isPlaying ? 'off' : 'polite'} className="grid">
+        {slides.map((slide, slideIndex) => {
+          const active = slideIndex === index
+          return (
+            <div
+              key={slideIndex}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${slideIndex + 1} of ${slides.length}`}
+              aria-hidden={!active}
+              inert={!active}
+              className={cn(
+                'col-start-1 row-start-1 flex max-w-4xl flex-col gap-5',
+                active
+                  ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500'
+                  : 'invisible opacity-0',
+              )}
+            >
+              <p className="eyebrow">{slide.eyebrow}</p>
+              <h2 className="text-display-1 text-foreground">{slide.title}</h2>
+              <p className="max-w-2xl text-base leading-6.5 text-muted-foreground md:text-lg md:leading-7">
+                {slide.body}
+              </p>
+              <Link
+                href={slide.cta.href}
+                className={cn(buttonVariants({ size: 'pill' }), 'mt-2 w-fit')}
+              >
+                {slide.cta.label}
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            </div>
+          )
+        })}
       </div>
 
       <div className="flex items-center gap-3 md:justify-end">

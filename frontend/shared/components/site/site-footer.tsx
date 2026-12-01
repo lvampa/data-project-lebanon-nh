@@ -3,7 +3,7 @@ import { ComingSoon } from './coming-soon'
 import { LogoMark } from './logo-mark'
 import { buttonVariants } from '../ui/button'
 import { cn } from '../../lib/utils'
-import { ABOUT_ITEMS, NAV_ITEMS, type NavItem } from './nav-items'
+import { ABOUT_ITEMS, NAV_ITEMS, REACH_ITEMS, type NavItem } from './nav-items'
 
 function Column({ title, items }: { title: string; items: NavItem[] }) {
   return (
@@ -11,26 +11,30 @@ function Column({ title, items }: { title: string; items: NavItem[] }) {
       <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-brand-foreground/70">
         {title}
       </h2>
-      {items.map((item) =>
-        item.soon ? (
-          <span
-            key={item.href + item.label}
-            className="flex items-center gap-2 text-[15px] leading-[22px] text-brand-foreground/70"
-          >
-            {item.label}
-            <ComingSoon onBrand />
-          </span>
-        ) : (
-          <Link
-            key={item.href + item.label}
-            href={item.href}
-            className="text-[15px] leading-[22px] text-brand-foreground/90 underline-offset-4 hover:text-brand-foreground hover:underline"
-          >
-            {item.label}
-          </Link>
-        ),
-      )}
+      <Links items={items} />
     </div>
+  )
+}
+
+function Links({ items }: { items: NavItem[] }) {
+  return items.map((item) =>
+    item.soon ? (
+      <span
+        key={item.href + item.label}
+        className="flex items-center gap-2 text-[15px] leading-[22px] text-brand-foreground/70"
+      >
+        {item.label}
+        <ComingSoon onBrand />
+      </span>
+    ) : (
+      <Link
+        key={item.href + item.label}
+        href={item.href}
+        className="text-[15px] leading-[22px] text-brand-foreground/90 underline-offset-4 hover:text-brand-foreground hover:underline"
+      >
+        {item.label}
+      </Link>
+    ),
   )
 }
 
@@ -60,6 +64,9 @@ export function SiteFooter() {
               <LogoMark size={40} strokeWidth={5.6} />
               <span className="text-[17px] font-semibold">Lebanon Data Project</span>
             </div>
+            <nav aria-label="Reach the project" className="flex flex-col gap-2.5">
+              <Links items={REACH_ITEMS} />
+            </nav>
           </div>
           <Column title="Explore" items={NAV_ITEMS} />
           <Column title="About" items={ABOUT_ITEMS} />

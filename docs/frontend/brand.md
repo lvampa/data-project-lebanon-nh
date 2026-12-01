@@ -34,7 +34,7 @@ This file holds the rules the CSS can't enforce.
 
 ## Header
 
-- Nav order: Voter Info, Public safety, Properties, Government. No dropdowns.
+- Nav order: Elections, Public safety, Properties, Government. No dropdowns.
 - No search in the header; search lives on each data page.
   About the data lives in the footer, not the header.
 - The header is sticky and hides after scrolling about 150px down. Any upward scroll shows it.

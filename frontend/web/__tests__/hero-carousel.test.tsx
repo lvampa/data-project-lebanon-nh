@@ -98,3 +98,49 @@ describe('HeroCarousel', () => {
     expect(live).toHaveAttribute('aria-live', 'polite')
   })
 })
+
+describe('HeroCarousel layout', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function slideGroups(container: HTMLElement) {
+    return [...container.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]')]
+  }
+
+  it('puts every slide in one shared grid cell, so the hero keeps the tallest height', () => {
+    const { container } = render(<HeroCarousel slides={slides} />)
+    const groups = slideGroups(container)
+
+    expect(groups).toHaveLength(3)
+    expect(new Set(groups.map((group) => group.parentElement)).size).toBe(1)
+    expect(groups[0].parentElement).toHaveClass('grid')
+    for (const group of groups) expect(group).toHaveClass('col-start-1', 'row-start-1')
+  })
+
+  it('exposes only the showing slide, and keeps the others from taking focus or clicks', () => {
+    const { container } = render(<HeroCarousel slides={slides} />)
+    const [first, second, third] = slideGroups(container)
+
+    expect(first).not.toHaveAttribute('aria-hidden', 'true')
+    expect(first).not.toHaveAttribute('inert')
+    for (const hidden of [second, third]) {
+      expect(hidden).toHaveAttribute('aria-hidden', 'true')
+      expect(hidden).toHaveAttribute('inert')
+      expect(hidden).toHaveClass('invisible', 'opacity-0')
+    }
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: /^Go / })).toHaveLength(1)
+  })
+
+  it('moves the exposed slide with the controls', () => {
+    const { container } = render(<HeroCarousel slides={slides} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }))
+
+    const [first, second] = slideGroups(container)
+    expect(first).toHaveAttribute('aria-hidden', 'true')
+    expect(second).not.toHaveAttribute('aria-hidden', 'true')
+    expect(currentTitle()).toBe('Second slide')
+  })
+})

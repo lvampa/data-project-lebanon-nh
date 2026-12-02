@@ -17,6 +17,7 @@ function place(id: string, name: string, count: number): Address {
     raw_address: name.toUpperCase(),
     normalized_address: name,
     count,
+    place_total: null,
     traffic_count: 0,
     nearby_traffic: 0,
     lat: 43.64,
@@ -24,6 +25,7 @@ function place(id: string, name: string, count: number): Address {
     precision: 'exact',
     street_id: null,
     hidden: false,
+    roads: [],
   }
 }
 

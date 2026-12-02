@@ -16,7 +16,7 @@ function places(entries: ReturnType<typeof times>) {
     <PlacesView
       addresses={ADDRESSES}
       activity={activity}
-      kept={selectEntries(activity, ADDRESSES, DEFAULT_FILTERS, 'place')}
+      kept={selectEntries(activity, DEFAULT_FILTERS, 'place')}
       filters={DEFAULT_FILTERS}
       range={weeksInRange(weekFlags(activity), 0)}
       onShow={() => {}}

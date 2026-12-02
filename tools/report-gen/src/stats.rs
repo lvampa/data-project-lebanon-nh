@@ -105,6 +105,8 @@ mod tests {
                 precision: "exact".into(),
                 street_id: None,
                 hidden: false,
+                place_total: None,
+                roads: Vec::new(),
             },
             card: "{}".into(),
             entries: "[]".into(),

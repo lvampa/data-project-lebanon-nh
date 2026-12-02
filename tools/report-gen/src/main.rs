@@ -5,10 +5,11 @@ mod db;
 mod output;
 #[cfg(test)]
 mod public_rules;
+mod roads;
 mod stats;
 
 use anyhow::Result;
-use chrono::NaiveDate;
+use chrono::{Duration, NaiveDate};
 use clap::Parser;
 use std::path::PathBuf;
 
@@ -19,9 +20,43 @@ struct Args {
     #[arg(long, default_value = "data/export")]
     output_dir: PathBuf,
 
-    /// First day of police log data to publish, as YYYY-MM-DD
-    #[arg(long, default_value = "2026-01-01")]
-    since: NaiveDate,
+    /// First day of police log data to publish, as YYYY-MM-DD. By default the export covers
+    /// the 365 days that end on the last log day, which is what the site's ranges count back
+    /// from.
+    #[arg(long)]
+    since: Option<NaiveDate>,
+}
+
+/// The days the public site covers, ending on the last log day.
+const WINDOW_DAYS: i64 = 365;
+
+/// The first day of the window that ends on `last`.
+fn window_start(last: NaiveDate) -> NaiveDate {
+    last - Duration::days(WINDOW_DAYS - 1)
+}
+
+/// The pins and the first day they cover. Without a `--since`, the window ends on the last
+/// day an entry on a pin falls on, so the card counts and the Places counts cover the same
+/// 365 days. The last log day is the first guess; if the entries on a pin end earlier, the
+/// query runs again from the window that ends there.
+async fn fetch_window(
+    pool: &sqlx::PgPool,
+    since: Option<NaiveDate>,
+) -> Result<(NaiveDate, Vec<db::PlaceRow>)> {
+    if let Some(since) = since {
+        return Ok((since, db::fetch_places(pool, since).await?));
+    }
+    let guess = db::fetch_last_log_day(pool)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("the log has no entries to export"))?;
+    let places = db::fetch_places(pool, window_start(guess)).await?;
+    match activity::last_day(&places)? {
+        Some(last) if last != guess => {
+            let since = window_start(last);
+            Ok((since, db::fetch_places(pool, since).await?))
+        }
+        _ => Ok((window_start(guess), places)),
+    }
 }
 
 #[tokio::main]
@@ -34,9 +69,12 @@ async fn main() -> Result<()> {
 
     let pool = sqlx::PgPool::connect(&database_url).await?;
 
-    let total = db::fetch_total(&pool, args.since).await?;
+    let (since, mut places) = fetch_window(&pool, args.since).await?;
+    println!("  covering {since} on");
 
-    let incidents = db::fetch_incidents(&pool, args.since).await?;
+    let total = db::fetch_total(&pool, since).await?;
+
+    let incidents = db::fetch_incidents(&pool, since).await?;
     println!(
         "✓ incidents.json  ({} rows of {total} total, capped at {})",
         incidents.len(),
@@ -44,9 +82,9 @@ async fn main() -> Result<()> {
     );
     output::write_json(&args.output_dir, "incidents.json", &incidents)?;
 
-    let places = db::fetch_places(&pool, args.since).await?;
+    let roads = roads::assign(&mut places);
     // The stats count the entries on a pin, so they come after the pins.
-    let stats = stats::build(total, args.since, &places)?;
+    let stats = stats::build(total, since, &places)?;
     println!(
         "✓ stats.json  ({} total incidents, {} on a pin)",
         stats.total, stats.mapped_total
@@ -72,7 +110,7 @@ async fn main() -> Result<()> {
     }
     println!("✓ places/  ({} files)", places.len());
 
-    let activity = activity::build(&places, args.since)?;
+    let activity = activity::build(&places, roads, since)?;
     println!(
         "✓ activity.json  ({} entries, {} of the {} in range are on the map)",
         activity.entries(),
@@ -122,15 +160,23 @@ mod tests {
     }
 
     #[test]
-    fn since_defaults_to_the_start_of_2026() {
+    fn since_is_left_to_the_last_log_day_by_default() {
         let args = Args::try_parse_from(["report-gen"]).unwrap();
-        assert_eq!(args.since, NaiveDate::from_ymd_opt(2026, 1, 1).unwrap());
+        assert_eq!(args.since, None);
+    }
+
+    #[test]
+    fn the_window_is_365_days_ending_on_the_last_log_day() {
+        let last = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let first = window_start(last);
+        assert_eq!(first, NaiveDate::from_ymd_opt(2025, 12, 1).unwrap());
+        assert_eq!((last - first).num_days() + 1, 365);
     }
 
     #[test]
     fn since_takes_an_iso_date() {
         let args = Args::try_parse_from(["report-gen", "--since", "2025-12-01"]).unwrap();
-        assert_eq!(args.since, NaiveDate::from_ymd_opt(2025, 12, 1).unwrap());
+        assert_eq!(args.since, NaiveDate::from_ymd_opt(2025, 12, 1));
     }
 
     #[test]

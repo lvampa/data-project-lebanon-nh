@@ -1,4 +1,4 @@
-import type { ActivityFile } from '@/lib/police-views/activity'
+import type { ActivityFile, RoadInfo } from '@/lib/police-views/activity'
 import type { Address } from '@/lib/types'
 
 // 2026-01-01 is a Thursday.
@@ -16,6 +16,10 @@ export interface FixtureEntry {
   officer?: string | null
   response?: number
   scene?: number
+  // What the export marks: counted toward its place, and traffic. By default an Incidents or
+  // Alarms entry counts to its place, and a traffic category entry is traffic.
+  place?: boolean
+  traffic?: boolean
 }
 
 export function address(id: string, extra: Partial<Address> = {}): Address {
@@ -26,18 +30,24 @@ export function address(id: string, extra: Partial<Address> = {}): Address {
     normalized_address: id,
     count: 0,
     traffic_count: 0,
+    place_total: null,
     nearby_traffic: 0,
     lat: 43.64,
     lng: -72.25,
     precision: 'exact',
     street_id: null,
     hidden: false,
+    roads: [],
     ...extra,
   }
 }
 
 // An activity.json with each text value once in its lookup, as report-gen writes it.
-export function activityFile(pins: string[], entries: FixtureEntry[]): ActivityFile {
+export function activityFile(
+  pins: string[],
+  entries: FixtureEntry[],
+  roads: RoadInfo[] = [],
+): ActivityFile {
   const lookups = {
     category: [] as string[],
     type: [] as (string | null)[],
@@ -61,6 +71,8 @@ export function activityFile(pins: string[], entries: FixtureEntry[]): ActivityF
     officer: [],
     response: [],
     scene: [],
+    place: [],
+    traffic: [],
   }
   for (const entry of entries) {
     columns.pin.push(pins.indexOf(entry.pin))
@@ -74,8 +86,11 @@ export function activityFile(pins: string[], entries: FixtureEntry[]): ActivityF
     columns.officer.push(code(lookups.officer, entry.officer ?? null))
     columns.response.push(entry.response ?? -1)
     columns.scene.push(entry.scene ?? -1)
+    const category = entry.category ?? 'premises'
+    columns.place.push((entry.place ?? (category === 'premises' || category === 'alarms')) ? 1 : 0)
+    columns.traffic.push((entry.traffic ?? category === 'traffic') ? 1 : 0)
   }
-  return { since: SINCE, pins, lookups, columns }
+  return { since: SINCE, pins, roads, lookups, columns }
 }
 
 // `n` copies of one entry.

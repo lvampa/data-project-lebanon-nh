@@ -49,6 +49,7 @@ const address = {
   raw_address: '1 MAIN ST',
   normalized_address: '1 Main St',
   count: 3,
+  place_total: 2,
   traffic_count: 0,
   nearby_traffic: 1,
   lat: 43.64,
@@ -56,6 +57,7 @@ const address = {
   precision: 'exact',
   street_id: null,
   hidden: false,
+  roads: [],
 }
 
 const staffMember = {

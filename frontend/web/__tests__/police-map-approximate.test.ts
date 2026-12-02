@@ -28,6 +28,7 @@ function pin(id: string, name: string, count: number, extra: Partial<Address> = 
     raw_address: name.toUpperCase(),
     normalized_address: name,
     count,
+    place_total: null,
     traffic_count: 0,
     nearby_traffic: 0,
     lat: 43.674,
@@ -35,6 +36,7 @@ function pin(id: string, name: string, count: number, extra: Partial<Address> = 
     precision: 'exact',
     street_id: null,
     hidden: false,
+    roads: [],
     ...extra,
   }
 }

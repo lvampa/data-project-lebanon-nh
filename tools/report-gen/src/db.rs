@@ -69,6 +69,9 @@ pub struct Address {
     pub normalized_address: Option<String>,
     // A place counts every call except road traffic, and a road counts every call.
     pub count: i64,
+    // The incidents at a place from any caller plus every alarm, which its card and the Places
+    // tab lead with. Null for a road and for the police station, which have no such total.
+    pub place_total: Option<i64>,
     // The traffic that is counted nowhere. For a place, the part with no street pin to
     // fold onto, usually none. For a road, all its traffic, which is inside `count`.
     pub traffic_count: i64,
@@ -82,6 +85,10 @@ pub struct Address {
     pub street_id: Option<String>,
     // True when the place has no pin of its own and is listed on its street's card.
     pub hidden: bool,
+    // The roads this pin counts toward, as ids in the roads table of activity.json: one for a road, two for a
+    // crossing. Empty for a place, which counts through its street's pin. Set by `roads`.
+    #[sqlx(skip)]
+    pub roads: Vec<String>,
 }
 
 // A pin with its report card, which is JSON text that goes into places/<id>.json, and every
@@ -137,6 +144,14 @@ pub const INCIDENT_LIMIT: i64 = 2000;
 pub async fn fetch_total(pool: &PgPool, since: NaiveDate) -> Result<i64> {
     sqlx::query_scalar(include_str!("sql/stats_total.sql"))
         .bind(since)
+        .fetch_one(pool)
+        .await
+        .map_err(Into::into)
+}
+
+/// The last day with a parsed entry, or None when the log is empty.
+pub async fn fetch_last_log_day(pool: &PgPool) -> Result<Option<NaiveDate>> {
+    sqlx::query_scalar(include_str!("sql/last_day.sql"))
         .fetch_one(pool)
         .await
         .map_err(Into::into)

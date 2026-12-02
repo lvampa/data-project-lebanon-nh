@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from locations.geocode import in_city_bounds
@@ -734,3 +735,11 @@ def test_another_road_or_an_answer_with_no_name_is_not_the_road_asked_for(
 def test_a_route_inside_other_words_is_found_only_when_asked():
     assert names_the_road("ROUTE I-89", name=None, ref="I 89", anywhere=True)
     assert not names_the_road("ROUTE I-89", name=None, ref="I 89")
+
+
+# report-gen reads these same names in tools/report-gen/src/roads_tests.rs, so the two route
+# readers cannot drift apart.
+def test_the_route_names_report_gen_shares_read_as_listed():
+    path = Path(__file__).parent / "route_cases.json"
+    for case in json.loads(path.read_text()):
+        assert route_refs(case["text"]) == set(case["refs"]), case["text"]

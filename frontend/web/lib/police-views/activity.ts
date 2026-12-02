@@ -1,10 +1,19 @@
 import { CATEGORIES, type CategoryKey } from '@/lib/police-map/categories'
 import type { Address } from '@/lib/types'
 
+// One road, as report-gen lists it. `pin` is the road's own pin, or null for a road known
+// only from its crossings.
+export interface RoadInfo {
+  id: string
+  name: string
+  pin: string | null
+}
+
 // data/activity.json, as report-gen writes it. Every column has one value per entry.
 export interface ActivityFile {
   since: string
   pins: string[]
+  roads: RoadInfo[]
   lookups: {
     category: string[]
     type: (string | null)[]
@@ -22,6 +31,10 @@ export interface ActivityFile {
     officer: number[]
     response: number[]
     scene: number[]
+    // 1 when the entry is part of its place's total.
+    place: number[]
+    // 1 for road traffic and for a crash or parking problem in a lot.
+    traffic: number[]
   }
 }
 
@@ -47,6 +60,9 @@ export interface Activity {
   officer: Int32Array
   response: Int32Array
   scene: Int32Array
+  place: Uint8Array
+  traffic: Uint8Array
+  roads: RoadInfo[]
   types: (string | null)[]
   dispositions: (string | null)[]
   sources: (string | null)[]
@@ -87,6 +103,9 @@ export function decodeActivity(file: ActivityFile, addresses: Address[]): Activi
     officer: new Int32Array(size),
     response: new Int32Array(size),
     scene: new Int32Array(size),
+    place: new Uint8Array(size),
+    traffic: new Uint8Array(size),
+    roads: file.roads,
     types: file.lookups.type,
     dispositions: file.lookups.disposition,
     sources: file.lookups.source,
@@ -107,6 +126,8 @@ export function decodeActivity(file: ActivityFile, addresses: Address[]): Activi
     activity.officer[to] = columns.officer[from]
     activity.response[to] = columns.response[from]
     activity.scene[to] = columns.scene[from]
+    activity.place[to] = columns.place[from]
+    activity.traffic[to] = columns.traffic[from]
   })
   return activity
 }

@@ -13,7 +13,7 @@ WITH entries AS (
         le.log_date,
         le.reported_at,
         le.incident_type,
-        le.raw_incident_type,
+        le.is_traffic,
         le.disposition,
         le.call_source,
         le.source_url,
@@ -124,7 +124,7 @@ street_pins AS (
       AND road.street IS NOT NULL
     ORDER BY road.street, own_counted.count DESC, road.id
 ),
-tagged AS (
+tagged_entries AS (
     -- Where each entry is counted. The street pin of every street is chosen above, from
     -- the pins' own entries, so folding entries onto it cannot change which pin it is.
     -- The traffic at a place is counted on its street's pin as a road call, because it
@@ -154,6 +154,18 @@ tagged AS (
     JOIN street_pins ON street_pins.street = entries.street
     WHERE entries.flagged
 ),
+tagged AS (
+    -- A place's total is every incident at the place, from any caller, plus every alarm.
+    -- Traffic, patrols and checks, paperwork and the police station are left out, and so is
+    -- anything counted on a street. The station is matched by its pin id.
+    SELECT
+        tagged_entries.*,
+        tagged_entries.kind = 'place'
+            AND tagged_entries.category IN ('premises', 'alarms')
+            AND tagged_entries.pin_id <> 'lebanon-police-department-poverty-ln'
+            AS counts_to_place
+    FROM tagged_entries
+),
 counted AS (
     -- Every pin has a row, even one whose entries all folded onto a street.
     SELECT
@@ -163,6 +175,7 @@ counted AS (
         COUNT(*) FILTER (WHERE tagged.category = 'alarms')   AS alarms,
         COUNT(*) FILTER (WHERE tagged.category = 'checks')   AS checks,
         COUNT(*) FILTER (WHERE tagged.category = 'admin')    AS admin,
+        COUNT(*) FILTER (WHERE tagged.counts_to_place)       AS place_total,
         COUNT(*) FILTER (
             WHERE tagged.category <> 'traffic' OR tagged.kind = 'road'
         ) AS count
@@ -184,6 +197,11 @@ SELECT
     pins.raw_address,
     pins.normalized_address,
     counted.count,
+    -- What a place's card and the Places tab lead with. A street and the station have none.
+    CASE
+        WHEN pins.kind = 'place' AND pins.id <> 'lebanon-police-department-poverty-ln'
+            THEN counted.place_total
+    END AS place_total,
     -- The traffic that is counted nowhere, or on a road, all of it. For a place that is the
     -- traffic with no street pin to fold onto, usually none. A road's is already in its count.
     counted.traffic AS traffic_count,
@@ -243,7 +261,6 @@ SELECT
             SELECT COALESCE(jsonb_agg(jsonb_build_object(
                 'reported_at', reported_at,
                 'incident_type', incident_type,
-                'raw_incident_type', raw_incident_type,
                 'disposition', disposition,
                 'call_source', call_source,
                 'category', category,
@@ -255,7 +272,7 @@ SELECT
                 'officer', officer
             ) ORDER BY reported_at DESC NULLS LAST), '[]')
             FROM (
-                SELECT reported_at, incident_type, raw_incident_type, disposition,
+                SELECT reported_at, incident_type, disposition,
                        call_source, category, source_url, case_number, dispatched_at,
                        arrived_at, cleared_at, officer
                 FROM tagged
@@ -278,7 +295,9 @@ SELECT
             officer,
             dispatched_at,
             arrived_at,
-            cleared_at
+            cleared_at,
+            counts_to_place,
+            is_traffic
         ) ORDER BY COALESCE(reported_at, log_date::timestamp), source_url, case_number), '[]')
         FROM tagged
         WHERE pin_id = pins.id

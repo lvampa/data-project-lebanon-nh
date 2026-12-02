@@ -499,7 +499,6 @@ def test_a_places_card_lists_ten_latest_calls_newest_first(db_session):
         "call_source",
         "category",
         "source_url",
-        "raw_incident_type",
         "case_number",
         "dispatched_at",
         "arrived_at",
@@ -768,6 +767,8 @@ def test_an_entry_carries_its_time_kind_type_outcome_source_officer_and_times(
             "2026-06-01T12:02:00",
             "2026-06-01T12:09:00",
             "2026-06-01T12:40:00",
+            True,
+            False,
         ]
     ]
 
@@ -994,7 +995,7 @@ def test_a_type_with_no_plain_name_is_other_and_keeps_its_category(db_session):
     assert [e[2] for e in json.loads(found["entries"])] == ["Other", "Other"]
 
 
-def test_the_cards_calls_carry_the_logs_own_type_for_the_details(db_session):
+def test_the_cards_calls_leave_out_the_logs_own_type(db_session):
     add_bare_street(db_session, calls=0)
     add_type_name(db_session, "80 YOM CPR", "Cardiac arrest")
     add_entries(db_session, "EX ST", "80 YOM CPR", plain=False)
@@ -1002,10 +1003,9 @@ def test_the_cards_calls_carry_the_logs_own_type_for_the_details(db_session):
     [found] = rows(db_session)
     [call] = json.loads(found["card"])["calls"]
 
-    assert (call["incident_type"], call["raw_incident_type"]) == (
-        "Cardiac arrest",
-        "80 YOM CPR",
-    )
+    assert call["incident_type"] == "Cardiac arrest"
+    assert "raw_incident_type" not in call
+    assert "80 YOM CPR" not in found["card"]
     assert json.loads(found["card"])["types"] == [["Cardiac arrest", 1]]
 
 
@@ -1315,3 +1315,65 @@ def test_a_stat_entry_is_the_report_time_and_the_public_type(db_session):
 
     [[reported_at, incident_type]] = json.loads(found["stat_entries"])
     assert (reported_at, incident_type) == ("2026-06-01T12:00:00", "Other")
+
+
+# --- a place's total, and the traffic flag ---
+
+STATION = "Lebanon Police Department, Poverty Ln"
+
+
+def test_a_places_total_is_every_incident_and_alarm_and_nothing_else(db_session):
+    add_place(db_session, FORD, MIRACLE_MILE, "LEBANON FORD", kind="place")
+    add_entries(db_session, "LEBANON FORD", "Welfare Check", "Theft")
+    add_entries(db_session, "LEBANON FORD", "Alarm", call_source="Alarm System")
+    add_entries(db_session, "LEBANON FORD", "Business Check", "Paperwork Service")
+
+    found = pin(db_session, FORD)
+
+    assert found["place_total"] == 3
+    assert sum(entry[9] for entry in entries(db_session, FORD)) == 3
+
+
+def test_a_street_has_no_place_total_and_its_entries_do_not_count_to_a_place(
+    db_session,
+):
+    add_bare_street(db_session, calls=1)
+
+    [found] = rows(db_session)
+
+    assert found["kind"] == "road"
+    assert found["place_total"] is None
+    assert [entry[9] for entry in json.loads(found["entries"])] == [False]
+
+
+def test_the_police_station_has_no_place_total(db_session):
+    add_place(db_session, STATION, MIRACLE_MILE, "LEBANON POLICE", kind="place")
+    add_entries(db_session, "LEBANON POLICE", "Welfare Check")
+
+    [found] = rows(db_session)
+
+    assert found["id"] == "lebanon-police-department-poverty-ln"
+    assert found["place_total"] is None
+    assert [entry[9] for entry in json.loads(found["entries"])] == [False]
+
+
+def test_a_flagged_location_counts_on_its_street_and_not_toward_a_place(db_session):
+    add_bare_street(db_session, calls=1)
+    add_flagged(db_session, calls=2)
+
+    [street] = rows(db_session)
+
+    # The street's own entry and the two flagged ones, none counted toward a place.
+    assert [entry[9] for entry in json.loads(street["entries"])] == [False] * 3
+    assert street["place_total"] is None
+
+
+def test_a_crash_in_a_lot_counts_to_the_place_and_is_flagged_as_traffic(db_session):
+    add_place(db_session, FORD, MIRACLE_MILE, "LEBANON FORD", kind="place")
+    add_entries(db_session, "LEBANON FORD", "MVA Parking Lot/Private No PI")
+
+    found = pin(db_session, FORD)
+    [entry] = entries(db_session, FORD)
+
+    assert found["place_total"] == 1
+    assert (entry[1], entry[9], entry[10]) == ("premises", True, True)

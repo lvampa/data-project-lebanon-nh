@@ -44,6 +44,7 @@ function pin(id: string, count: number, extra: Partial<Address> = {}): Address {
     raw_address: id,
     normalized_address: id,
     count,
+    place_total: null,
     traffic_count: 0,
     nearby_traffic: 0,
     lat: 43.674,
@@ -51,6 +52,7 @@ function pin(id: string, count: number, extra: Partial<Address> = {}): Address {
     precision: 'exact',
     street_id: null,
     hidden: false,
+    roads: [],
     ...extra,
   }
 }

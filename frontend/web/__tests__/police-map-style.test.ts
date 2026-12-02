@@ -15,6 +15,7 @@ const FORD: Address = {
   raw_address: 'LEBANON FORD',
   normalized_address: 'Lebanon Ford, 90 Miracle Mile',
   count: 12,
+  place_total: null,
   traffic_count: 3,
   nearby_traffic: 3,
   lat: 43.64,
@@ -22,6 +23,7 @@ const FORD: Address = {
   precision: 'exact',
   street_id: null,
   hidden: false,
+  roads: [],
 }
 
 describe('pinsGeoJson', () => {

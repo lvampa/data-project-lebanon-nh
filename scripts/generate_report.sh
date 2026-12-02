@@ -40,7 +40,6 @@ if [ -n "${REPORT_GEN_BIN:-}" ]; then
 else
   report_gen=(cargo run -p report-gen --release --)
 fi
-# The first day of police data the public site covers.
+# With no --since, report-gen covers the 365 days that end on the last log day.
 "${report_gen[@]}" \
-  --since 2026-01-01 \
   --output-dir "$REPO_ROOT/data/export"

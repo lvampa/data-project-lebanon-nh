@@ -28,7 +28,7 @@ import {
   type View,
 } from '@/lib/police-views/filters'
 import { weekFlags, weeksInRange } from '@/lib/police-views/findings'
-import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { lastDayOf, roadEntries, selectEntries } from '@/lib/police-views/select'
 import type { Address, StatsData } from '@/lib/types'
 import { BusyTimesView } from './busy-times-view'
 import { ChartTooltip } from './chart-tooltip'
@@ -163,9 +163,9 @@ export function PoliceViews({ addresses, stats }: Props) {
             />
           ) : view === 'roads' ? (
             <RoadsView
-              addresses={derived.mapAddresses}
+              addresses={derived.roadAddresses ?? derived.mapAddresses}
               activity={activity}
-              kept={derived.kept}
+              kept={derived.roadKept}
               range={derived.weeks}
               onShow={showRoad}
             />
@@ -206,14 +206,10 @@ function useDerived(
     if (!activity) return null
     const lastDay = lastDayOf(activity)
     const firstDay = lastDay - rangeDays(filters.range) + 1
-    const kept = selectEntries(activity, addresses, filters, 'all')
-    const placeKept = selectEntries(activity, addresses, filters, 'place')
-    const everyOfficerKept = selectEntries(
-      activity,
-      addresses,
-      { ...filters, officer: null },
-      'all',
-    )
+    const kept = selectEntries(activity, filters, 'all')
+    const placeKept = selectEntries(activity, filters, 'place')
+    const everyOfficerKept = selectEntries(activity, { ...filters, officer: null }, 'all')
+    const roadKept = roadEntries(activity, addresses, kept, filters)
     // The same kind with no other filter, for "1,204 of 19,316".
     const kindOnly = { ...DEFAULT_FILTERS, kind: filters.kind }
     const narrowedButOfficer = filters.time !== kindOnly.time || filters.range !== kindOnly.range
@@ -222,8 +218,8 @@ function useDerived(
     const shown = { all: sum(kept), place: sum(placeKept), everyOfficer: sum(everyOfficerKept) }
     const totals = narrowed
       ? {
-          all: sum(selectEntries(activity, addresses, kindOnly, 'all')),
-          place: sum(selectEntries(activity, addresses, kindOnly, 'place')),
+          all: sum(selectEntries(activity, kindOnly, 'all')),
+          place: sum(selectEntries(activity, kindOnly, 'place')),
         }
       : { all: shown.all, place: shown.place }
 
@@ -236,11 +232,13 @@ function useDerived(
 
     return {
       kept,
+      roadKept,
       placeKept,
       everyOfficerKept,
       weeks: weeksInRange(weekFlags(activity), firstDay),
       rangeText: rangeLabel(activity.since, lastDay, filters.range),
       mapAddresses: filteredAddresses(addresses, activity, kept),
+      roadAddresses: roadKept === kept ? null : filteredAddresses(addresses, activity, roadKept),
       mapStats: {
         ...stats,
         // The summary and the legend name the range, not the whole year.
@@ -288,7 +286,7 @@ function useDerived(
               response: typical(t.responses),
               responseTimed: t.responses.length,
               placeTotal:
-                filters.kind === 'all' && addresses[index]?.kind === 'place' && pinId !== STATION_ID
+                filters.kind === 'all' && addresses[index]?.place_total != null
                   ? (placePins.get(index)?.n ?? 0)
                   : null,
             }

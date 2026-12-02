@@ -198,7 +198,7 @@ def test_a_type_with_a_plain_name_reads_it_and_keeps_its_category(db_session):
     row = entry(db_session, 1)
 
     assert row["incident_type"] == "Cardiac arrest"
-    assert row["raw_incident_type"] == "80 YOM CPR"
+    assert "raw_incident_type" not in row
     assert row["category"] == "premises"
 
 
@@ -213,7 +213,8 @@ def test_a_type_with_no_plain_name_reads_other_and_keeps_its_category(db_session
 
     assert (traffic["incident_type"], traffic["category"]) == ("Other", "traffic")
     assert (alarm["incident_type"], alarm["category"]) == ("Other", "alarms")
-    assert traffic["raw_incident_type"] == "Motor Vehicle Stop - DOE"
+    assert traffic["is_traffic"] is True
+    assert "raw_incident_type" not in traffic
 
 
 def test_an_entry_with_no_type_at_all_reads_other(db_session):
@@ -413,3 +414,29 @@ def test_a_hold_on_an_unflagged_row_still_hides_it(db_session):
     row = location(db_session, "SHOP")
 
     assert (row["normalized_address"], row["lat"], row["lng"]) == (None, None, None)
+
+
+# --- is_traffic ---
+
+
+@pytest.mark.parametrize(
+    ("incident_type", "call_source", "category", "is_traffic"),
+    [
+        ("Motor Vehicle Stop", None, "traffic", True),
+        ("MVA Roadway No PI", None, "traffic", True),
+        ("MVA Parking Lot/Private No PI", None, "premises", True),
+        ("Parking in Parking Lot", None, "premises", True),
+        ("Parking on Private Property", None, "premises", True),
+        ("Welfare Check", None, "premises", False),
+        ("Fire Alarm", "Alarm System", "alarms", False),
+        (None, None, "premises", False),
+    ],
+)
+def test_a_crash_or_parking_problem_is_flagged_as_traffic_with_one_category(
+    db_session, incident_type, call_source, category, is_traffic
+):
+    add_entry(db_session, 1, incident_type=incident_type, call_source=call_source)
+
+    row = entry(db_session, 1)
+
+    assert (row["category"], row["is_traffic"]) == (category, is_traffic)

@@ -4,7 +4,6 @@ import { render } from '@testing-library/react'
 import { ReportCard } from '@/components/police-map/report-card'
 import type { FilteredCard } from '@/components/police-map/filtered-section'
 import type { DataState } from '@/components/use-data-file'
-import { STATION_ID } from '@/lib/police-views/select'
 import type { Address, PlaceCard } from '@/lib/types'
 import { address } from './police-views-fixture'
 
@@ -45,7 +44,7 @@ function card(
   )
 }
 
-const FORD = address('ford', { count: 7 })
+const FORD = address('ford', { count: 7, place_total: 4 })
 
 // The big number and what it counts, the first line under the name, as one string.
 function headline(): string | null {
@@ -60,14 +59,14 @@ describe('a place card headline', () => {
     expect(headline()).toBe('4 incidents and alarms here')
   })
 
-  it('shows no number while the details load, so it never shows the wrong one first', () => {
+  it('shows the number before the details load, since the export gives it', () => {
     card(FORD, { status: 'loading' })
 
-    expect(headline()).toBeNull()
+    expect(headline()).toBe('4 incidents and alarms here')
   })
 
-  it('keeps every entry for the station, which no place total counts', () => {
-    card(address(STATION_ID, { count: 90 }), READY)
+  it('keeps every entry for a place with no total, such as the station', () => {
+    card(address('station', { count: 90, place_total: null }), READY)
 
     expect(headline()).toBe('90 log entries here')
   })

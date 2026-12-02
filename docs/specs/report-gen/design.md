@@ -2,7 +2,7 @@
 
 **Status:** Done
 **Created:** 2026-06-10
-**Updated:** 2026-11-19
+**Updated:** 2026-12-01
 
 ## Overview
 
@@ -16,7 +16,7 @@ It replaced two Python generators.
 
 ```
 scripts/generate_report.sh   load .env, derive DATABASE_URL from POSTGRES_* if unset,
-                             then cargo run -p report-gen --release -- --since 2026-01-01 --output-dir <dir>
+                             then cargo run -p report-gen --release -- --output-dir <dir>
       stats.json  incidents.json  addresses.json  staff.json  properties.json
 ```
 
@@ -32,7 +32,10 @@ Each query runs and its file is written before the next starts.
 - `properties.json`: `properties` by assessed total, highest first.
 
 Valid means `parse_error = false`.
-The three police log files only hold entries with a `log_date` on or after `--since`, which defaults to 2026-01-01.
+The three police log files only hold entries with a `log_date` on or after `--since`.
+Without `--since`, it is 364 days before the last log day, so the card counts, the Places counts and `activity.json` cover the same 365 days.
+The export also marks each entry for the frontend: whether it counts toward its place, and whether it is traffic.
+Each road pin lists the roads it counts toward, and `activity.json` carries the roads table; see the export cleanup spec.
 Null database values serialize as JSON `null`; columns that are `NOT NULL`, or that a query filters to non-null, are plain types in Rust so the JSON matches the frontend types.
 Timestamps are naive, for example `2026-06-01T14:30:00`.
 

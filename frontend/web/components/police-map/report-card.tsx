@@ -20,7 +20,6 @@ import {
 import { isTrafficOnly, pinName } from '@/lib/police-map/map-style'
 import { rankLine } from '@/lib/police-map/rank'
 import { PLACE_NOUN } from '@/lib/police-views/filters'
-import { STATION_ID, placeTotalOf } from '@/lib/police-views/select'
 import type { Address, PlaceCard } from '@/lib/types'
 
 interface Props {
@@ -64,17 +63,14 @@ export function ReportCard({
     isTrafficOnly(address) || (!road && address.count === 0 && address.nearby_traffic > 0)
   const total = streetTotal(address, onStreet)
   // A place leads with the number its Places card shows: the incidents there and every alarm,
-  // from the entries while filters are on and from the card's own counts otherwise. A street,
+  // from the entries while filters are on and from the export's total otherwise. A street,
   // the station and a single kind keep the entries they count.
-  const countsPlaceTotal = !road && !trafficOnly && address.id !== STATION_ID
-  const placeTotal = !countsPlaceTotal
-    ? null
-    : filtered
-      ? (filtered.summaryOf(address.id)?.placeTotal ?? null)
-      : state.status === 'ready'
-        ? placeTotalOf(state.data.categories)
-        : null
-  const waitingForPlaceTotal = countsPlaceTotal && !filtered && state.status === 'loading'
+  const placeTotal =
+    address.place_total === null || trafficOnly
+      ? null
+      : filtered
+        ? (filtered.summaryOf(address.id)?.placeTotal ?? null)
+        : address.place_total
   const name = pinName(address)
   const street = streetOf(name)
   const subtitle = isApproximatePlace(address)
@@ -89,22 +85,20 @@ export function ReportCard({
       <div className="text-muted-foreground">{subtitle}</div>
 
       {/* 2. How many, and how that compares */}
-      {!waitingForPlaceTotal && (
-        <div className="mt-4 flex items-baseline gap-2.5">
-          <b className="text-display-2 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
-            {(placeTotal ?? (trafficOnly ? address.nearby_traffic : total)).toLocaleString('en-US')}
-          </b>
-          <span className="text-muted-foreground">
-            {trafficOnly
-              ? 'traffic stops and calls nearby'
-              : road
-                ? `${filtered?.noun ?? 'log entries'} on this street`
-                : placeTotal !== null
-                  ? `${PLACE_NOUN} here`
-                  : `${filtered?.noun ?? 'log entries'} here`}
-          </span>
-        </div>
-      )}
+      <div className="mt-4 flex items-baseline gap-2.5">
+        <b className="text-display-2 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
+          {(placeTotal ?? (trafficOnly ? address.nearby_traffic : total)).toLocaleString('en-US')}
+        </b>
+        <span className="text-muted-foreground">
+          {trafficOnly
+            ? 'traffic stops and calls nearby'
+            : road
+              ? `${filtered?.noun ?? 'log entries'} on this street`
+              : placeTotal !== null
+                ? `${PLACE_NOUN} here`
+                : `${filtered?.noun ?? 'log entries'} here`}
+        </span>
+      </div>
       {!trafficOnly && onStreet.length > 0 && (
         <a
           href="#on-this-street"

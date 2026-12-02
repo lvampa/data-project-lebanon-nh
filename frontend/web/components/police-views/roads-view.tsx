@@ -23,7 +23,11 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
   const roads = useMemo(() => {
     // A street's weeks include the places listed on it, as its number does.
     const cards = tally(activity, kept, cardGroupOf(activity, addresses))
-    return buildRoads(addresses, new Map([...cards].map(([pin, t]) => [pin, t.weeks])))
+    return buildRoads(
+      addresses,
+      new Map([...cards].map(([pin, t]) => [pin, t.weeks])),
+      activity.roads,
+    )
   }, [addresses, activity, kept])
   const shown = roads.slice(0, SHOWN)
   // One shared scale. A quiet card is drawn on half of it, so its bars are not specks.

@@ -125,6 +125,28 @@ fn no_query_works_out_a_call_category_itself() {
     }
 }
 
+/// The public site shows a type's plain name only, since the log's own text can describe a
+/// person. The view does not expose it, and no query may ask for it by name.
+#[test]
+fn no_query_names_the_raw_incident_type() {
+    for (name, sql) in sql_files() {
+        assert!(
+            !names(&code_of(&sql), "raw_incident_type"),
+            "{name} names raw_incident_type. The public site gets the plain name only."
+        );
+    }
+}
+
+#[test]
+fn no_query_works_out_the_traffic_flag_itself() {
+    for (name, sql) in sql_files() {
+        assert!(
+            !code_of(&sql).contains("call_is_traffic("),
+            "{name} calls call_is_traffic(). Read the view's is_traffic column instead."
+        );
+    }
+}
+
 #[test]
 fn every_query_reads_a_public_view() {
     for (name, sql) in sql_files() {

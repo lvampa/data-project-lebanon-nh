@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Created:** 2026-11-21
-**Updated:** 2026-11-21
+**Updated:** 2026-12-01
 
 ## What it is
 
@@ -86,9 +86,11 @@ It also names the officer on every entry, where `incidents.json` holds only the 
 - **"Activity" and "log entries", not "calls".**
   Officers start about half the entries themselves, such as patrols, checks and stops.
   "Calls" is kept for the time to arrive.
-- **A place's total is one rule, in `select.ts`, for Places and the map card.**
+- **A place's total is one rule, in the export, for Places and the map card.**
+  `places.sql` marks each entry, and `select.ts` reads the mark.
   It counts every incident at the place, whoever started it, and every alarm, false or not.
   It leaves out traffic, patrols and checks, paperwork and any entry on a road.
+  The export gives the total on each place, so the card shows it before its details load.
   A place's card shows the same number while every kind is on, and the other kinds on their own lines.
   The police station is left out, because reports taken there are logged at the station, not where they happened.
   It is matched by its pin id, so a rename of its normalized address would bring it back; that is a known risk.

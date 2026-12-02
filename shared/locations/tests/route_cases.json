@@ -1,0 +1,15 @@
+[
+  { "text": "I-89", "refs": ["I 89"] },
+  { "text": "Interstate 89", "refs": ["I 89"] },
+  { "text": "NH Route 120", "refs": ["NH 120"] },
+  { "text": "NH 120", "refs": ["NH 120"] },
+  { "text": "State Route 9", "refs": ["NH 9"] },
+  { "text": "US Route 4", "refs": ["US 4"] },
+  { "text": "US 4", "refs": ["US 4"] },
+  { "text": "U.S. 4", "refs": ["US 4"] },
+  { "text": "Route 120", "refs": ["NH 120", "US 120"] },
+  { "text": "Rte 4", "refs": ["NH 4", "US 4"] },
+  { "text": "Route 4A", "refs": ["NH 4A", "US 4A"] },
+  { "text": "Main St", "refs": [] },
+  { "text": "4th St", "refs": [] }
+]

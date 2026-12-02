@@ -4,6 +4,7 @@
 //! in a lookup table, and the columns hold their index, which keeps the file small.
 
 use crate::db::PlaceRow;
+use crate::roads::Road;
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,10 @@ pub struct Entry {
     dispatched_at: Option<NaiveDateTime>,
     arrived_at: Option<NaiveDateTime>,
     cleared_at: Option<NaiveDateTime>,
+    /// Whether the entry is part of its place's total.
+    counts_to_place: bool,
+    /// Road traffic, or a crash or parking problem in a lot.
+    is_traffic: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -36,6 +41,8 @@ pub struct Activity {
     since: String,
     /// The pin ids, in the order of addresses.json. `columns.pin` indexes into this.
     pins: Vec<String>,
+    /// The roads the pins' `roads` ids name, which the Roads tab lists.
+    roads: Vec<Road>,
     lookups: Lookups,
     columns: Columns,
 }
@@ -63,6 +70,10 @@ struct Columns {
     officer: Vec<usize>,
     response: Vec<i64>,
     scene: Vec<i64>,
+    /// 1 when the entry is part of its place's total, else 0.
+    place: Vec<u8>,
+    /// 1 for road traffic and for a crash or parking problem in a lot, else 0.
+    traffic: Vec<u8>,
 }
 
 /// Hands out one index per distinct value, in the order values are first seen.
@@ -84,7 +95,7 @@ impl Codes {
     }
 }
 
-pub fn build(places: &[PlaceRow], since: NaiveDate) -> Result<Activity> {
+pub fn build(places: &[PlaceRow], roads: Vec<Road>, since: NaiveDate) -> Result<Activity> {
     let start = since.and_hms_opt(0, 0, 0).expect("midnight exists");
     let (mut category, mut incident_type, mut disposition, mut source, mut officer) = (
         Codes::default(),
@@ -114,6 +125,8 @@ pub fn build(places: &[PlaceRow], since: NaiveDate) -> Result<Activity> {
             columns.officer.push(officer.code(entry.officer.as_deref()));
             columns.response.push(response_minutes(entry));
             columns.scene.push(scene_minutes(entry));
+            columns.place.push(u8::from(entry.counts_to_place));
+            columns.traffic.push(u8::from(entry.is_traffic));
         }
     }
 
@@ -123,6 +136,7 @@ pub fn build(places: &[PlaceRow], since: NaiveDate) -> Result<Activity> {
             .iter()
             .map(|place| place.address.id.clone())
             .collect(),
+        roads,
         lookups: Lookups {
             category: category.values,
             incident_type: incident_type.values,
@@ -132,6 +146,19 @@ pub fn build(places: &[PlaceRow], since: NaiveDate) -> Result<Activity> {
         },
         columns,
     })
+}
+
+/// The last day any entry on a pin falls on, which is the day the frontend counts its date
+/// ranges back from.
+pub fn last_day(places: &[PlaceRow]) -> Result<Option<NaiveDate>> {
+    let mut last = None;
+    for place in places {
+        let entries: Vec<Entry> = serde_json::from_str(&place.entries)
+            .with_context(|| format!("the entries of pin {}", place.address.id))?;
+        let latest = entries.iter().map(|entry| entry.logged_at.date()).max();
+        last = last.max(latest);
+    }
+    Ok(last)
 }
 
 impl Activity {
@@ -198,6 +225,8 @@ mod tests {
             dispatched_at: None,
             arrived_at: None,
             cleared_at: None,
+            counts_to_place: true,
+            is_traffic: false,
         }
     }
 
@@ -216,6 +245,8 @@ mod tests {
                 precision: "exact".into(),
                 street_id: None,
                 hidden: false,
+                place_total: None,
+                roads: Vec::new(),
             },
             card: "{}".into(),
             entries: entries.to_string(),
@@ -345,7 +376,9 @@ mod tests {
                         "C. Day",
                         "2026-01-01T00:31:00",
                         "2026-01-01T00:40:00",
-                        "2026-01-01T01:00:00"
+                        "2026-01-01T01:00:00",
+                        false,
+                        false
                     ],
                     [
                         "2026-01-02T08:00:00",
@@ -356,7 +389,9 @@ mod tests {
                         null,
                         null,
                         null,
-                        "2026-01-02T08:12:00"
+                        "2026-01-02T08:12:00",
+                        false,
+                        false
                     ]
                 ]),
             ),
@@ -371,12 +406,14 @@ mod tests {
                     "C. Day",
                     null,
                     null,
-                    null
+                    null,
+                    false,
+                    false
                 ]]),
             ),
         ];
 
-        let activity = build(&places, since()).unwrap();
+        let activity = build(&places, Vec::new(), since()).unwrap();
         let columns = &activity.columns;
 
         assert_eq!(activity.pins, ["ford", "main-st"]);
@@ -413,7 +450,9 @@ mod tests {
                     "C. Day",
                     null,
                     null,
-                    null
+                    null,
+                    false,
+                    false
                 ],
                 [
                     "2026-01-01T01:30:00",
@@ -424,7 +463,9 @@ mod tests {
                     null,
                     null,
                     null,
-                    null
+                    null,
+                    false,
+                    false
                 ],
                 [
                     "2026-01-01T02:30:00",
@@ -435,12 +476,14 @@ mod tests {
                     "C. Day",
                     null,
                     null,
-                    null
+                    null,
+                    false,
+                    false
                 ]
             ]),
         )];
 
-        let activity = build(&places, since()).unwrap();
+        let activity = build(&places, Vec::new(), since()).unwrap();
 
         assert_eq!(activity.lookups.officer, [Some("C. Day".to_owned()), None]);
         assert_eq!(activity.columns.officer, [0, 1, 0]);
@@ -461,11 +504,13 @@ mod tests {
                 null,
                 null,
                 null,
-                null
+                null,
+                false,
+                false
             ]]),
         )];
 
-        let written = serde_json::to_value(build(&places, since()).unwrap()).unwrap();
+        let written = serde_json::to_value(build(&places, Vec::new(), since()).unwrap()).unwrap();
 
         assert_eq!(written["since"], "2026-01-01");
         assert_eq!(written["lookups"]["type"], json!(["Welfare Check"]));
@@ -474,9 +519,88 @@ mod tests {
     }
 
     #[test]
+    fn the_place_and_traffic_flags_are_written_as_zero_or_one() {
+        let places = [place(
+            "ford",
+            &json!([
+                [
+                    "2026-01-01T00:30:00",
+                    "premises",
+                    "Crash",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    true,
+                    true
+                ],
+                [
+                    "2026-01-01T01:30:00",
+                    "traffic",
+                    "Stop",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    true
+                ],
+                [
+                    "2026-01-01T02:30:00",
+                    "checks",
+                    "Patrol",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    false
+                ]
+            ]),
+        )];
+
+        let written = serde_json::to_value(build(&places, Vec::new(), since()).unwrap()).unwrap();
+
+        assert_eq!(written["columns"]["place"], json!([1, 0, 0]));
+        assert_eq!(written["columns"]["traffic"], json!([1, 1, 0]));
+    }
+
+    #[test]
+    fn the_roads_table_is_written_with_each_roads_own_pin_or_null() {
+        let roads = vec![
+            Road {
+                id: "main-st".into(),
+                name: "Main St".into(),
+                pin: Some("main-st".into()),
+            },
+            Road {
+                id: "oak-st".into(),
+                name: "Oak St".into(),
+                pin: None,
+            },
+        ];
+
+        let written = serde_json::to_value(build(&[], roads, since()).unwrap()).unwrap();
+
+        assert_eq!(
+            written["roads"],
+            json!([
+                {"id": "main-st", "name": "Main St", "pin": "main-st"},
+                {"id": "oak-st", "name": "Oak St", "pin": null}
+            ])
+        );
+    }
+
+    #[test]
     fn a_pin_with_unreadable_entries_names_the_pin() {
         let places = [place("ford", &json!("not a list"))];
-        let error = build(&places, since()).unwrap_err();
+        let error = build(&places, Vec::new(), since()).unwrap_err();
         assert!(format!("{error:#}").contains("pin ford"));
     }
 }

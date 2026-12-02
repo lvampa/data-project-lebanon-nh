@@ -18,13 +18,12 @@ import {
   writeQuery,
   type Filters,
 } from '@/lib/police-views/filters'
-import { STATION_ID, lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { lastDayOf, selectEntries } from '@/lib/police-views/select'
 import { SINCE, activityFile, address, times, type FixtureEntry } from './police-views-fixture'
 
 const FORD = address('ford')
 const MAIN = address('main-st', { kind: 'road' })
-const STATION = address(STATION_ID)
-const ADDRESSES = [FORD, MAIN, STATION]
+const ADDRESSES = [FORD, MAIN]
 
 function decode(entries: FixtureEntry[]) {
   return decodeActivity(
@@ -38,7 +37,7 @@ function decode(entries: FixtureEntry[]) {
 
 function kept(entries: FixtureEntry[], filters: Partial<Filters>, lens: 'all' | 'place' = 'all') {
   const activity = decode(entries)
-  return Array.from(selectEntries(activity, ADDRESSES, { ...DEFAULT_FILTERS, ...filters }, lens))
+  return Array.from(selectEntries(activity, { ...DEFAULT_FILTERS, ...filters }, lens))
 }
 
 describe('decodeActivity', () => {
@@ -146,6 +145,15 @@ describe('selectEntries', () => {
     expect(kept(mixed, { kind: 'paperwork' })).toEqual([0, 0, 0, 0, 1])
   })
 
+  it('keeps a crash in a lot as traffic though its category is incidents', () => {
+    const lot: FixtureEntry[] = [
+      { pin: 'ford', day: 100, category: 'premises', traffic: true },
+      { pin: 'ford', day: 100, category: 'premises' },
+    ]
+    expect(kept(lot, { kind: 'traffic' })).toEqual([1, 0])
+    expect(kept(lot, { kind: 'place' })).toEqual([1, 1])
+  })
+
   it('counts a date range back from the last day the log covers', () => {
     const entries = [
       { pin: 'ford', day: 70 },
@@ -174,37 +182,22 @@ describe('selectEntries', () => {
   })
 
   describe('the place lens', () => {
+    // The export marks which entries count toward a place, so the lens reads that flag.
     const entries: FixtureEntry[] = [
-      { pin: 'ford', day: 1, category: 'premises', source: 'Telephone' },
-      { pin: 'ford', day: 1, category: 'premises', source: 'Initiated' },
-      {
-        pin: 'ford',
-        day: 1,
-        category: 'alarms',
-        source: 'Alarm System',
-        disposition: 'False Alarm',
-      },
-      { pin: 'ford', day: 1, category: 'alarms', source: 'Alarm System' },
-      { pin: 'ford', day: 1, category: 'checks', source: 'Initiated' },
-      { pin: 'ford', day: 1, category: 'admin', source: 'Telephone' },
-      { pin: 'ford', day: 1, category: 'traffic', source: 'Telephone' },
-      { pin: 'main-st', day: 1, category: 'premises', source: 'Telephone' },
-      { pin: STATION_ID, day: 1, category: 'premises', source: 'Walk-In' },
+      { pin: 'ford', day: 1, place: true },
+      { pin: 'ford', day: 1, place: true, category: 'alarms' },
+      { pin: 'ford', day: 1, place: false, category: 'checks' },
+      { pin: 'main-st', day: 1, place: false },
     ]
 
-    it('counts an incident however it started, and every alarm, false or not', () => {
-      expect(kept(entries, {}, 'place')).toEqual([1, 1, 1, 1, 0, 0, 0, 0, 0])
-    })
-
-    it('leaves out patrols and checks, paperwork, traffic, a road and the station', () => {
-      const left = kept(entries, {}, 'place').flatMap((v, i) => (v === 0 ? [i] : []))
-      expect(left).toEqual([4, 5, 6, 7, 8])
+    it('keeps the entries the export marks, whatever their category', () => {
+      expect(kept(entries, {}, 'place')).toEqual([1, 1, 0, 0])
     })
 
     it('ignores the kind filter, and follows the others', () => {
       expect(kept(entries, { kind: 'traffic' }, 'place')).toEqual(kept(entries, {}, 'place'))
       expect(kept(entries, { time: 'day' }, 'place')).toEqual(kept(entries, {}, 'place'))
-      expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(9).fill(0))
+      expect(kept(entries, { time: 'night' }, 'place')).toEqual(new Array(4).fill(0))
     })
   })
 })
@@ -231,12 +224,7 @@ describe('filteredAddresses', () => {
       { pin: 'ford', day: 1, category: 'traffic' },
     ]
     const activity = decode(entries)
-    const traffic = selectEntries(
-      activity,
-      ADDRESSES,
-      { ...DEFAULT_FILTERS, kind: 'traffic' },
-      'all',
-    )
+    const traffic = selectEntries(activity, { ...DEFAULT_FILTERS, kind: 'traffic' }, 'all')
     const [ford] = filteredAddresses(ADDRESSES, activity, traffic)
     expect([ford.count, ford.traffic_count]).toEqual([0, 1])
   })

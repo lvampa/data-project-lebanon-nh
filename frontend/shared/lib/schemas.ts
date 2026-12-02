@@ -44,6 +44,9 @@ export const addressSchema = z.object({
   raw_address: z.string(),
   normalized_address: nullableString,
   count: z.int(),
+  // The incidents at a place from any caller plus every alarm, which its card and the Places tab
+  // lead with. Null for a road and for the police station, which have no such total.
+  place_total: nullableInt,
   // The traffic counted nowhere. For a place, the part with no street pin to fold onto,
   // usually none. For a road, all its traffic, which is inside `count`.
   traffic_count: z.int(),
@@ -59,6 +62,9 @@ export const addressSchema = z.object({
   // True when the place has no pin of its own. It stays in the list so counts and ranks
   // are unchanged, and the map leaves it out.
   hidden: z.boolean(),
+  // The roads a street pin counts toward, as ids in activity.json's `roads`: one for a road,
+  // two for a crossing. Empty for a place, which counts through its street's pin.
+  roads: z.array(z.string()),
 })
 
 export const staffMemberSchema = z.object({

@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Created:** 2026-11-23
-**Updated:** 2026-11-23
+**Updated:** 2026-12-01
 
 ## What it is
 
@@ -61,7 +61,8 @@ A row whose `normalized_address` is null (an AI miss) has no public name either,
 `public_log_entries` is `log_entries` with three columns replaced:
 - `category` is `call_category(incident_type, call_source)` on the full type, so category counts are unchanged.
 - `incident_type` is `incident_type_categories.normalized_type`, or "Other" when the type has no plain name.
-- `raw_incident_type` is the log's text, which only the place card's details select.
+- The log's own type text is not exposed.
+  The view reads it only to work out `category` and `is_traffic`, so no export query can send it.
 - `location` is the public `normalized_address`, joined through `public_locations`, or null when the location was never normalized, since text with no flag may still name someone.
 
 `raw_location` keeps the log text for the join to `public_locations`, and no export selects it.
@@ -80,4 +81,5 @@ A Rust test reads every `.sql` file and fails if one names either table or calls
 - Dropping flagged text at normalize: the API needs it.
 - Rules on words for people ("yo", "juv", "male"): they miss plain names.
 - Showing a raw type as "Other" when it is seen under 3 times: it hides useful one-offs, and passes a repeated note like "DEP INFO - <name>", which is poor presentation whatever its count.
-- Hiding the raw type from the export: the card's PDF link is where a reader looks for the log's own words, and the files still carry it.
+- Sending the raw type in the place card's details: a hand-typed type can describe a person, such as an age and a symptom.
+  The card's PDF link is where a reader looks for the log's own words.

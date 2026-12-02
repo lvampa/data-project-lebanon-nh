@@ -78,6 +78,7 @@ Turnout is the `total` group.
 An election with no three-ward checklist and ballot counts, or with a zero checklist, is written with `missing` and the reason, as the page does today.
 City elections also carry `races` and `questions`, with no party.
 State and federal races stay out of the file, as the page design says.
+A race's candidates carry null for a ward the race was not on, which the page must read as not on the ballot, not as 0 votes.
 A question's `threshold` is read from its heading ("requires majority vote" is 0.5, "3/5" is 0.6) and is null when the heading says nothing, as it does for charter amendments.
 The wording of a question is not in the sheets, so `text` is null.
 Turnout comes from the first sheet of the day with all six counts: a sheet that is not a school sheet first, then the school sheet.

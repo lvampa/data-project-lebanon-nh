@@ -28,6 +28,8 @@ from scripts.models.election import (
     WardCounts,
 )
 
+# Part of every sheet's stored hash, so a parser fix reads the stored sheets again.
+PARSER_VERSION = "2"
 WARD_HEADERS = ("ward 1", "ward 2", "ward 3")
 DATE = re.compile(
     r"\b(January|February|March|April|May|June|July|August|September|October"
@@ -269,12 +271,21 @@ def _read_race_row(
     sheet: ParsedSheet,
 ) -> ParsedRace | None:
     race_text = cells.race
+    if (
+        race_text
+        and cells.has_numbers
+        and (CORRECTION.search(race_text) or DATE.search(race_text))
+    ):
+        # "Recounted March 23, 2017" beside a candidate is a note on that row, not a race.
+        race_text = ""
     if race_text and TERM_CELL.match(race_text):
         if race is not None and race.term is None:
             race.term = race_text.strip("()")
         race_text = ""
     candidate = cells.candidate
 
+    if cells.party.lower() in YES_NO and cells.has_numbers:
+        return _read_answer_row(rows, state, cells, race_text, race, sheet)
     if candidate.endswith(":") and not cells.has_numbers:
         # A presidential primary has no race column: "Candidates for President:".
         race = _new_race(rows, state, candidate.removesuffix(":"), sheet)
@@ -287,6 +298,27 @@ def _read_race_row(
     if race is None or not candidate or not cells.has_numbers:
         return race
     race.results.append(_result(candidate, cells))
+    return race
+
+
+def _read_answer_row(
+    rows: list[list[str]],
+    state: Header,
+    cells: _Cells,
+    race_text: str,
+    race: ParsedRace | None,
+    sheet: ParsedSheet,
+) -> ParsedRace | None:
+    """A question in a sheet with a Party column: the question is in the race and candidate
+    cells and Yes or No is in the Party cell. The No row repeats neither."""
+    question = f"{race_text} {cells.candidate}".strip()
+    if question:
+        race = _new_race(rows, state, question, sheet)
+    if race is None:
+        return race
+    answer = _result(cells.party, cells)
+    answer.party = None
+    race.results.append(answer)
     return race
 
 

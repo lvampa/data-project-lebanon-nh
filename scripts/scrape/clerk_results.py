@@ -24,7 +24,7 @@ from postgres.lock import ELECTIONS, advisory_lock
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from scripts.ingest.clerk_sheet import parse_sheet
+from scripts.ingest.clerk_sheet import PARSER_VERSION, parse_sheet
 from scripts.ingest.election_store import save_sheet
 from scripts.models.election import SheetParseError, SheetRecord
 
@@ -104,34 +104,41 @@ def run(
 ) -> RunCounts:
     counts = RunCounts()
     archive = archive or RawArchive(archive_collection(get_db()))
-    with client or httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=True) as http:
-        links = _discover(http, counts)
-        logfire.info("sheets found: {count}", count=len(links))
-        with open_session() as session:
-            for link in links:
-                try:
-                    body = _fetch(http, link, archive)
-                    record = _record(link, body)
-                    with logfire.span("save sheet", url=link.csv_url):
-                        saved = save_sheet(session, record)
-                    session.commit()
-                except (
-                    httpx.HTTPError,
-                    SheetParseError,
-                    ValidationError,
-                    SQLAlchemyError,
-                ) as exc:
-                    session.rollback()
-                    counts.failed.append(link.csv_url)
-                    logfire.warning(
-                        "sheet failed: {error}", error=str(exc), url=link.csv_url
-                    )
-                    continue
-                if saved:
-                    counts.saved += 1
-                else:
-                    counts.unchanged += 1
-    archive.flush()
+    try:
+        with client or httpx.Client(
+            timeout=TIMEOUT_SECONDS, follow_redirects=True
+        ) as http:
+            links = _discover(http, counts)
+            logfire.info("sheets found: {count}", count=len(links))
+            with open_session() as session:
+                for link in links:
+                    try:
+                        body = _fetch(http, link, archive)
+                        record = _record(link, body)
+                        with logfire.span("save sheet", url=link.csv_url):
+                            saved = save_sheet(session, record)
+                        session.commit()
+                    except (
+                        httpx.HTTPError,
+                        SheetParseError,
+                        ValidationError,
+                        SQLAlchemyError,
+                        IndexError,
+                        UnicodeDecodeError,
+                    ) as exc:
+                        session.rollback()
+                        counts.failed.append(link.csv_url)
+                        logfire.warning(
+                            "sheet failed: {error}", error=str(exc), url=link.csv_url
+                        )
+                        continue
+                    if saved:
+                        counts.saved += 1
+                    else:
+                        counts.unchanged += 1
+    finally:
+        archive.flush()
+
     logfire.info(
         "election sheets: {saved} saved, {unchanged} unchanged, {failed} failed",
         saved=counts.saved,
@@ -185,7 +192,7 @@ def _record(link: SheetLink, body: bytes) -> SheetRecord:
         source_url=link.csv_url,
         page_url=link.page_url,
         label=link.label,
-        content_hash=hashlib.sha256(body).hexdigest(),
+        content_hash=hashlib.sha256(PARSER_VERSION.encode() + body).hexdigest(),
         scraped_at=utc_now(),
         parsed=parse_sheet(body.decode("utf-8-sig")),
     )

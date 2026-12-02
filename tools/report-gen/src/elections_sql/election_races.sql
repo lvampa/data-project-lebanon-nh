@@ -17,4 +17,5 @@ JOIN election_results c ON c.race_id = r.id
 JOIN election_sheets s ON s.id = r.sheet_id
 JOIN elections e ON e.id = s.election_id
 WHERE e.kind = 'city'
-ORDER BY r.sheet_id, r.position, c.position
+-- A municipal sheet before a school sheet, as in election_sheets.sql.
+ORDER BY s.title ILIKE '%school%', r.sheet_id, r.position, c.position

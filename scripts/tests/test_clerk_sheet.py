@@ -52,6 +52,18 @@ class TestTitle:
         assert parsed.election_date == date(2017, 3, 14)
         assert parsed.note == "Revised after Recount"
 
+    def test_a_recount_note_beside_a_candidate_is_not_a_race(self):
+        parsed = sheet("2017-municipal-recount")
+
+        at_large = [r for r in parsed.races if r.office == "Councilor At-Large"]
+        assert len(at_large) == 1
+        assert [c.candidate for c in at_large[0].results] == [
+            "Catherine Patch",
+            "Michael G. Balog",
+            "Karen Liot Hill",
+        ]
+        assert not any("Recounted" in r.office for r in parsed.races)
+
     @pytest.mark.parametrize(
         ("name", "kind"),
         [
@@ -191,3 +203,24 @@ class TestTurnout:
 
     def test_a_presidential_primary_with_no_counts_has_no_turnout(self):
         assert sheet("2016-presidential-primary").turnout == []
+
+
+class TestYesNoInThePartyColumn:
+    def test_both_answers_of_a_constitutional_question_are_kept(self):
+        parsed = sheet("2022-general-yes-no-in-party-column")
+
+        questions = [r for r in parsed.races if r.kind == "question"]
+        assert len(questions) == 2
+        first = questions[0]
+        assert first.office == "Constitutional Questions Question #1"
+        assert [(r.candidate, r.party, r.total) for r in first.results] == [
+            ("Yes", None, 3625),
+            ("No", None, 1648),
+        ]
+        assert first.results[1].wards == (551, 553, 544)
+
+    def test_no_row_of_the_sheet_with_counts_is_dropped(self):
+        parsed = sheet("2022-general-yes-no-in-party-column")
+
+        assert all(len(r.results) >= 1 for r in parsed.races)
+        assert sum(len(r.results) for r in parsed.races if r.kind == "question") == 4

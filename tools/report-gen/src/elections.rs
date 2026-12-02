@@ -76,8 +76,8 @@ pub struct Race {
     pub office: String,
     pub seats: i32,
     pub term: String,
-    // Name and votes in Ward 1, 2 and 3. A ward the race was not on counts 0.
-    pub candidates: Vec<(String, [i32; 3])>,
+    // Name and votes in Ward 1, 2 and 3. A ward the race was not on is null, not 0 votes.
+    pub candidates: Vec<(String, [Option<i32>; 3])>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -299,7 +299,7 @@ fn races_from(rows: &[&RaceRow]) -> Vec<Race> {
             term: group[0].term.clone().unwrap_or_default(),
             candidates: group
                 .iter()
-                .map(|row| (candidate_name(row), wards_of(row)))
+                .map(|row| (candidate_name(row), [row.ward_1, row.ward_2, row.ward_3]))
                 .collect(),
         })
         .collect()
@@ -357,12 +357,13 @@ fn question_name(office: &str) -> String {
 /// The share of yes votes the heading asks for, when it says.
 fn threshold_of(office: &str) -> Option<f64> {
     let lowered = office.to_lowercase();
-    if lowered.contains("majority") {
-        Some(0.5)
-    } else if lowered.contains("3/5") || lowered.contains("three-fifths") {
+    // A fraction first, because "3/5 majority" is a common phrase.
+    if lowered.contains("3/5") || lowered.contains("three-fifths") {
         Some(0.6)
     } else if lowered.contains("2/3") || lowered.contains("two-thirds") {
         Some(2.0 / 3.0)
+    } else if lowered.contains("majority") {
+        Some(0.5)
     } else {
         None
     }
@@ -619,7 +620,7 @@ mod tests {
     }
 
     #[test]
-    fn races_keep_candidates_in_order_with_blank_wards_as_zero() {
+    fn races_keep_candidates_in_order_with_blank_wards_as_null() {
         let sheets = vec![sheet(1, 1, "2024-03-12", "city")];
         let rows = vec![
             row(
@@ -642,10 +643,13 @@ mod tests {
         assert_eq!(races[0].term, "3 year term");
         assert_eq!(
             races[0].candidates[0],
-            ("Ann Example".to_string(), [10, 20, 30])
+            ("Ann Example".to_string(), [Some(10), Some(20), Some(30)])
         );
-        // A write-in row of any spelling is the one the page looks for, with a blank ward as 0.
-        assert_eq!(races[0].candidates[1], ("Write-in".to_string(), [1, 0, 2]));
+        // A write-in row of any spelling is the one the page looks for.
+        assert_eq!(
+            races[0].candidates[1],
+            ("Write-in".to_string(), [Some(1), None, Some(2)])
+        );
     }
 
     #[test]
@@ -696,6 +700,7 @@ mod tests {
         assert_eq!(question_name("Zoning Amendment #1"), "Zoning Amendment #1");
         assert_eq!(threshold_of("Charter Amendment"), None);
         assert_eq!(threshold_of("ARTICLE 5 (3/5 vote required)"), Some(0.6));
+        assert_eq!(threshold_of("ARTICLE 6 (3/5 majority)"), Some(0.6));
     }
 
     #[test]

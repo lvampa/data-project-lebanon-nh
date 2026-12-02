@@ -2,6 +2,7 @@
 
 mod activity;
 mod db;
+mod elections;
 mod output;
 #[cfg(test)]
 mod public_rules;
@@ -88,6 +89,19 @@ async fn main() -> Result<()> {
     let properties = db::fetch_properties(&pool).await?;
     println!("✓ properties.json  ({} rows)", properties.len());
     output::write_json(&args.output_dir, "properties.json", &properties)?;
+
+    let elections = elections::build(&pool).await?;
+    println!(
+        "✓ elections.json  ({} elections, {} with ward counts, {} places)",
+        elections.elections.len(),
+        elections
+            .elections
+            .iter()
+            .filter(|e| e.wards.is_some())
+            .count(),
+        elections.population.places.len()
+    );
+    output::write_json(&args.output_dir, "elections.json", &elections)?;
 
     Ok(())
 }

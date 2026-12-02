@@ -153,6 +153,23 @@ SPECS = [
         tags=("budget",),
     ),
     DagSpec(
+        dag_id="census_population",
+        # The Census publishes city estimates in May. Reading again is harmless.
+        schedule="0 6 1 6 *",  # 6am on June 1
+        command="python -m scripts.scrape.census_population",
+        timeout=timedelta(minutes=30),
+        tags=("elections",),
+    ),
+    DagSpec(
+        dag_id="clerk_results",
+        # Elections are on Tuesdays, and the clerk posts results that night.
+        schedule="0 7 * * 3",  # 7am every Wednesday
+        command="python -m scripts.scrape.clerk_results",
+        # About 55 small requests, and every sheet that has not changed is skipped.
+        timeout=timedelta(minutes=30),
+        tags=("elections",),
+    ),
+    DagSpec(
         dag_id="publish_data",
         # By hand: the location normalization and geocoding it depends on run outside the
         # police-log chain, so no clock time is right. The script refuses an old prompt.

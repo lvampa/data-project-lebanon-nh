@@ -29,14 +29,15 @@ EXPECTED_FILES = (
     "activity.json",
     "staff.json",
     "properties.json",
+    "elections.json",
 )
 # Less than this and the map is mostly empty, which means an upstream job did not finish.
 COVERAGE_FLOOR = 0.85
 # A shorter string, such as a street name, would match half the export.
 MIN_PERSON_TEXT = 8
-# Parcel and staff records are not police data, and a parcel's address may be the same
+# Parcel, staff and election records are not police data, and a parcel's address may be the same
 # text as a flagged location, so these two files are not scanned.
-NOT_POLICE_DATA = ("properties.json", "staff.json")
+NOT_POLICE_DATA = ("properties.json", "staff.json", "elections.json")
 # The data fields the site uses as a link target, and the only hosts they may point at: the
 # city's police log and the VGSI parcel records.
 LINK_FIELDS = ("source_url", "detail_url")
@@ -59,6 +60,46 @@ def check_files(export: Path) -> list[str]:
     if missing:
         problems.append(f"{len(missing)} places have no card file")
     return problems
+
+
+def check_elections(export: Path) -> list[str]:
+    """elections.json has the three ward outlines, a population series that lines up, and
+    for every election either three ward counts or the reason it has none."""
+    data = json.loads((export / "elections.json").read_text())
+    problems: list[str] = []
+    elections = data.get("elections", [])
+    if not elections:
+        problems.append("elections.json has no elections")
+    bad = sum(1 for election in elections if not _has_counts_or_reason(election))
+    if bad:
+        problems.append(f"{bad} elections have neither three ward counts nor a reason")
+    outlines = data.get("wards", {})
+    if sorted(outlines) != ["1", "2", "3"] or any(
+        len(ring) < 4 for ring in outlines.values()
+    ):
+        problems.append("elections.json does not have an outline for each of 3 wards")
+    population = data.get("population", {})
+    years = population.get("years", [])
+    places = population.get("places", [])
+    if not years or not places:
+        problems.append("elections.json has no population series")
+    elif any(len(place["values"]) != len(years) for place in places):
+        problems.append("a population series does not match the years")
+    return problems
+
+
+def _has_counts_or_reason(election: dict[str, object]) -> bool:
+    wards = election.get("wards")
+    counted = (
+        isinstance(wards, list)
+        and len(wards) == 3
+        and all(
+            isinstance(w, dict) and w.get("checklist", 0) > 0 and "ballots" in w
+            for w in wards
+        )
+    )
+    reason = isinstance(election.get("missing"), str) and bool(election["missing"])
+    return counted != reason
 
 
 def check_coverage(export: Path) -> list[str]:
@@ -198,6 +239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     problems = check_files(args.export)
     if not problems:
         problems += check_coverage(args.export)
+        problems += check_elections(args.export)
         problems += check_links(args.export)
         with open_session() as session:
             problems += check_prompt_versions(session)

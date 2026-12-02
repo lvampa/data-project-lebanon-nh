@@ -9,6 +9,7 @@ together:
   parse overwrite a new one on the same PDF.
 - NORMALIZE: two runs would spend the same AI calls.
 - GEOCODE: two runs would double the request rate to Nominatim.
+- ELECTIONS: two runs of the clerk results job would replace the same sheet's rows at once.
 """
 
 import hashlib
@@ -20,6 +21,7 @@ from sqlalchemy import Engine, text
 POLICE_LOG_PARSE = "police_log_parse"
 NORMALIZE = "normalize"
 GEOCODE = "geocode"
+ELECTIONS = "elections"
 
 
 def lock_key(name: str) -> int:

@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(question.no, [Some(235), Some(254), Some(264)]);
         assert_eq!(question.threshold, Some(0.5));
         assert_eq!(question.text, None);
-        assert!(elections[0].races.is_empty());
+        assert_eq!(elections[0].races, []);
     }
 
     #[test]

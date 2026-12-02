@@ -8,7 +8,7 @@ A crash or a parking problem in a lot counts toward the place, and also shows as
 type, so no export query can read the text. The tables keep it.
 
 Revision ID: a4b7d1e08c93
-Revises: f3a6c0d94e57
+Revises: m3n4o5p6q7r8
 Create Date: 2026-12-01 12:00:00.000000
 
 """
@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "a4b7d1e08c93"
-down_revision: str | Sequence[str] | None = "f3a6c0d94e57"
+down_revision: str | Sequence[str] | None = "m3n4o5p6q7r8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

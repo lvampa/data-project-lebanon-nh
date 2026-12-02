@@ -248,7 +248,7 @@ fn a_place_listed_on_a_road_has_no_roads_of_its_own() {
         listed_on("Alpha Rd", "Example Market", 4),
     ];
     assign(&mut places);
-    assert!(places[1].address.roads.is_empty());
+    assert_eq!(places[1].address.roads, Vec::<String>::new());
     assert_eq!(places[0].address.roads, ["alpha-rd"]);
 }
 
@@ -256,7 +256,7 @@ fn a_place_listed_on_a_road_has_no_roads_of_its_own() {
 fn a_place_not_listed_on_a_street_is_on_no_road() {
     let mut places = vec![road("Alpha Rd", 1), row("Example Market", "place", 9)];
     assign(&mut places);
-    assert!(places[1].address.roads.is_empty());
+    assert_eq!(places[1].address.roads, Vec::<String>::new());
 }
 
 #[test]
@@ -321,7 +321,7 @@ fn a_pin_with_no_entries_is_on_no_road() {
     let roads = assign(&mut places);
     let names: Vec<&str> = roads.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(names, ["Beta St"]);
-    assert!(places[0].address.roads.is_empty());
+    assert_eq!(places[0].address.roads, Vec::<String>::new());
 }
 
 #[test]

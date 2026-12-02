@@ -76,6 +76,18 @@ class TestTitle:
     def test_the_kind_of_election(self, name, kind):
         assert sheet(name).kind == kind
 
+    def test_a_title_naming_no_election_kind_is_an_error(self):
+        text = '"City of Lebanon\nFINAL RESULTS\nMarch 10, 2026"\nRACE,Candidate,WARD 1,WARD 2,WARD 3,TOTAL\n'
+
+        with pytest.raises(SheetParseError, match="kind"):
+            parse_sheet(text)
+
+    def test_an_impossible_date_is_a_parse_error(self):
+        text = '"City of Lebanon\nFINAL RESULTS\nFebruary 31, 2026 MUNICIPAL ELECTION"\nRACE,Candidate,WARD 1,WARD 2,WARD 3,TOTAL\n'
+
+        with pytest.raises(SheetParseError, match="date"):
+            parse_sheet(text)
+
     def test_a_sheet_with_no_title_is_an_error(self):
         with pytest.raises(SheetParseError):
             parse_sheet("RACE,Candidate,WARD 1,WARD 2,WARD 3,TOTAL\n")

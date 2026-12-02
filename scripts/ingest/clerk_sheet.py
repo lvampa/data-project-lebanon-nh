@@ -121,11 +121,15 @@ def _election_date(title: str) -> date:
     if not matches:
         raise SheetParseError("no election date in the title")
     month, day, year = matches[0]
-    return datetime.strptime(f"{month.title()} {day} {year}", "%B %d %Y").date()
+    try:
+        return datetime.strptime(f"{month.title()} {day} {year}", "%B %d %Y").date()
+    except ValueError:
+        raise SheetParseError(f"not a date: {month} {day}, {year}") from None
 
 
 def _election_kind(title: str) -> ElectionKind:
-    lowered = title.lower()
+    # Every title starts "City of Lebanon", which is not a sign of a city election.
+    lowered = title.lower().replace("city of lebanon", "")
     if "presidential" in lowered:
         return "presidential"
     if "general" in lowered:

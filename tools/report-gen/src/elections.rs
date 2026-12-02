@@ -87,8 +87,8 @@ pub struct Question {
     pub text: Option<String>,
     // The share of yes votes needed, when the sheet says: "majority" or "3/5".
     pub threshold: Option<f64>,
-    pub yes: [i32; 3],
-    pub no: [i32; 3],
+    pub yes: [Option<i32>; 3],
+    pub no: [Option<i32>; 3],
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -282,12 +282,8 @@ fn grouped<'a>(rows: &[&'a RaceRow], kind: &str) -> Vec<Vec<&'a RaceRow>> {
     groups
 }
 
-fn wards_of(row: &RaceRow) -> [i32; 3] {
-    [
-        row.ward_1.unwrap_or(0),
-        row.ward_2.unwrap_or(0),
-        row.ward_3.unwrap_or(0),
-    ]
+fn wards_of(row: &RaceRow) -> [Option<i32>; 3] {
+    [row.ward_1, row.ward_2, row.ward_3]
 }
 
 fn races_from(rows: &[&RaceRow]) -> Vec<Race> {
@@ -299,7 +295,7 @@ fn races_from(rows: &[&RaceRow]) -> Vec<Race> {
             term: group[0].term.clone().unwrap_or_default(),
             candidates: group
                 .iter()
-                .map(|row| (candidate_name(row), [row.ward_1, row.ward_2, row.ward_3]))
+                .map(|row| (candidate_name(row), wards_of(row)))
                 .collect(),
         })
         .collect()
@@ -683,8 +679,8 @@ mod tests {
 
         let question = &elections[0].questions[0];
         assert_eq!(question.name, "ARTICLE 2");
-        assert_eq!(question.yes, [425, 422, 416]);
-        assert_eq!(question.no, [235, 254, 264]);
+        assert_eq!(question.yes, [Some(425), Some(422), Some(416)]);
+        assert_eq!(question.no, [Some(235), Some(254), Some(264)]);
         assert_eq!(question.threshold, Some(0.5));
         assert_eq!(question.text, None);
         assert!(elections[0].races.is_empty());

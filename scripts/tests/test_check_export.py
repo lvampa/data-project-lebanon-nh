@@ -10,6 +10,7 @@ from postgres.models.address_normalization import AddressNormalization
 from scripts import privacy_holds
 from scripts.check_export import (
     check_coverage,
+    check_elections,
     check_files,
     check_links,
     check_person_text,
@@ -30,6 +31,22 @@ def write(export: Path, name: str, data: object) -> None:
     path.write_text(json.dumps(data))
 
 
+def valid_elections() -> dict[str, object]:
+    ring = [[0, 0], [1, 0], [1, 1], [0, 0]]
+    ward = {"checklist": 3000, "ballots": 300}
+    return {
+        "elections": [
+            {"date": "2024-03-12", "kind": "city", "wards": [ward, ward, ward]},
+            {"date": "2024-09-10", "kind": "primary", "missing": "Zero counts."},
+        ],
+        "wards": {"1": ring, "2": ring, "3": ring},
+        "population": {
+            "years": [2024, 2025],
+            "places": [{"name": "Lebanon", "values": [15316, 15481]}],
+        },
+    }
+
+
 @pytest.fixture(autouse=True)
 def street_list(monkeypatch):
     monkeypatch.setattr(
@@ -46,6 +63,7 @@ def export(tmp_path: Path) -> Path:
         "properties.json",
     ):
         write(tmp_path, name, [])
+    write(tmp_path, "elections.json", valid_elections())
     write(tmp_path, "stats.json", {"total": 100, "mapped_total": 90})
     write(tmp_path, "addresses.json", [{"id": "main-st"}])
     write(tmp_path, "places/main-st.json", {})
@@ -298,3 +316,58 @@ def test_any_other_link_fails(export, url):
 def test_a_missing_link_is_not_a_failure(export):
     write(export, "incidents.json", [{"source_url": None}])
     assert check_links(export) == []
+
+
+def test_a_valid_elections_file_passes(export):
+    assert check_elections(export) == []
+
+
+def test_an_election_with_neither_counts_nor_a_reason_is_counted(export):
+    data = valid_elections()
+    data["elections"].append({"date": "2025-03-11", "kind": "city"})  # type: ignore[union-attr]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == [
+        "1 elections have neither three ward counts nor a reason"
+    ]
+
+
+def test_an_election_with_a_zero_checklist_and_no_reason_fails(export):
+    data = valid_elections()
+    zero = {"checklist": 0, "ballots": 0}
+    data["elections"][0]["wards"] = [zero, zero, zero]  # type: ignore[index]
+    write(export, "elections.json", data)
+
+    assert "1 elections have neither" in check_elections(export)[0]
+
+
+def test_a_missing_ward_outline_fails(export):
+    data = valid_elections()
+    del data["wards"]["3"]  # type: ignore[attr-defined]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == [
+        "elections.json does not have an outline for each of 3 wards"
+    ]
+
+
+def test_a_population_series_of_the_wrong_length_fails(export):
+    data = valid_elections()
+    data["population"]["places"][0]["values"] = [1]  # type: ignore[index]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == ["a population series does not match the years"]
+
+
+def test_an_export_with_no_population_fails(export):
+    data = valid_elections()
+    data["population"] = {"years": [], "places": []}
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == ["elections.json has no population series"]
+
+
+def test_a_missing_elections_file_is_named(export):
+    (export / "elections.json").unlink()
+
+    assert check_files(export) == ["elections.json is missing"]

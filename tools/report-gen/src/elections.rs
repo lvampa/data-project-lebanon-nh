@@ -173,7 +173,24 @@ fn elections_from(sheets: &[SheetRow], turnout: &[TurnoutRow], races: &[RaceRow]
         .collect()
 }
 
-fn election_from(group: &[&SheetRow], turnout: &[TurnoutRow], races: &[RaceRow]) -> Election {
+/// One sheet for each label. If the clerk posts the final results at a new link beside the
+/// preliminary ones, the final sheet is kept, and failing that the newest fetch. Keeping
+/// both would count the same votes twice.
+fn one_per_label<'a>(group: &[&'a SheetRow]) -> Vec<&'a SheetRow> {
+    let rank = |sheet: &SheetRow| (sheet.status.as_deref() == Some("final"), sheet.fetched_at);
+    let mut kept: Vec<&SheetRow> = Vec::new();
+    for sheet in group {
+        match kept.iter().position(|other| other.label == sheet.label) {
+            Some(at) if rank(sheet) > rank(kept[at]) => kept[at] = sheet,
+            Some(_) => {}
+            None => kept.push(sheet),
+        }
+    }
+    kept
+}
+
+fn election_from(all: &[&SheetRow], turnout: &[TurnoutRow], races: &[RaceRow]) -> Election {
+    let group = &one_per_label(all);
     let first = group[0];
     let (wards, missing) = match ward_counts(group, turnout) {
         Ok(wards) => (Some(wards), None),
@@ -389,7 +406,7 @@ mod tests {
             election_id,
             election_date: date.parse().unwrap(),
             kind: kind.to_string(),
-            label: "Results".to_string(),
+            label: format!("Results {sheet_id}"),
             sheet_id,
             status: None,
             note: None,
@@ -515,6 +532,52 @@ mod tests {
         assert_eq!(elections.len(), 1);
         assert_eq!(elections[0].wards.unwrap()[0].ballots, 300);
         assert_eq!(elections[0].sources.len(), 2);
+    }
+
+    #[test]
+    fn march_2024_shows_the_municipal_908_not_the_school_909() {
+        let sheets = vec![
+            sheet(1, 1, "2024-03-12", "city"),
+            sheet(1, 2, "2024-03-12", "city"),
+        ];
+        let mut rows = vec![
+            turnout(1, "checklist", [Some(2994), Some(2943), Some(3056)]),
+            turnout(1, "ballots", [Some(313), Some(314), Some(281)]),
+        ];
+        rows.push(turnout(
+            2,
+            "checklist",
+            [Some(2994), Some(2943), Some(3056)],
+        ));
+        rows.push(turnout(2, "ballots", [Some(313), Some(314), Some(282)]));
+
+        let elections = elections_from(&sheets, &rows, &[]);
+
+        let ballots: i32 = elections[0].wards.unwrap().iter().map(|w| w.ballots).sum();
+        assert_eq!(ballots, 908);
+    }
+
+    #[test]
+    fn a_final_sheet_at_a_new_link_replaces_the_preliminary_one_with_the_same_label() {
+        let mut preliminary = sheet(1, 1, "2024-03-12", "city");
+        preliminary.status = Some("preliminary".to_string());
+        let mut final_sheet = sheet(1, 2, "2024-03-12", "city");
+        final_sheet.status = Some("final".to_string());
+        final_sheet.label.clone_from(&preliminary.label);
+        let sheets = vec![preliminary, final_sheet];
+        let rows = vec![
+            row(7, "Moderator", "office", "Bob Example", [5, 6, 7]),
+            RaceRow {
+                sheet_id: 2,
+                ..row(8, "Moderator", "office", "Bob Example", [5, 6, 7])
+            },
+        ];
+
+        let elections = elections_from(&sheets, &full(2), &rows);
+
+        assert!(!elections[0].preliminary);
+        assert_eq!(elections[0].races.len(), 1);
+        assert_eq!(elections[0].sources.len(), 1);
     }
 
     #[test]

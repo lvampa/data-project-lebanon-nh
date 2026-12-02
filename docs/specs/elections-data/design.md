@@ -14,8 +14,7 @@ The JSON has the shape of `ElectionsFile` in `frontend/web/lib/elections/types.t
 ## Data flow
 
 ```
-api.census.gov (vintage 2019, 2010 base, key)  ┐
-www2.census.gov sub-est2020int.csv, sub-est2025.csv ┴► census_population ─► population_estimates ┐
+www2.census.gov sub-est2020int.csv, sub-est2025.csv ─► census_population ─► population_estimates ┐
 lebanonnh.gov year pages ─► Google Sheet CSVs ─► clerk_results ─► elections, election_sheets,   ├► report-gen ─► elections.json
                                                   election_turnout, election_races/results ────┘
 tools/report-gen/data/wards.json (checked in) ─────────────────────────────────────────────────┘
@@ -23,17 +22,20 @@ tools/report-gen/data/wards.json (checked in) ───────────�
 
 ## Census population
 
-- The Census API has no place-level estimates after vintage 2019, so it covers only Lebanon, 2010 to 2019, on the 2010 base.
-  Vintage 2025 (2020 to 2025) is only in `sub-est2025.csv` on www2.census.gov, so the job reads that file for it.
-  It also reads `sub-est2020int.csv`, the 2010 to 2020 intercensal estimates, which the page uses today for 2010 to 2019.
-- Both files list every geography, so one parse keeps the five the page charts: Lebanon, Hanover, Claremont, Grafton County and New Hampshire.
-- Each row keeps its `vintage` and `estimates_base`, and the source URL.
-  The export writes the series on the 2020 base only (intercensal, then vintage 2025), because a series that crosses a base change shows growth that never happened.
-  The 2010-base rows stay in the table and are not exported.
-- The key is `CENSUS_API_KEY`, read through `CensusSettings` (pydantic settings, no default, `SecretStr`).
-  The job fails before any request when it is missing.
-- The Airflow DAG runs on 1 June, after the Census releases city estimates in May.
-  A new vintage is one new entry in the source list in `census_population.py`.
+- The job reads two files on www2.census.gov: `sub-est2020int.csv` (2010 to 2019, intercensal, revised to agree with the 2020 census) and `sub-est2025.csv` (2020 to 2025, vintage 2025).
+  Together they are one series on the 2020 base.
+- The intercensal file's 2020 column is the census count and is not read, so the 2020 figure is the vintage 2025 estimate.
+- A row is picked by summary level and codes, never by name.
+  A city is listed as a place (162), as a place part of a county (157) and as a county subdivision (061), and other states have a Lebanon.
+  Lebanon, Grafton County and New Hampshire come from the place, county and state rows, and Hanover and Claremont from the subdivision and place rows.
+- Each row keeps its `vintage` and `estimates_base`, so a later vintage on a new base cannot be mixed into the series by mistake.
+  The export reads the 2020 base only, and takes the newest vintage when two give the same year.
+- The files are Latin-1.
+- The API at api.census.gov is not used yet.
+  It has no place-level estimates after vintage 2019 and needs a key, so it has nothing to add here.
+  It comes later with the ACS voting-age data, adults 18 and over and citizen voting-age population, when it has something to export.
+- The DAG runs on 1 June, after the Census releases city estimates in May.
+  A new vintage is one new entry in `CSV_SOURCES`.
 
 ## Clerk results
 
@@ -61,6 +63,10 @@ tools/report-gen/data/wards.json (checked in) ───────────�
   A result has the candidate text, `party`, `is_write_in` and the ward counts.
 
 A save replaces one sheet's races and turnout inside one transaction, and skips a sheet whose `content_hash` is unchanged.
+The hash is written in that same transaction, so a failed save or parse leaves the old rows and the old hash, and the next run tries the sheet again.
+A parse that finds no races and no turnout is an error, never an empty replace.
+A sheet that fails is logged, the rest go on, and the job exits 1.
+A year page that lists no sheet links also counts as a failure.
 Races have no stable key, and a corrected sheet can drop one, so replace is simpler than a per-row upsert.
 `elections` and `election_sheets` are upserted.
 
@@ -74,7 +80,11 @@ City elections also carry `races` and `questions`, with no party.
 State and federal races stay out of the file, as the page design says.
 A question's `threshold` is read from its heading ("requires majority vote" is 0.5, "3/5" is 0.6) and is null when the heading says nothing, as it does for charter amendments.
 The wording of a question is not in the sheets, so `text` is null.
-Turnout comes from the municipal sheet of a day, as the page does today, and from the school sheet only when the municipal one has no counts.
+Turnout comes from the first sheet of the day with all six counts: a sheet that is not a school sheet first, then the school sheet.
+So March 2024 shows the municipal 908 ballots, not the school sheet's 909, and the 2018 primary takes its counts from the one sheet that has them.
+If a final sheet is posted at a new link beside the preliminary one with the same label, only the final one is used, so the votes are not counted twice.
+A workbook link with no `gid` opens its first tab, which is also what its CSV returns.
+`elections.json` has `races` and `questions` that `types.ts` does not describe yet, so the type follows with the page change.
 Each election lists its `sources`: the clerk's year page, the sheet's label and when it was fetched.
 `check-export` lists the file as expected and checks the three wards and the population years.
 
@@ -89,7 +99,8 @@ They are the 2020 Census voting districts from TIGERweb, Legislative layer 15, w
 - `census_population`: `0 6 1 6 *`, one task, timeout 30 minutes.
 - `clerk_results`: `0 7 * * 3`, Wednesday, the morning after the Tuesday elections.
   It makes about 55 requests and skips unchanged sheets.
-  Both read `CENSUS_API_KEY` or nothing, and `clerk_results` takes the new `elections` advisory lock, so two runs cannot replace the same sheet at once.
+  `clerk_results` takes the new `elections` advisory lock, so two runs cannot replace the same sheet at once.
+  Neither job needs a secret.
 
 ## Decisions
 

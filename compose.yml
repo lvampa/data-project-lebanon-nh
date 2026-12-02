@@ -32,8 +32,6 @@ x-airflow-common: &airflow-common
     AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
     AIRFLOW__API__DEFAULT_UI_TIMEZONE: America/New_York
     AIRFLOW__API__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?see .env.example}
-    # Empty when unset, and the census_population job then fails with a message naming it.
-    CENSUS_API_KEY: ${CENSUS_API_KEY:-}
   volumes:
     - ./dags:/opt/airflow/dags
     - ./scrapers:/opt/project/scrapers

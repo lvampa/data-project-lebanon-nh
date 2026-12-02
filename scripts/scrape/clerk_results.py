@@ -22,6 +22,7 @@ from mongo.client import get_db
 from postgres import get_engine, open_session, utc_now
 from postgres.lock import ELECTIONS, advisory_lock
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
 from scripts.ingest.clerk_sheet import parse_sheet
 from scripts.ingest.election_store import save_sheet
@@ -114,7 +115,12 @@ def run(
                     with logfire.span("save sheet", url=link.csv_url):
                         saved = save_sheet(session, record)
                     session.commit()
-                except (httpx.HTTPError, SheetParseError, ValidationError) as exc:
+                except (
+                    httpx.HTTPError,
+                    SheetParseError,
+                    ValidationError,
+                    SQLAlchemyError,
+                ) as exc:
                     session.rollback()
                     counts.failed.append(link.csv_url)
                     logfire.warning(
@@ -146,8 +152,14 @@ def _discover(client: httpx.Client, counts: RunCounts) -> list[SheetLink]:
             counts.failed.append(page_url)
             logfire.warning("year page failed: {error}", error=str(exc), url=page_url)
             continue
-        links += sheet_links(response.text, page_url)
-    return links
+        found = sheet_links(response.text, page_url)
+        if not found:
+            # A page that lists no sheets means the layout changed, not that nothing was held.
+            counts.failed.append(page_url)
+            logfire.warning("year page has no sheet links", url=page_url)
+        links += found
+    # The same sheet can be linked from two pages.
+    return list({link.csv_url: link for link in links}.values())
 
 
 def _fetch(client: httpx.Client, link: SheetLink, archive: RawArchive) -> bytes:

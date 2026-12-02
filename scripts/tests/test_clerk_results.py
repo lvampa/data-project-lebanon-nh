@@ -10,7 +10,7 @@ from postgres.models.election import (
     ElectionSheet,
     ElectionTurnout,
 )
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from scripts.scrape import clerk_results
 from scripts.scrape.clerk_results import SITE, csv_url, run, sheet_links
@@ -83,10 +83,8 @@ class FakeSite:
     def _handle(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         self.requested.append(url)
-        if url == f"{SITE}/1925":
-            return httpx.Response(200, text=self._page())
         if url.startswith(SITE):
-            return httpx.Response(200, text="<html></html>")
+            return httpx.Response(200, text=self._page())
         if url in self.sheets:
             return httpx.Response(200, text=self.sheets[url])
         return httpx.Response(404)
@@ -200,3 +198,69 @@ def test_main_exits_0_when_every_source_saved(monkeypatch):
     monkeypatch.setattr(clerk_results, "run", lambda: clerk_results.RunCounts(saved=3))
 
     assert clerk_results.main() == 0
+
+
+def test_a_year_page_with_no_sheet_links_is_a_failure(db_session):
+    site = FakeSite({})
+
+    counts = run(site.client(), MagicMock())
+
+    assert len(counts.failed) == 12
+    assert counts.failed[0] == f"{SITE}/594"
+
+
+def test_a_bad_new_version_keeps_the_stored_rows_and_the_next_run_retries(db_session):
+    run(FakeSite({MUNICIPAL_URL: MUNICIPAL}).client(), MagicMock())
+    stored_hash = db_session.scalar(select(ElectionSheet.content_hash))
+    races_before = db_session.scalar(select(func.count()).select_from(ElectionRace))
+
+    broken = run(
+        FakeSite({MUNICIPAL_URL: "<html>Sign in to Google</html>"}).client(),
+        MagicMock(),
+    )
+
+    assert broken.failed == [MUNICIPAL_URL]
+    assert db_session.scalar(select(ElectionSheet.content_hash)) == stored_hash
+    assert (
+        db_session.scalar(select(func.count()).select_from(ElectionRace))
+        == races_before
+    )
+    # The sheet comes back, and is read again because its hash was never replaced.
+    fixed = MUNICIPAL.replace("PRELIMINARY", "FINAL")
+    retried = run(FakeSite({MUNICIPAL_URL: fixed}).client(), MagicMock())
+    assert (retried.saved, retried.failed) == (1, [])
+
+
+def test_a_sheet_that_parses_to_nothing_is_an_error_not_an_empty_replace(db_session):
+    run(FakeSite({MUNICIPAL_URL: MUNICIPAL}).client(), MagicMock())
+    races_before = db_session.scalar(select(func.count()).select_from(ElectionRace))
+    title_only = MUNICIPAL.splitlines()[1] + '\n,,"RACE,Candidate,WARD 1"\n'
+
+    counts = run(FakeSite({MUNICIPAL_URL: title_only}).client(), MagicMock())
+
+    assert counts.failed == [MUNICIPAL_URL]
+    assert (
+        db_session.scalar(select(func.count()).select_from(ElectionRace))
+        == races_before
+    )
+
+
+def test_a_failure_while_saving_rolls_back_the_new_hash_and_rows(
+    db_session, monkeypatch
+):
+    run(FakeSite({MUNICIPAL_URL: MUNICIPAL}).client(), MagicMock())
+    stored_hash = db_session.scalar(select(ElectionSheet.content_hash))
+
+    def explode(session, record):
+        session.execute(text("DELETE FROM election_races"))
+        session.execute(text("SELECT no_such_column FROM elections"))
+
+    monkeypatch.setattr(clerk_results, "save_sheet", explode)
+    counts = run(
+        FakeSite({MUNICIPAL_URL: MUNICIPAL.replace("PRELIMINARY", "FINAL")}).client(),
+        MagicMock(),
+    )
+
+    assert counts.failed == [MUNICIPAL_URL]
+    assert db_session.scalar(select(ElectionSheet.content_hash)) == stored_hash
+    assert db_session.scalar(select(func.count()).select_from(ElectionRace)) > 0

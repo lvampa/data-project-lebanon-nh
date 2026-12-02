@@ -2,16 +2,17 @@
 
     uv run python -m scripts.scrape.census_population
 
-Three sources, because no single one covers 2010 to 2025 on one base:
+Two files on www2.census.gov, because no single one covers 2010 to 2025 on one base:
 
-- api.census.gov, vintage 2019: Lebanon only, 2010 to 2019, on the 2010 census base. The
-  API has no place-level estimates after this vintage. It needs CENSUS_API_KEY.
 - sub-est2020int.csv: the 2010 to 2020 intercensal estimates, revised to agree with the
-  2020 census, so they join up with the next file.
+  2020 census. Its 2020 column is the census count, which is not read, so 2020 comes from
+  the next file.
 - sub-est2025.csv: vintage 2025, 2020 to 2025, on the 2020 base.
 
-Each row keeps its vintage and base. A series that crosses a change of base shows growth
-that did not happen, so the export uses the 2020 base alone.
+Each row keeps its vintage and base. The API (api.census.gov) has no place-level estimates
+after vintage 2019 and needs a key, so it waits for the voting-age data it can supply.
+A row is picked by its summary level and codes, never by name: a city appears under
+several summary levels, and one name is shared by cities in other states.
 """
 
 import csv
@@ -30,14 +31,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from scripts.models import PopulationRecord
-from scripts.settings import get_census_settings
-
-API_URL = "https://api.census.gov/data/2019/pep/population"
-API_VINTAGE = 2019
-API_BASE = 2010
-# DATE_CODE 1 and 2 are the 2010 census and the estimates base. 3 is July 1, 2010.
-FIRST_ESTIMATE_DATE_CODE = 3
-FIRST_ESTIMATE_YEAR = 2010
 
 CSV_ROOT = "https://www2.census.gov/programs-surveys/popest/datasets"
 TIMEOUT_SECONDS = 120
@@ -119,50 +112,6 @@ def parse_csv(
     return records
 
 
-def parse_api(rows: list[list[str]], scraped_at: datetime) -> list[PopulationRecord]:
-    """Lebanon's July 1 estimates from the API's list-of-lists JSON."""
-    header, *body = rows
-    population_at = header.index("POP")
-    date_code_at = header.index("DATE_CODE")
-    records: list[PopulationRecord] = []
-    for row in body:
-        date_code = int(row[date_code_at])
-        if date_code < FIRST_ESTIMATE_DATE_CODE:
-            continue
-        records.append(
-            PopulationRecord(
-                geoid=LEBANON.geoid,
-                name=LEBANON.name,
-                year=FIRST_ESTIMATE_YEAR + date_code - FIRST_ESTIMATE_DATE_CODE,
-                population=int(row[population_at]),
-                vintage=API_VINTAGE,
-                estimates_base=API_BASE,
-                source_url=API_URL,
-                scraped_at=scraped_at,
-            )
-        )
-    return records
-
-
-def fetch_api(client: httpx.Client, api_key: str) -> list[list[str]]:
-    params = {
-        "get": "NAME,POP,DATE_CODE",
-        "for": f"place:{LEBANON.place}",
-        "in": f"state:{LEBANON.state}",
-        "key": api_key,
-    }
-    try:
-        response = client.get(API_URL, params=params)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        # The library's message carries the URL, and the URL carries the key.
-        raise RuntimeError(
-            f"Census API request failed: {type(exc).__name__}"
-            f" {getattr(getattr(exc, 'response', None), 'status_code', '')}".strip()
-        ) from None
-    return response.json()
-
-
 def fetch_csv(client: httpx.Client, source: CsvSource) -> str:
     response = client.get(source.url)
     response.raise_for_status()
@@ -188,13 +137,10 @@ def save(session: Session, records: list[PopulationRecord]) -> None:
 
 
 def run(client: httpx.Client | None = None) -> int:
-    """Fetch every source and save it. Returns the number of rows saved."""
-    # Before any request, so a missing key fails alone and loudly.
-    api_key = get_census_settings().api_key.get_secret_value()
+    """Fetch both files and save them. Returns the number of rows saved."""
     scraped_at = utc_now()
+    records: list[PopulationRecord] = []
     with client or httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=True) as http:
-        with logfire.span("census api"):
-            records = parse_api(fetch_api(http, api_key), scraped_at)
         for source in CSV_SOURCES:
             with logfire.span("census csv", url=source.url):
                 records += parse_csv(fetch_csv(http, source), source, scraped_at)

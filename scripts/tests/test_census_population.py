@@ -1,22 +1,13 @@
 from datetime import datetime
 
 import httpx
-import pytest
 from postgres.models.population_estimate import PopulationEstimate
 from sqlalchemy import select
 
 from scripts.scrape import census_population
-from scripts.scrape.census_population import (
-    CSV_SOURCES,
-    parse_api,
-    parse_csv,
-    run,
-    save,
-)
-from scripts.settings import get_census_settings
+from scripts.scrape.census_population import CSV_SOURCES, parse_csv, run, save
 
 SCRAPED_AT = datetime(2026, 12, 1, 6, 0, 0)
-NOT_A_REAL_KEY = "test-key-not-real"
 
 INTERCENSAL_CSV = """\
 SUMLEV,STATE,COUNTY,PLACE,COUSUB,CONCIT,PRIMGEO_FLAG,FUNCSTAT,NAME,STNAME,ESTIMATESBASE2010,POPESTIMATE2010,POPESTIMATE2011,CENSUS2020POP
@@ -33,14 +24,6 @@ SUMLEV,STATE,COUNTY,PLACE,COUSUB,CONCIT,PRIMGEO_FLAG,FUNCSTAT,NAME,STNAME,ESTIMA
 162,33,000,41300,00000,00000,0,A,Lebanon city,New Hampshire,14295,14309,14992
 162,39,000,42364,00000,00000,0,A,Lebanon city,Ohio,20856,20867,21230
 """
-
-API_ROWS = [
-    ["NAME", "POP", "DATE_CODE", "state", "place"],
-    ["Lebanon city, New Hampshire", "13151", "1", "33", "41300"],
-    ["Lebanon city, New Hampshire", "13147", "2", "33", "41300"],
-    ["Lebanon city, New Hampshire", "13141", "3", "33", "41300"],
-    ["Lebanon city, New Hampshire", "13746", "12", "33", "41300"],
-]
 
 
 def test_the_csv_keeps_the_listed_places_and_their_yearly_estimates():
@@ -72,14 +55,6 @@ def test_each_row_keeps_its_vintage_and_base():
     assert {r.source_url for r in latest} == {CSV_SOURCES[1].url}
 
 
-def test_the_api_rows_are_the_2010_base_and_start_at_july_2010():
-    records = parse_api(API_ROWS, SCRAPED_AT)
-
-    assert [(r.year, r.population) for r in records] == [(2010, 13141), (2019, 13746)]
-    assert {(r.vintage, r.estimates_base) for r in records} == {(2019, 2010)}
-    assert {r.geoid for r in records} == {"3341300"}
-
-
 def test_saving_twice_changes_nothing_and_a_new_value_replaces_the_old(db_session):
     records = parse_csv(VINTAGE_2025_CSV, CSV_SOURCES[1], SCRAPED_AT)
     save(db_session, records)
@@ -91,85 +66,53 @@ def test_saving_twice_changes_nothing_and_a_new_value_replaces_the_old(db_sessio
     assert sorted(stored) == [15000, 15000]
 
 
-def test_the_same_year_from_two_vintages_is_two_rows(db_session):
-    api = parse_api(API_ROWS, SCRAPED_AT)
-    intercensal = parse_csv(INTERCENSAL_CSV, CSV_SOURCES[0], SCRAPED_AT)
-    save(db_session, api + intercensal)
+def test_the_intercensal_file_gives_no_2020_so_the_vintage_2025_figure_is_used(
+    db_session,
+):
+    save(
+        db_session,
+        parse_csv(INTERCENSAL_CSV, CSV_SOURCES[0], SCRAPED_AT)
+        + parse_csv(VINTAGE_2025_CSV, CSV_SOURCES[1], SCRAPED_AT),
+    )
 
-    lebanon_2010 = db_session.scalars(
-        select(PopulationEstimate.population).where(
-            PopulationEstimate.geoid == "3341300", PopulationEstimate.year == 2010
+    lebanon_2020 = db_session.scalars(
+        select(PopulationEstimate).where(
+            PopulationEstimate.geoid == "3341300", PopulationEstimate.year == 2020
         )
     ).all()
-    assert sorted(lebanon_2010) == [13141, 13154]
+    assert [(r.population, r.vintage) for r in lebanon_2020] == [(14309, 2025)]
 
 
-@pytest.fixture
-def census_key(monkeypatch):
-    monkeypatch.setenv("CENSUS_API_KEY", NOT_A_REAL_KEY)
-    get_census_settings.cache_clear()
-    yield
-    get_census_settings.cache_clear()
+def test_a_city_listed_under_other_summary_levels_is_counted_once():
+    text = INTERCENSAL_CSV + (
+        "157,33,009,41300,00000,00000,0,A,Lebanon city,New Hampshire,13147,13154,13556,14282\n"
+        "061,33,009,00000,41300,00000,0,F,Lebanon city,New Hampshire,13147,13154,13556,14282\n"
+    )
+
+    records = parse_csv(text, CSV_SOURCES[0], SCRAPED_AT)
+
+    assert len([r for r in records if r.name == "Lebanon"]) == 2
 
 
-def census_server(requests: list[httpx.Request]) -> httpx.Client:
+def census_server() -> httpx.Client:
     def handle(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        if request.url.host == "api.census.gov":
-            return httpx.Response(200, json=API_ROWS)
         if str(request.url) == CSV_SOURCES[0].url:
-            return httpx.Response(200, text=INTERCENSAL_CSV)
-        return httpx.Response(200, text=VINTAGE_2025_CSV)
+            return httpx.Response(200, content=INTERCENSAL_CSV.encode("latin-1"))
+        return httpx.Response(200, content=VINTAGE_2025_CSV.encode("latin-1"))
 
     return httpx.Client(transport=httpx.MockTransport(handle))
 
 
-def test_a_run_saves_every_source(census_key, db_session):
-    requests: list[httpx.Request] = []
+def test_a_run_saves_both_files(db_session):
+    saved = run(census_server())
 
-    saved = run(census_server(requests))
-
-    assert saved == 2 + 10 + 2
+    assert saved == 10 + 2
     assert db_session.scalars(select(PopulationEstimate)).all()
-    api_request = requests[0]
-    assert api_request.url.params["for"] == "place:41300"
-    assert api_request.url.params["in"] == "state:33"
 
 
-def test_a_missing_key_stops_the_run_before_any_request(monkeypatch):
-    monkeypatch.delenv("CENSUS_API_KEY", raising=False)
-    get_census_settings.cache_clear()
-    requests: list[httpx.Request] = []
-
-    with pytest.raises(Exception, match="CENSUS_API_KEY"):
-        run(census_server(requests))
-
-    assert requests == []
-
-
-def test_a_blank_key_is_a_missing_key(monkeypatch):
-    monkeypatch.setenv("CENSUS_API_KEY", "  ")
-    get_census_settings.cache_clear()
-
-    with pytest.raises(Exception, match="CENSUS_API_KEY"):
-        get_census_settings()
-
-
-def test_a_failed_api_call_does_not_put_the_key_in_the_error(census_key):
-    client = httpx.Client(
-        transport=httpx.MockTransport(lambda request: httpx.Response(500))
-    )
-
-    with pytest.raises(RuntimeError) as raised:
-        census_population.fetch_api(client, NOT_A_REAL_KEY)
-
-    assert NOT_A_REAL_KEY not in str(raised.value)
-    assert "500" in str(raised.value)
-
-
-def test_main_returns_1_and_says_why_when_the_key_is_missing(monkeypatch, capsys):
-    monkeypatch.delenv("CENSUS_API_KEY", raising=False)
-    get_census_settings.cache_clear()
+def test_main_returns_1_when_a_file_cannot_be_fetched(monkeypatch, capsys):
+    failing = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    monkeypatch.setattr(census_population.httpx, "Client", lambda **_: failing)
 
     assert census_population.main() == 1
-    assert "CENSUS_API_KEY" in capsys.readouterr().err
+    assert "500" in capsys.readouterr().err

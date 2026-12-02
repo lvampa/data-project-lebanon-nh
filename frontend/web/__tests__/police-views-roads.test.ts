@@ -3,7 +3,7 @@ import { decodeActivity, type RoadInfo } from '@/lib/police-views/activity'
 import { cardGroupOf, filteredAddresses, tally } from '@/lib/police-views/counts'
 import { DEFAULT_FILTERS, readQuery, withRoadsKind, writeQuery } from '@/lib/police-views/filters'
 import { buildRoads } from '@/lib/police-views/roads'
-import { selectEntries } from '@/lib/police-views/select'
+import { roadEntries, selectEntries } from '@/lib/police-views/select'
 import type { Address } from '@/lib/types'
 import { activityFile, address, type FixtureEntry } from './police-views-fixture'
 
@@ -205,25 +205,40 @@ describe('road counts under the filters', () => {
     expect(totals({ time: 'day' })).toEqual([['Alpha Rd', 1]])
   })
 
-  it('counts a crash in a lot under the Traffic switch', () => {
-    const lot = address('lot-place', { hidden: true, street_id: 'alpha-rd', count: 0 })
-    const pins = [ADDRESSES[0], lot]
+  it('leaves a crash in a lot out of the road totals under Traffic, at a listed place or a pinned one', () => {
+    const listed = address('listed-lot', { hidden: true, street_id: 'alpha-rd' })
+    const pinned = address('pinned-lot')
+    const pins = [ADDRESSES[0], listed, pinned]
     const activity = decodeActivity(
       activityFile(
         pins.map((a) => a.id),
         [
-          { pin: 'lot-place', day: 1, category: 'premises', traffic: true },
-          { pin: 'lot-place', day: 1, category: 'premises' },
+          { pin: 'alpha-rd', day: 1, category: 'traffic' },
+          { pin: 'listed-lot', day: 1, category: 'premises', traffic: true },
+          { pin: 'pinned-lot', day: 1, category: 'premises', traffic: true },
         ],
         ROADS,
       ),
       pins,
     )
-    const kept = selectEntries(activity, { ...DEFAULT_FILTERS, kind: 'traffic' }, 'all')
-    const shown = filteredAddresses(pins, activity, kept)
-    const roads = buildRoads(shown, new Map(), ROADS)
+    const filters = { ...DEFAULT_FILTERS, kind: 'traffic' as const }
+    const kept = selectEntries(activity, filters, 'all')
+    const onRoads = roadEntries(activity, pins, kept, filters)
+    const roads = buildRoads(filteredAddresses(pins, activity, onRoads), new Map(), ROADS)
 
+    expect(Array.from(kept)).toEqual([1, 1, 1])
+    expect(Array.from(onRoads)).toEqual([1, 0, 0])
     expect(roads.map((r) => [r.name, r.total])).toEqual([['Alpha Rd', 1]])
+  })
+
+  it('keeps every entry on the Roads tab when the kind is not Traffic', () => {
+    const activity = decodeActivity(
+      activityFile(['alpha-rd'], [{ pin: 'alpha-rd', day: 1 }], ROADS),
+      [ADDRESSES[0]],
+    )
+    const kept = selectEntries(activity, DEFAULT_FILTERS, 'all')
+
+    expect(roadEntries(activity, [ADDRESSES[0]], kept, DEFAULT_FILTERS)).toBe(kept)
   })
 })
 

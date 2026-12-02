@@ -28,7 +28,7 @@ import {
   type View,
 } from '@/lib/police-views/filters'
 import { weekFlags, weeksInRange } from '@/lib/police-views/findings'
-import { lastDayOf, selectEntries } from '@/lib/police-views/select'
+import { lastDayOf, roadEntries, selectEntries } from '@/lib/police-views/select'
 import type { Address, StatsData } from '@/lib/types'
 import { BusyTimesView } from './busy-times-view'
 import { ChartTooltip } from './chart-tooltip'
@@ -163,9 +163,9 @@ export function PoliceViews({ addresses, stats }: Props) {
             />
           ) : view === 'roads' ? (
             <RoadsView
-              addresses={derived.mapAddresses}
+              addresses={derived.roadAddresses ?? derived.mapAddresses}
               activity={activity}
-              kept={derived.kept}
+              kept={derived.roadKept}
               range={derived.weeks}
               onShow={showRoad}
             />
@@ -209,6 +209,7 @@ function useDerived(
     const kept = selectEntries(activity, filters, 'all')
     const placeKept = selectEntries(activity, filters, 'place')
     const everyOfficerKept = selectEntries(activity, { ...filters, officer: null }, 'all')
+    const roadKept = roadEntries(activity, addresses, kept, filters)
     // The same kind with no other filter, for "1,204 of 19,316".
     const kindOnly = { ...DEFAULT_FILTERS, kind: filters.kind }
     const narrowedButOfficer = filters.time !== kindOnly.time || filters.range !== kindOnly.range
@@ -231,11 +232,13 @@ function useDerived(
 
     return {
       kept,
+      roadKept,
       placeKept,
       everyOfficerKept,
       weeks: weeksInRange(weekFlags(activity), firstDay),
       rangeText: rangeLabel(activity.since, lastDay, filters.range),
       mapAddresses: filteredAddresses(addresses, activity, kept),
+      roadAddresses: roadKept === kept ? null : filteredAddresses(addresses, activity, roadKept),
       mapStats: {
         ...stats,
         // The summary and the legend name the range, not the whole year.

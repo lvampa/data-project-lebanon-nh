@@ -84,6 +84,34 @@ def test_incidents_leave_out_before_the_day_and_put_unreported_ones_last(
     assert [row.case_number for row in rows] == ["case-2", "case-3"]
 
 
+def test_an_entry_is_in_range_by_the_day_it_is_reported_as_the_frontend_counts_it(
+    db_session,
+):
+    # Logged on the first day but reported the evening before, so it falls before the window.
+    add_entry(db_session, 1, date(2026, 1, 1), "Alarm", datetime(2025, 12, 31, 20))
+    # Logged the day before but reported just after midnight, so it is in.
+    add_entry(db_session, 2, date(2025, 12, 31), "Alarm", datetime(2026, 1, 1, 0, 30))
+    db_session.flush()
+
+    total = db_session.scalar(text(query("stats_total.sql")), {"since": SINCE})
+    rows = db_session.execute(
+        text(query("incidents.sql")), {"since": SINCE, "limit": 10}
+    ).all()
+
+    assert total == 1
+    assert [row.case_number for row in rows] == ["case-2"]
+
+
+def test_the_last_log_day_ignores_a_day_in_the_future(db_session):
+    add_entry(db_session, 1, date(2026, 6, 1), "Alarm", datetime(2026, 6, 1, 9))
+    add_entry(db_session, 2, date(2099, 1, 1), "Alarm", datetime(2099, 1, 1, 9))
+    db_session.flush()
+
+    last = db_session.scalar(text(query("last_day.sql")))
+
+    assert last == date(2026, 6, 1)
+
+
 # --- the public rules ---
 
 

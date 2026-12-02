@@ -50,12 +50,34 @@ async fn fetch_window(
         .await?
         .ok_or_else(|| anyhow::anyhow!("the log has no entries to export"))?;
     let places = db::fetch_places(pool, window_start(guess)).await?;
-    match activity::last_day(&places)? {
-        Some(last) if last != guess => {
-            let since = window_start(last);
-            Ok((since, db::fetch_places(pool, since).await?))
+    match next_window(guess, activity::last_day(&places)?)? {
+        Window::Keep => Ok((window_start(guess), places)),
+        Window::Rerun(since) => {
+            let places = db::fetch_places(pool, since).await?;
+            anyhow::ensure!(
+                activity::last_day(&places)?.is_some(),
+                "no entries on a pin since {since}"
+            );
+            Ok((since, places))
         }
-        _ => Ok((window_start(guess), places)),
+    }
+}
+
+enum Window {
+    /// The guess was right, so the places already cover the window.
+    Keep,
+    /// The entries on a pin end earlier, so the places are fetched again from this day.
+    Rerun(NaiveDate),
+}
+
+/// What to do after the first fetch, which started 364 days before `guess`, the last log day.
+/// `on_a_pin` is the last day an entry on a pin falls on, or None when the window holds none.
+fn next_window(guess: NaiveDate, on_a_pin: Option<NaiveDate>) -> Result<Window> {
+    match on_a_pin {
+        None => anyhow::bail!("no entries on a pin in the 365 days ending {guess}"),
+        // An entry reported after the last log day is a typo, and cannot move the window.
+        Some(last) if last >= guess => Ok(Window::Keep),
+        Some(last) => Ok(Window::Rerun(window_start(last))),
     }
 }
 
@@ -163,6 +185,35 @@ mod tests {
     fn since_is_left_to_the_last_log_day_by_default() {
         let args = Args::try_parse_from(["report-gen"]).unwrap();
         assert_eq!(args.since, None);
+    }
+
+    #[test]
+    fn the_window_is_kept_when_the_last_day_on_a_pin_is_the_last_log_day() {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        assert!(matches!(next_window(day, Some(day)), Ok(Window::Keep)));
+    }
+
+    #[test]
+    fn an_entry_reported_after_the_last_log_day_does_not_move_the_window() {
+        let guess = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let typo = NaiveDate::from_ymd_opt(2099, 1, 1).unwrap();
+        assert!(matches!(next_window(guess, Some(typo)), Ok(Window::Keep)));
+    }
+
+    #[test]
+    fn the_window_moves_back_when_the_entries_on_a_pin_end_earlier() {
+        let guess = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let last = NaiveDate::from_ymd_opt(2026, 11, 28).unwrap();
+        match next_window(guess, Some(last)) {
+            Ok(Window::Rerun(since)) => assert_eq!(since, window_start(last)),
+            _ => panic!("expected a rerun"),
+        }
+    }
+
+    #[test]
+    fn a_window_with_no_entries_on_a_pin_is_an_error() {
+        let guess = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        assert!(next_window(guess, None).is_err());
     }
 
     #[test]

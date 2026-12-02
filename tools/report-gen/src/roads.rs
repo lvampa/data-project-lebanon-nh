@@ -328,7 +328,7 @@ pub fn assign(places: &mut [PlaceRow]) -> Vec<Road> {
 }
 
 /// A slug for each key. Keys that slug alike get a number after "--", which a slug never
-/// holds, in the order of the keys, so an id does not move when the roads do.
+/// holds, in the order of the keys. A new key that slugs like an old one can shift those numbers.
 fn road_ids<'a>(keys: impl Iterator<Item = &'a String>) -> HashMap<String, String> {
     let mut sorted: Vec<&String> = keys.collect();
     sorted.sort();

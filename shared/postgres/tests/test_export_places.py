@@ -5,7 +5,7 @@ The query lives in a file that report-gen includes, so this is the same SQL.
 
 import itertools
 import json
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 
 import pytest
@@ -90,11 +90,13 @@ def add_entries(
     location: str,
     *incident_types: str | None,
     log_date: date = LOGGED,
-    reported_at: datetime | None = REPORTED,
+    reported_at: datetime | None | str = "noon of the log day",
     disposition: str | None = None,
     call_source: str | None = None,
     plain: bool = True,
 ) -> None:
+    if reported_at == "noon of the log day":
+        reported_at = datetime.combine(log_date, time(12))
     for number, incident_type in enumerate(incident_types):
         if plain:
             name_type(session, incident_type)
@@ -812,7 +814,10 @@ def test_every_published_entry_is_on_exactly_one_pin(db_session):
     listed = sum(len(json.loads(row["entries"])) for row in rows(db_session))
 
     published = db_session.scalar(
-        text("SELECT count(*) FROM log_entries WHERE log_date >= :since"),
+        text(
+            "SELECT count(*) FROM log_entries "
+            "WHERE COALESCE(reported_at, log_date::timestamp)::date >= :since"
+        ),
         {"since": SINCE},
     )
     assert listed == published == 10
@@ -1377,3 +1382,31 @@ def test_a_crash_in_a_lot_counts_to_the_place_and_is_flagged_as_traffic(db_sessi
 
     assert found["place_total"] == 1
     assert (entry[1], entry[9], entry[10]) == ("premises", True, True)
+
+
+def test_an_entry_reported_before_the_first_day_is_not_on_a_pin(db_session):
+    add_place(db_session, FORD, MIRACLE_MILE, "LEBANON FORD", kind="place")
+    # Logged on the first day, reported the evening before: the frontend places it before day
+    # zero, so the export leaves it out rather than count it only on the card.
+    add_entries(
+        db_session,
+        "LEBANON FORD",
+        "Theft",
+        log_date=SINCE,
+        reported_at=datetime(2025, 12, 31, 20),
+    )
+
+    assert rows(db_session) == []
+
+
+def test_an_entry_logged_the_day_before_but_reported_on_the_first_day_is_in(db_session):
+    add_place(db_session, FORD, MIRACLE_MILE, "LEBANON FORD", kind="place")
+    add_entries(
+        db_session,
+        "LEBANON FORD",
+        "Theft",
+        log_date=date(2025, 12, 31),
+        reported_at=datetime(2026, 1, 1, 0, 30),
+    )
+
+    assert pin(db_session, FORD)["place_total"] == 1

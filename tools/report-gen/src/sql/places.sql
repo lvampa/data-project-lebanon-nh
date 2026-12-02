@@ -7,7 +7,12 @@
 -- means a place; else a bare name is a road. "12 Main St" and "Lebanon Ford, Miracle
 -- Mile" are places. The kind comes after the comma because the AI is inconsistent, and
 -- before the digit because "1st St and Main" and "89 North" start with one.
-WITH entries AS (
+WITH station AS (
+    -- The police station files reports taken at the desk under its own address, so it would
+    -- top any count of calls about a place. It is matched by its pin id.
+    SELECT 'lebanon-police-department-poverty-ln'::text AS id
+),
+entries AS (
     SELECT
         le.location,
         le.log_date,
@@ -34,7 +39,7 @@ WITH entries AS (
     JOIN public_locations pl
         ON le.raw_location = pl.raw_address
     WHERE le.parse_error = false
-      AND le.log_date >= $1
+      AND COALESCE(le.reported_at, le.log_date::timestamp)::date >= $1
       -- A flagged location has no pin, and stays until its street's pin takes it in.
       AND (pl.names_person OR (pl.lat IS NOT NULL AND pl.lng IS NOT NULL))
 ),
@@ -162,7 +167,7 @@ tagged AS (
         tagged_entries.*,
         tagged_entries.kind = 'place'
             AND tagged_entries.category IN ('premises', 'alarms')
-            AND tagged_entries.pin_id <> 'lebanon-police-department-poverty-ln'
+            AND tagged_entries.pin_id <> (SELECT id FROM station)
             AS counts_to_place
     FROM tagged_entries
 ),
@@ -199,7 +204,7 @@ SELECT
     counted.count,
     -- What a place's card and the Places tab lead with. A street and the station have none.
     CASE
-        WHEN pins.kind = 'place' AND pins.id <> 'lebanon-police-department-poverty-ln'
+        WHEN pins.kind = 'place' AND pins.id <> (SELECT id FROM station)
             THEN counted.place_total
     END AS place_total,
     -- The traffic that is counted nowhere, or on a road, all of it. For a place that is the

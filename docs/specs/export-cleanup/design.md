@@ -63,7 +63,8 @@ The card's "alarms, false, not counted above" line is already gone from the fron
 It is true for the traffic category and for any type starting `MVA` or `Parking`, so a crash or parking problem in a lot counts at the place and shows as traffic too.
 `public_log_entries` exposes it as `is_traffic`.
 The category stays single, so the kind bar and the sidebar totals still add up.
-`activity.json` gets a `traffic` column, and the Traffic filter and the Roads traffic switch keep entries with the flag.
+`activity.json` gets a `traffic` column, and the Traffic filter keeps entries with the flag.
+The Roads tab under Traffic keeps only the entries on a road pin, since a lot crash counts at its place, and a place listed on its street would otherwise add it to the street when a pinned place adds it to nothing.
 
 ## Raw call type
 
@@ -79,7 +80,9 @@ The plain names for EMS calls were checked on the dev data: 217 names, none with
 
 `--since` is optional.
 Without it, `report-gen` cuts the export 364 days before the last day an entry on a pin falls on, which is the day the frontend counts its ranges back from.
-The last log day is the first guess; if the entries on a pin end earlier, the places query runs once more from the window that ends there.
+The last log day, from `log_date` and never later than today, is the first guess; if the entries on a pin end earlier, the places query runs once more from the window that ends there.
+An entry reported after the last log day cannot move the window, and a window with no entries on a pin is an error.
+Entries are in range by the day they are reported, falling back to the log day, which is how `activity.json` places them, so no entry is counted on a card and dropped from Places.
 So the card counts, the Places counts and the activity file all cover the same 365 days.
 `scripts/generate_report.sh` stops passing a date.
 

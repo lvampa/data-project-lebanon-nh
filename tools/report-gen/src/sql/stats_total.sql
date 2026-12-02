@@ -1,4 +1,4 @@
 SELECT COUNT(*)
 FROM public_log_entries
 WHERE parse_error = false
-  AND log_date >= $1
+  AND COALESCE(reported_at, log_date::timestamp)::date >= $1

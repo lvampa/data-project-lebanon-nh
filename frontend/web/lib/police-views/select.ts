@@ -1,3 +1,4 @@
+import type { Address } from '@/lib/types'
 import { CATEGORY_KEYS, type Activity } from './activity'
 import { KINDS, inTimeOfDay, rangeDays, type Filters } from './filters'
 
@@ -37,4 +38,18 @@ export function selectEntries(activity: Activity, filters: Filters, lens: Lens):
     kept[i] = 1
   }
   return kept
+}
+
+// What the Roads tab counts from the entries the filters keep. Under Traffic, a crash or a
+// parking problem in a lot counts at its place and not on a road, so only the entries on a
+// road pin stay. Otherwise a place listed on its street would add its lot entries to the
+// street, and a place with a pin of its own would add them to nothing.
+export function roadEntries(
+  activity: Activity,
+  addresses: Address[],
+  kept: Uint8Array,
+  filters: Filters,
+): Uint8Array {
+  if (filters.kind !== 'traffic') return kept
+  return kept.map((value, i) => (value && addresses[activity.pin[i]].kind === 'road' ? 1 : 0))
 }

@@ -15,6 +15,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from postgres.base import Base
 from postgres.models.provenance import ProvenanceMixin, source_check
 
+# A row with no point after this many geocode attempts is unplaced, and the geocode job
+# stops looking it up.
+MAX_GEOCODE_ATTEMPTS = 3
+
 
 class AddressNormalization(ProvenanceMixin, Base):
     __tablename__ = "address_normalizations"
@@ -44,8 +48,9 @@ class AddressNormalization(ProvenanceMixin, Base):
     # The street from the street list that the AI named, in canonical form.
     street: Mapped[str | None] = mapped_column(Text)
     geocode_query: Mapped[str | None] = mapped_column(Text)
-    # True when the AI found that the text names a person or describes one. The public
-    # views publish only the street of such a location, and of every `human` row.
+    # True when the text names a person or describes one. Whoever sets the name owns the
+    # flag: the AI, or a person through the admin API, who has to state it. The public views
+    # publish only the street of a flagged location.
     names_person: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

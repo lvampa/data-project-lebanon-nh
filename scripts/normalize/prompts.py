@@ -10,6 +10,7 @@ worst an injected line can do is a wrong answer, which the checks catch.
 """
 
 import json
+import re
 from collections.abc import Sequence
 from typing import Literal
 
@@ -26,6 +27,12 @@ LOCATION_PROMPT_VERSION = "location-3"
 MIN_PRIVACY_LOCATION_PROMPT = 2
 
 LocationKind = Literal["address", "intersection", "place", "highway"]
+
+
+def location_prompt_number(prompt_version: str | None) -> int | None:
+    """The number in `location-3+streets-<hash>`. The suffix changes with the street list."""
+    match = re.match(r"location-(\d+)", prompt_version or "")
+    return int(match.group(1)) if match else None
 
 
 class AnswerItem(BaseModel):

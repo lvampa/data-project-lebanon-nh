@@ -3,9 +3,12 @@
 from datetime import date, datetime
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres_testing.plugin import ALEMBIC_INI
 from sqlalchemy import text
 
 NOW = datetime(2026, 11, 23)
@@ -120,24 +123,38 @@ def test_a_flagged_row_is_named_for_its_street_pin_as_an_approximate_road_with_n
     assert row["coordinate_precision"] == "approximate"
 
 
-def test_a_row_that_becomes_human_after_the_migration_is_flagged(db_session):
+def test_a_hand_fixed_row_cleared_of_naming_a_person_publishes_its_own_name_and_pin(
+    db_session,
+):
     add_bare_street(db_session)
-    add_location(db_session, "SHOP")
-    assert location(db_session, "SHOP")["names_person"] is False
-
-    db_session.execute(
-        text(
-            "UPDATE address_normalizations SET source = 'human', lat = 43.7"
-            " WHERE raw_address = 'SHOP'"
-        )
-    )
+    add_location(db_session, "SHOP", source="human", names_person=False)
 
     row = location(db_session, "SHOP")
-    assert (row["names_person"], row["normalized_address"], row["lat"]) == (
-        True,
-        "Main St",
-        None,
+
+    assert (row["names_person"], row["normalized_address"]) == (False, "Shop")
+    assert (row["lat"], row["lng"], row["kind"]) == (43.64, -72.25, "place")
+
+
+def test_a_hand_fixed_row_that_names_a_person_publishes_neither_name_nor_pin(
+    db_session,
+):
+    add_bare_street(db_session)
+    add_location(db_session, "SOMEONE", source="human", names_person=True)
+
+    row = location(db_session, "SOMEONE")
+
+    assert (row["normalized_address"], row["kind"]) == ("Main St", "road")
+    assert (row["names_person"], row["lat"], row["lng"]) == (True, None, None)
+
+
+def test_a_held_hand_fixed_row_stays_unpublished_even_when_cleared(db_session):
+    add_location(
+        db_session, "SOMEONE", source="human", names_person=False, privacy_hold=True
     )
+
+    row = location(db_session, "SOMEONE")
+
+    assert (row["normalized_address"], row["lat"], row["street"]) == (None, None, None)
 
 
 def test_a_flagged_row_with_no_street_has_no_name_and_no_pin(db_session):
@@ -331,12 +348,19 @@ def test_an_intersection_is_not_the_street_pin(db_session):
     assert location(db_session, "F AND CHILD")["normalized_address"] is None
 
 
-def test_a_flagged_or_hand_placed_street_row_is_not_the_street_pin(db_session):
+def test_a_flagged_or_held_street_row_is_not_the_street_pin(db_session):
     add_bare_street(db_session, "FLAGGED STREET", names_person=True)
-    add_bare_street(db_session, "HAND STREET", source="human")
+    add_bare_street(db_session, "HELD STREET", privacy_hold=True)
     add_location(db_session, "F AND CHILD", names_person=True)
 
     assert location(db_session, "F AND CHILD")["normalized_address"] is None
+
+
+def test_a_cleared_hand_fixed_street_row_can_name_a_flagged_location(db_session):
+    add_bare_street(db_session, "HAND STREET", source="human")
+    add_location(db_session, "F AND CHILD", names_person=True)
+
+    assert location(db_session, "F AND CHILD")["normalized_address"] == "Main St"
 
 
 def test_the_busiest_street_row_names_a_flagged_location(db_session):
@@ -440,3 +464,27 @@ def test_a_crash_or_parking_problem_is_flagged_as_traffic_with_one_category(
     row = entry(db_session, 1)
 
     assert (row["category"], row["is_traffic"]) == (category, is_traffic)
+
+
+def test_the_flag_migration_hides_every_row_a_person_already_owned(db_connection):
+    config = Config(ALEMBIC_INI)
+    config.attributes["connection"] = db_connection
+    command.downgrade(config, "c1a7d9e3f254")
+    db_connection.execute(
+        text(
+            "INSERT INTO address_normalizations (raw_address, normalized_address,"
+            " source, lat, lng, created_at, updated_at) VALUES"
+            " ('OLD HAND', 'Old Hand', 'human', 43.6, -72.2, now(), now()),"
+            " ('SHOP', 'Shop', 'ai', 43.6, -72.2, now(), now())"
+        )
+    )
+
+    command.upgrade(config, "d3f8a6b1c940")
+
+    rows = db_connection.execute(
+        text("SELECT raw_address, names_person, lat FROM public_locations")
+    ).all()
+    assert {(r[0], r[1], r[2]) for r in rows} == {
+        ("OLD HAND", True, None),
+        ("SHOP", False, 43.6),
+    }

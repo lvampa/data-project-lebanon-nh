@@ -3,9 +3,12 @@ from typing import Any, cast
 import logfire
 from locations.geocode import GeocodeUnavailable, geocode
 from postgres import utc_now
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.address_normalization import (
+    MAX_GEOCODE_ATTEMPTS,
+    AddressNormalization,
+)
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import ColumnElement, CursorResult, and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -15,13 +18,18 @@ from api.services.normalizations import apply_filter
 
 
 def list_addresses(
-    db: Session, paging: Paging, filters: NormalizationFilter
+    db: Session,
+    paging: Paging,
+    filters: NormalizationFilter,
+    *,
+    unplaced: bool | None = None,
 ) -> Page[AddressRecord]:
     columns = (
         AddressNormalization.normalized_address,
         AddressNormalization.kind,
         AddressNormalization.source,
         AddressNormalization.needs_review,
+        AddressNormalization.names_person,
         AddressNormalization.lat,
         AddressNormalization.lng,
     )
@@ -41,6 +49,8 @@ def list_addresses(
         AddressNormalization.normalized_address,
         filters,
     )
+    if unplaced is not None:
+        stmt = stmt.where(_unplaced() if unplaced else _unplaced().is_not(True))
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.execute(
         paging.apply(stmt.order_by(func.count().desc(), LogEntry.location))
@@ -57,12 +67,21 @@ def list_addresses(
                 kind=r.kind,
                 source=r.source,
                 needs_review=bool(r.needs_review),
+                names_person=bool(r.names_person),
                 lat=r.lat,
                 lng=r.lng,
                 is_normalized=r.normalized_address is not None,
             )
             for r in rows
         ],
+    )
+
+
+def _unplaced() -> ColumnElement[bool]:
+    """No point, and the geocode job has stopped looking for one."""
+    return and_(
+        AddressNormalization.lat.is_(None),
+        AddressNormalization.geocode_attempts >= MAX_GEOCODE_ATTEMPTS,
     )
 
 
@@ -78,6 +97,7 @@ def update_address(
     # ai_call_id, so the AI's answer can be compared with this correction.
     changes = {
         "normalized_address": update.normalized_address,
+        "names_person": update.names_person,
         "notes": update.notes,
         "source": "human",
         "needs_review": False,

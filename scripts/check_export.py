@@ -6,7 +6,6 @@ that matched, because the text is the thing that must not go out.
 
 import argparse
 import json
-import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -18,7 +17,10 @@ from postgres.models.address_normalization import AddressNormalization
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from scripts.normalize.prompts import MIN_PRIVACY_LOCATION_PROMPT
+from scripts.normalize.prompts import (
+    MIN_PRIVACY_LOCATION_PROMPT,
+    location_prompt_number,
+)
 from scripts.privacy_holds import is_plain_address, street_set
 
 DEFAULT_DIR = Path("data/export")
@@ -201,12 +203,6 @@ def check_links(export: Path) -> list[str]:
     for path in export.rglob("*.json"):
         walk(json.loads(path.read_text()))
     return [f"{bad} links are not https on an expected host"] if bad else []
-
-
-def location_prompt_number(prompt_version: str | None) -> int | None:
-    """The number in `location-3+streets-<hash>`. The suffix changes with the street list."""
-    match = re.match(r"location-(\d+)", prompt_version or "")
-    return int(match.group(1)) if match else None
 
 
 def check_prompt_versions(session: Session) -> list[str]:

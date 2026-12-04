@@ -923,7 +923,14 @@ def test_a_flagged_location_with_no_street_is_off_the_map(db_session):
     assert pin(db_session, "Example St")["count"] == 3
 
 
-def test_a_human_row_publishes_only_its_street(db_session):
+@pytest.mark.parametrize(
+    ("names_person", "published"),
+    [(True, ["Example St"]), (False, ["Example St", "Hand Placed Shop, Example St"])],
+    ids=["names_a_person", "cleared"],
+)
+def test_a_human_row_publishes_its_own_pin_only_when_cleared(
+    db_session, names_person, published
+):
     add_bare_street(db_session)
     add_place(
         db_session,
@@ -936,13 +943,15 @@ def test_a_human_row_publishes_only_its_street(db_session):
     )
     db_session.execute(
         text(
-            "UPDATE address_normalizations SET source = 'human' WHERE raw_address = 'HAND'"
-        )
+            "UPDATE address_normalizations SET source = 'human', names_person = :flag"
+            " WHERE raw_address = 'HAND'"
+        ),
+        {"flag": names_person},
     )
     add_entries(db_session, "HAND", "Alarm")
 
-    assert [p["normalized_address"] for p in rows(db_session)] == ["Example St"]
-    assert "Hand Placed" not in everything_published(db_session)
+    assert sorted(p["normalized_address"] for p in rows(db_session)) == published
+    assert ("Hand Placed" in everything_published(db_session)) is not names_person
 
 
 def test_a_flagged_location_hangs_on_the_busiest_bare_street_pin(db_session):

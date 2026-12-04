@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 LocationKind = Literal["address", "intersection", "place", "highway"]
 Source = Literal["rule", "ai", "human"]
@@ -50,6 +50,7 @@ class AddressRecord(BaseModel):
     kind: str | None
     source: str | None
     needs_review: bool
+    names_person: bool
     lat: float | None
     lng: float | None
     is_normalized: bool
@@ -57,6 +58,9 @@ class AddressRecord(BaseModel):
 
 class AddressUpdate(BaseModel):
     normalized_address: str
+    # Whether the new name names a person or describes one. It has no default: a hand fix
+    # publishes its own name and pin only when the person has said it names no one.
+    names_person: StrictBool
     kind: LocationKind | None = None
     notes: str | None = None
     geocode: bool = True

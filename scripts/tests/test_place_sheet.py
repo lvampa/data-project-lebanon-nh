@@ -402,3 +402,46 @@ def test_a_sheet_without_the_source_url_column_still_imports(db_session, tmp_pat
 
     assert place_sheet.import_sheet(db_session, path).changed_places == 1
     assert row_for(db_session, "SHOP").source == "human"
+
+
+def place_by_hand(session, tmp_path, **columns) -> AddressNormalization:
+    add_place(session, "SHOP", "Shop, Mount Support Rd", **columns)
+    path = tmp_path / "sheet.csv"
+    place_sheet.export_sheet(session, path)
+    fill(path, Shop=("43.6700", "-72.2600"))
+    place_sheet.import_sheet(session, path)
+    return row_for(session, "SHOP")
+
+
+@pytest.mark.parametrize("prompt_version", [None, "location-1+streets-abc"])
+def test_a_hand_placement_flags_a_name_the_ai_never_checked(
+    db_session, tmp_path, prompt_version
+):
+    row = place_by_hand(db_session, tmp_path, prompt_version=prompt_version)
+
+    assert (row.source, row.names_person) == ("human", True)
+
+
+@pytest.mark.parametrize(
+    "columns",
+    [
+        {"prompt_version": "location-3+streets-abc"},
+        {"source": "rule", "prompt_version": "rules-1"},
+    ],
+    ids=["current_ai_answer", "rule"],
+)
+def test_a_hand_placement_keeps_a_name_that_was_cleared(db_session, tmp_path, columns):
+    row = place_by_hand(db_session, tmp_path, **columns)
+
+    assert (row.source, row.names_person) == ("human", False)
+
+
+def test_a_hand_placement_never_clears_a_flag(db_session, tmp_path):
+    row = place_by_hand(
+        db_session,
+        tmp_path,
+        prompt_version="location-3+streets-abc",
+        names_person=True,
+    )
+
+    assert row.names_person is True

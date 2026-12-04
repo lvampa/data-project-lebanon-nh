@@ -20,6 +20,7 @@ export interface AddressRecord {
   raw_address: string
   count: number
   normalized_address: string | null
+  names_person: boolean
   lat: number | null
   lng: number | null
   is_normalized: boolean

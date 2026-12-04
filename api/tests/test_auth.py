@@ -10,7 +10,7 @@ from api.tests.conftest import ADMIN_TOKEN
 WRITE_ROUTES = [
     (
         "/api/addresses/1%20Main%20St",
-        {"normalized_address": "1 Main St", "geocode": False},
+        {"names_person": False, "normalized_address": "1 Main St", "geocode": False},
     ),
     ("/api/categories/MV%20Stop", {"normalized_type": "Traffic stop"}),
     ("/api/llcs/1/status", {"lookup_status": "complete"}),

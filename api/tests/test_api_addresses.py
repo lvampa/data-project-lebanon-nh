@@ -17,6 +17,7 @@ def _make_row(location, count, normalized_address=None, lat=None, lng=None):
     row.kind = None
     row.source = None
     row.needs_review = None
+    row.names_person = None
     return row
 
 
@@ -64,7 +65,11 @@ def test_patch_address_upserts_on_raw_address(mock_db, client):
     ):
         resp = client.patch(
             "/api/addresses/EAGLE%20RIDGE%20RD",
-            json={"normalized_address": "Eagle Ridge Road", "notes": "typo"},
+            json={
+                "names_person": False,
+                "normalized_address": "Eagle Ridge Road",
+                "notes": "typo",
+            },
         )
 
     assert resp.status_code == 200
@@ -84,7 +89,11 @@ def test_patch_address_without_geocode_keeps_existing_coords(mock_db, client):
     with patch("api.services.addresses.geocode") as geocode:
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
-            json={"normalized_address": "Timberwood Drive", "geocode": False},
+            json={
+                "names_person": False,
+                "normalized_address": "Timberwood Drive",
+                "geocode": False,
+            },
         )
 
     assert resp.status_code == 200
@@ -101,7 +110,11 @@ def test_patch_address_geocode_miss_keeps_existing_coords(mock_db, client):
     with patch("api.services.addresses.geocode", return_value=None):
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
-            json={"normalized_address": "Timberwood Drive", "geocode": True},
+            json={
+                "names_person": False,
+                "normalized_address": "Timberwood Drive",
+                "geocode": True,
+            },
         )
 
     assert resp.status_code == 200
@@ -118,7 +131,11 @@ def test_patch_address_geocode_hit_sets_coords(mock_db, client):
     ):
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
-            json={"normalized_address": "Timberwood Drive", "geocode": True},
+            json={
+                "names_person": False,
+                "normalized_address": "Timberwood Drive",
+                "geocode": True,
+            },
         )
 
     assert resp.status_code == 200
@@ -137,7 +154,11 @@ def test_patch_address_with_the_geocoder_unavailable_keeps_existing_coords(
     with patch("api.services.addresses.geocode", side_effect=GeocodeUnavailable("429")):
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
-            json={"normalized_address": "Timberwood Drive", "geocode": True},
+            json={
+                "names_person": False,
+                "normalized_address": "Timberwood Drive",
+                "geocode": True,
+            },
         )
 
     assert resp.status_code == 200
@@ -153,6 +174,7 @@ def test_patch_address_manual_coords_skip_geocoding(mock_db, client):
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
             json={
+                "names_person": False,
                 "normalized_address": "Timberwood Drive",
                 "lat": 43.65,
                 "lng": -72.26,
@@ -175,7 +197,11 @@ def test_patch_address_manual_coords_skip_geocoding(mock_db, client):
 def test_patch_address_lat_without_lng_returns_422(mock_db, client):
     resp = client.patch(
         "/api/addresses/TIMBERWOOD%20DR",
-        json={"normalized_address": "Timberwood Drive", "lat": 43.65},
+        json={
+            "names_person": False,
+            "normalized_address": "Timberwood Drive",
+            "lat": 43.65,
+        },
     )
 
     assert resp.status_code == 422
@@ -190,7 +216,7 @@ def test_patch_address_geocodes_with_configured_contact(app, mock_db, client):
     with patch("api.services.addresses.geocode", return_value=None) as geocode:
         resp = client.patch(
             "/api/addresses/TIMBERWOOD%20DR",
-            json={"normalized_address": "Timberwood Drive"},
+            json={"names_person": False, "normalized_address": "Timberwood Drive"},
         )
 
     assert resp.status_code == 200

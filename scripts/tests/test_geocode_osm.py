@@ -1164,7 +1164,7 @@ def test_a_highway_with_a_descriptor_and_no_cross_street_is_bare_and_gets_the_sa
     assert described.coordinate_precision == "approximate"
 
 
-def test_a_bare_highway_with_no_road_in_the_snapshot_is_still_left_for_review(
+def test_a_bare_highway_with_no_road_in_the_snapshot_is_left_unplaced(
     db_session,
 ):
     highway_row(db_session, "ROUTE 9", "Route 9")
@@ -1172,16 +1172,18 @@ def test_a_bare_highway_with_no_road_in_the_snapshot_is_still_left_for_review(
     counts = geocode_job.run(NoNominatim(), locator=OsmLocator(ROUTE_SNAPSHOT))
 
     row = the_row(db_session, "ROUTE 9")
-    assert (row.lat, row.needs_review, counts.bare_highways) == (None, True, 1)
+    assert (row.lat, row.geocode_attempts, counts.bare_highways) == (None, 3, 1)
 
 
-def test_a_bare_highway_with_no_snapshot_is_left_for_review(db_session):
+def test_a_bare_highway_with_no_snapshot_is_left_unplaced(db_session):
     highway_row(db_session, "ROUTE 120", "Route 120")
 
     counts = geocode_job.run(NoNominatim())
 
-    assert (the_row(db_session, "ROUTE 120").needs_review, counts.bare_highways) == (
-        True,
+    row = the_row(db_session, "ROUTE 120")
+    assert (row.geocode_attempts, row.needs_review, counts.bare_highways) == (
+        3,
+        False,
         1,
     )
 
@@ -1220,7 +1222,7 @@ def test_a_crossing_on_route_120_is_placed_from_the_snapshot(db_session):
 
 
 def missed(**columns) -> dict:
-    return {"needs_review": True, "geocode_attempts": 3, **columns}
+    return {"geocode_attempts": 3, **columns}
 
 
 def test_the_missed_retry_places_a_bare_highway_that_had_no_road_and_resets_attempts(
@@ -1236,8 +1238,7 @@ def test_the_missed_retry_places_a_bare_highway_that_had_no_road_and_resets_atte
         "approximate",
     )
     assert (row.geocoded_via, row.geocode_attempts) == ("osm", 0)
-    # The review mark stays, since normalize sets it for text a person should check too.
-    assert row.needs_review is True
+    assert row.needs_review is False
     assert (counts.placed, counts.requests, counts.groups_kept) == (1, 0, 0)
 
 
@@ -1256,7 +1257,7 @@ def test_the_missed_retry_places_an_address_after_three_misses(db_session):
     assert (row.osm_ref, row.coordinate_precision, row.needs_review) == (
         "way/10",
         "exact",
-        True,
+        False,
     )
 
 
@@ -1266,7 +1267,7 @@ def test_a_miss_in_the_missed_retry_changes_nothing(db_session):
     counts = geocode_job.run_retry(OsmLocator(ROUTE_SNAPSHOT), missed=True)
 
     row = the_row(db_session, "ROUTE 9")
-    assert (row.lat, row.needs_review, row.geocode_attempts) == (None, True, 3)
+    assert (row.lat, row.geocode_attempts) == (None, 3)
     assert counts.groups_kept == 1
 
 
@@ -1308,7 +1309,7 @@ def test_a_human_row_blocks_a_missed_group(db_session):
     assert counts.groups_kept == 1
 
 
-def test_the_missed_retry_leaves_out_rows_that_are_placed_or_not_in_review(db_session):
+def test_the_missed_retry_leaves_out_rows_that_are_placed_or_still_waiting(db_session):
     add_row(
         db_session,
         "PLACED",
@@ -1324,6 +1325,8 @@ def test_the_missed_retry_leaves_out_rows_that_are_placed_or_not_in_review(db_se
         "WAITING",
         normalized_address="9 Commerce Ave",
         street="COMMERCE AVE",
+        # Normalize's review mark says nothing about whether a lookup has been tried.
+        needs_review=True,
     )
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT), missed=True)
@@ -1927,10 +1930,5 @@ def test_the_missed_retry_places_a_highway_that_names_a_road(db_session):
     counts = geocode_job.run_retry(OsmLocator(ROUTE_SNAPSHOT), missed=True)
 
     row = the_row(db_session, "I-89 AT ROUTE 120")
-    # The review mark stays, as for a bare highway placed by the missed retry.
-    assert (row.coordinate_precision, row.needs_review, row.geocode_attempts) == (
-        "exact",
-        True,
-        0,
-    )
+    assert (row.coordinate_precision, row.geocode_attempts) == ("exact", 0)
     assert counts.placed == 1

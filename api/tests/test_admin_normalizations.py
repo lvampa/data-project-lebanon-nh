@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from api.tests.conftest import ADMIN_TOKEN
 
@@ -320,6 +320,7 @@ def test_an_address_patch_sets_human_clears_the_mark_and_keeps_manual_coordinate
     response = real_client.patch(
         "/api/addresses/12 MAIN ST",
         json={
+            "names_person": False,
             "normalized_address": "12 Main St",
             "kind": "address",
             # Outside the city bounds on purpose: a call the police answered next door.
@@ -338,7 +339,12 @@ def test_an_address_patch_sets_human_clears_the_mark_and_keeps_manual_coordinate
 def test_an_address_kind_outside_the_four_is_a_422(db_session, real_client):
     response = real_client.patch(
         "/api/addresses/12 MAIN ST",
-        json={"normalized_address": "12 Main St", "kind": "landmark", "geocode": False},
+        json={
+            "names_person": False,
+            "normalized_address": "12 Main St",
+            "kind": "landmark",
+            "geocode": False,
+        },
     )
 
     assert response.status_code == 422
@@ -351,7 +357,11 @@ def test_an_address_with_a_slash_and_an_apostrophe_round_trips(db_session, real_
 
     saved = real_client.patch(
         f"/api/addresses/{raw}",
-        json={"normalized_address": "Main St and Elm St", "geocode": False},
+        json={
+            "names_person": False,
+            "normalized_address": "Main St and Elm St",
+            "geocode": False,
+        },
     )
 
     assert saved.status_code == 200
@@ -379,3 +389,90 @@ def test_patch_and_delete_need_the_admin_token(app, db_connection):
     )
     assert anonymous.delete("/api/categories/X").status_code == 401
     assert anonymous.delete("/api/addresses/X").status_code == 401
+
+
+# --- the flag on a hand fix ---
+
+
+def published(session, raw: str):
+    return (
+        session.execute(
+            text("SELECT * FROM public_locations WHERE raw_address = :raw"),
+            {"raw": raw},
+        )
+        .mappings()
+        .one()
+    )
+
+
+def fix_by_hand(client, **body):
+    return client.patch(
+        "/api/addresses/SPOT",
+        json={"normalized_address": "Sample Spot", "lat": 43.64, "lng": -72.25, **body},
+    )
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"names_person": None}, {"names_person": "false"}]
+)
+def test_a_hand_fix_that_does_not_state_the_flag_is_a_422_and_saves_nothing(
+    db_session, real_client, body
+):
+    response = fix_by_hand(real_client, **body)
+
+    assert response.status_code == 422
+    assert address_row(db_session, "SPOT") is None
+
+
+def test_a_hand_fix_cleared_of_naming_a_person_publishes_its_name_and_pin(
+    db_session, real_client
+):
+    add_address(db_session, "SPOT", source="ai", names_person=True)
+
+    fix_by_hand(real_client, names_person=False)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"], row["lng"]) == (
+        "Sample Spot",
+        43.64,
+        -72.25,
+    )
+
+
+@pytest.mark.parametrize("before", [None, False], ids=["new_row", "cleared_row"])
+def test_a_hand_fix_that_names_a_person_publishes_neither_name_nor_pin(
+    db_session, real_client, before
+):
+    if before is not None:
+        add_address(db_session, "SPOT", source="ai", names_person=before)
+
+    fix_by_hand(real_client, names_person=True)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"], row["lng"]) == (None, None, None)
+
+
+def test_a_hand_fix_does_not_release_a_held_location(db_session, real_client):
+    add_address(db_session, "SPOT", source="ai", privacy_hold=True)
+
+    fix_by_hand(real_client, names_person=False)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"]) == (None, None)
+
+
+def test_the_address_list_shows_the_flag_and_filters_unplaced_locations(
+    db_session, real_client
+):
+    for case, raw in enumerate(["GAVE UP", "WAITING", "PLACED", "NO ROW"]):
+        add_entry(db_session, str(case), location=raw)
+    add_address(db_session, "GAVE UP", geocode_attempts=3, names_person=True)
+    add_address(db_session, "WAITING", geocode_attempts=2, needs_review=True)
+    add_address(db_session, "PLACED", geocode_attempts=3, lat=43.6, lng=-72.2)
+
+    unplaced = real_client.get("/api/addresses?unplaced=true")
+    others = real_client.get("/api/addresses?unplaced=false")
+
+    assert raws(unplaced, "raw_address") == ["GAVE UP"]
+    assert unplaced.json()["items"][0]["names_person"] is True
+    assert sorted(raws(others, "raw_address")) == ["NO ROW", "PLACED", "WAITING"]

@@ -71,28 +71,25 @@ R2 rejects the checksum headers newer `aws` versions add, so the script sets `AW
 
 A location the AI flagged as naming a person is published as its street only.
 When it is unclear that this is enough, the publish does not fail: the location is held out and listed for a person to handle.
-- `address_normalizations` has `privacy_hold`, `privacy_handled_at` and `privacy_handled_text`, from one migration.
-  A row is held while `privacy_hold` is true and `privacy_handled_at` is null.
+- `locations` has `privacy_hold` and `privacy_released_at`.
+  A location is held while `privacy_hold` is true and `privacy_released_at` is null.
+  A hold and a release belong to the location, so they cover every spelling of it, including one added later.
 - The public views `public_locations` and `public_log_entries` treat a held location as unmapped: no name, no street, no pin, and no place card.
   Its log entries stay, with no location, and count in the totals.
-  This is in the views, so report-gen is unchanged.
-- `privacy-holds mark` holds every flagged location that is not clearly safe, and never clears a hold.
-  A flagged location is clearly safe only when its normalized text is a plain address: a house number and a street, or a street, from the street list the AI was given (`load_street_list`).
-  Otherwise `mark` holds every row with that normalized text, flagged or not, since an unflagged twin could carry the same name.
-  The view never publishes a flagged row's raw text, so that text cannot reach the export.
+- `privacy-holds mark` holds every flagged location that is not clearly safe, and never clears a hold or a release.
+  A flagged location is clearly safe only when its name is a plain address: a house number and a street, or a street, from the street list the AI was given (`load_street_list`).
+  The view never publishes a flagged location's raw text, so that text cannot reach the export.
   One small function, `is_clearly_safe`, holds the rule.
-- `handled` remembers the text it released in `privacy_handled_text`.
-  If `normalize` later rewrites the text, `mark` holds the row again.
-- `privacy-holds list` prints the id, kind and raw text of each held location, for the operator's terminal only.
-  `privacy-holds handled <id>...` sets `privacy_handled_at`, and the location then publishes as any flagged location does.
+- A spelling that moves to a new name lands on a location with no release, and `mark` judges it at the next publish.
+- `privacy-holds list` prints the id, kind and raw texts of each held location, for the operator's terminal only.
+  `privacy-holds handled <id>...` sets `privacy_released_at`, and the location then publishes as any flagged location does.
   Moving this into the admin app is later work.
 - The migration and `mark` write to the database, so the operator runs `uv run migrate` before the first publish.
 
 The checks are in `scripts/check_export.py`, and they fail closed and print counts, never the matched text:
 - **Person text.** No flagged location's text appears in the export.
-  A flagged row's raw text must not appear at all.
-  Its normalized text may appear only when it is a plain address or street, or when every row with that text has been handled.
-  A held row is checked the same way.
+  The raw text of any spelling of a flagged location must not appear at all.
+  Its name may appear only when it is a plain address or street, or when its hold has been released.
   It reads the parsed string values, so a name written with a JSON escape is still found.
   A flagged row's own street is skipped, and so is any text under 8 characters, because a short street name would match half the export.
   That means this check is not fail-closed for a short text.

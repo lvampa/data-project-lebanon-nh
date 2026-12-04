@@ -4,8 +4,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.location import Location
 from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row, the_row
 from sqlalchemy import text
 
 from scripts import privacy_holds
@@ -23,13 +24,11 @@ def street_list(monkeypatch):
     )
 
 
-def add_location(session, raw: str, **columns) -> AddressNormalization:
-    row = AddressNormalization(
-        raw_address=raw, created_at=NOW, updated_at=NOW, **columns
-    )
-    session.add(row)
-    session.commit()
-    return row
+def add_location(session, raw: str, **columns) -> Location:
+    """The location a spelling of `raw` sits on."""
+    name = columns.pop("name", f"Zz {raw.title()} Spot")
+    add_row(session, raw, name=name, **columns)
+    return session.get(Location, the_row(session, raw).location_id)
 
 
 # --- the safe rule ---
@@ -44,10 +43,9 @@ def add_location(session, raw: str, **columns) -> AddressNormalization:
         ("Zz Placeholder Person", False),
         ("Placeholder Lane Residence", False),
         ("Zz Business Place", False),
-        (None, False),
     ],
 )
-def test_a_flagged_text_is_safe_only_as_a_plain_address_or_street(normalized, safe):
+def test_a_flagged_name_is_safe_only_as_a_plain_address_or_street(normalized, safe):
     assert is_clearly_safe(normalized, STREETS) is safe
 
 
@@ -59,21 +57,21 @@ def test_a_plain_address_needs_a_street_from_the_list():
 # --- mark, list, handled ---
 
 
-def test_mark_holds_a_flagged_row_that_is_not_plain_and_leaves_a_plain_one(db_session):
+def test_mark_holds_a_flagged_location_that_is_not_plain_and_leaves_a_plain_one(
+    db_session,
+):
     safe = add_location(
-        db_session, "SAFE", normalized_address="12 Placeholder Lane", names_person=True
+        db_session, "SAFE", name="12 Placeholder Lane", names_person=True
     )
     unsafe = add_location(
-        db_session, "UNSAFE", normalized_address="Zz Person Name", names_person=True
+        db_session, "UNSAFE", name="Zz Person Name", names_person=True
     )
-    unflagged = add_location(
-        db_session, "OTHER", normalized_address="Zz Unflagged Name", names_person=False
-    )
+    unflagged = add_location(db_session, "OTHER", name="Zz Unflagged Name")
 
     assert privacy_holds.mark(db_session) == (1, 1)
 
-    for row in (safe, unsafe, unflagged):
-        db_session.refresh(row)
+    for location in (safe, unsafe, unflagged):
+        db_session.refresh(location)
     assert (safe.privacy_hold, unsafe.privacy_hold, unflagged.privacy_hold) == (
         False,
         True,
@@ -81,128 +79,83 @@ def test_mark_holds_a_flagged_row_that_is_not_plain_and_leaves_a_plain_one(db_se
     )
 
 
-def test_mark_holds_every_row_that_shares_an_unsafe_text(db_session):
-    flagged = add_location(
-        db_session, "ONE", normalized_address="Zz Person Name", names_person=True
-    )
-    twin = add_location(
-        db_session, "TWO", normalized_address="ZZ PERSON NAME", names_person=False
-    )
-
-    assert privacy_holds.mark(db_session) == (2, 0)
-
-    db_session.refresh(flagged)
-    db_session.refresh(twin)
-    assert (flagged.privacy_hold, twin.privacy_hold) == (True, True)
-
-
 def test_mark_never_clears_a_hold(db_session):
-    row = add_location(
+    location = add_location(
         db_session,
         "KEPT",
-        normalized_address="12 Placeholder Lane",
+        name="12 Placeholder Lane",
         names_person=True,
         privacy_hold=True,
     )
 
     privacy_holds.mark(db_session)
 
-    db_session.refresh(row)
-    assert row.privacy_hold is True
+    db_session.refresh(location)
+    assert location.privacy_hold is True
 
 
 def test_mark_twice_holds_once(db_session):
-    add_location(
-        db_session, "UNSAFE", normalized_address="Zz Person Name", names_person=True
-    )
+    add_location(db_session, "UNSAFE", names_person=True)
     assert privacy_holds.mark(db_session) == (1, 0)
     assert privacy_holds.mark(db_session) == (0, 0)
 
 
-def test_waiting_lists_held_rows_that_are_not_handled(db_session):
+def test_waiting_lists_held_locations_that_are_not_released(db_session):
     held = add_location(db_session, "HELD", names_person=True, privacy_hold=True)
     add_location(
         db_session,
         "DONE",
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
     add_location(db_session, "FREE", names_person=True)
 
-    assert [row.id for row in privacy_holds.waiting(db_session)] == [held.id]
+    assert [location.id for location in privacy_holds.waiting(db_session)] == [held.id]
 
 
-def test_handled_releases_a_held_row_once_and_remembers_its_text(db_session):
-    held = add_location(
-        db_session,
-        "HELD",
-        normalized_address="Zz Person Name",
-        names_person=True,
-        privacy_hold=True,
-    )
+def test_handled_releases_a_held_location_once(db_session):
+    held = add_location(db_session, "HELD", names_person=True, privacy_hold=True)
 
     assert privacy_holds.handle(db_session, [held.id]) == 1
     assert privacy_holds.handle(db_session, [held.id]) == 0
 
     db_session.refresh(held)
-    assert held.privacy_handled_at is not None
-    assert held.privacy_handled_text == "zz person name"
+    assert held.privacy_released_at is not None
     assert privacy_holds.waiting(db_session) == []
 
 
-def test_handled_ignores_a_row_that_is_not_held(db_session):
+def test_handled_ignores_a_location_that_is_not_held(db_session):
     free = add_location(db_session, "FREE", names_person=True)
     assert privacy_holds.handle(db_session, [free.id]) == 0
 
 
-# --- the four shapes, made up: each is held until a person has handled it ---
-
-
-@pytest.mark.parametrize(
-    ("kind", "normalized"),
-    [
-        ("address", "Zzzzzzzzz Zz"),
-        ("place", "Zzzzzzzzzzz Zzzzzzz"),
-        ("place", "Zzzzzzzz Zzzz"),
-        ("highway", "Z-99 Zzzzzzzzzz Zzzz Zzzz 99"),
-    ],
-)
-def test_a_flagged_row_and_its_twin_are_held_then_pass_once_handled(
-    db_session, kind, normalized
-):
-    flagged = add_location(
-        db_session,
-        "ZZ RAW NAME TEXT",
-        normalized_address=normalized,
-        kind=kind,
-        names_person=True,
+def test_a_release_covers_every_spelling_and_mark_does_not_undo_it(db_session):
+    location = add_location(
+        db_session, "ZZ RAW", name="Zz Person Name", names_person=True
     )
-    twin = add_location(
-        db_session, "ZZ TWIN RAW", normalized_address=normalized, kind=kind
-    )
+    add_row(db_session, "ZZ SECOND RAW", name="Zz Person Name")
+    privacy_holds.mark(db_session)
 
-    assert privacy_holds.mark(db_session) == (2, 0)
-    privacy_holds.handle(db_session, [flagged.id, twin.id])
+    privacy_holds.handle(db_session, [location.id])
 
-    assert privacy_holds.waiting(db_session) == []
     assert privacy_holds.mark(db_session) == (0, 0)
+    assert privacy_holds.waiting(db_session) == []
 
 
-def test_a_handled_row_whose_text_changed_is_held_again(db_session):
-    row = add_location(
-        db_session, "ZZ RAW", normalized_address="Zz Person Name", names_person=True
+def test_a_spelling_that_moves_to_a_new_name_is_held_again(db_session):
+    location = add_location(
+        db_session, "ZZ RAW", name="Zz Person Name", names_person=True
     )
     privacy_holds.mark(db_session)
-    privacy_holds.handle(db_session, [row.id])
+    privacy_holds.handle(db_session, [location.id])
 
-    row.normalized_address = "Zz Another Name"
-    db_session.commit()
+    renamed = add_location(
+        db_session, "ZZ NEW RAW", name="Zz Another Name", names_person=True
+    )
 
     assert privacy_holds.mark(db_session) == (1, 0)
-    db_session.refresh(row)
-    assert row.privacy_handled_at is None
-    assert [r.id for r in privacy_holds.waiting(db_session)] == [row.id]
+    assert [held.id for held in privacy_holds.waiting(db_session)] == [renamed.id]
 
 
 # --- the command line ---
@@ -220,12 +173,7 @@ class _Session:
 
 
 def test_main_mark_prints_counts_and_never_the_text(db_session, capsys, monkeypatch):
-    add_location(
-        db_session,
-        "ZZ SECRET RAW",
-        normalized_address="Zz Secret Name",
-        names_person=True,
-    )
+    add_location(db_session, "ZZ SECRET RAW", name="Zz Secret Name", names_person=True)
     monkeypatch.setattr(privacy_holds, "bootstrap", lambda name: None)
     monkeypatch.setattr(privacy_holds, "open_session", lambda: _Session(db_session))
 
@@ -234,6 +182,21 @@ def test_main_mark_prints_counts_and_never_the_text(db_session, capsys, monkeypa
     output = capsys.readouterr()
     assert "1 newly held" in output.out
     assert "SECRET" not in (output.out + output.err).upper()
+
+
+def test_main_list_prints_every_spelling_of_a_held_location(
+    db_session, capsys, monkeypatch
+):
+    held = add_location(
+        db_session, "ZZ FIRST", name="Zz Name", names_person=True, privacy_hold=True
+    )
+    add_row(db_session, "ZZ SECOND", name="Zz Name")
+    monkeypatch.setattr(privacy_holds, "bootstrap", lambda name: None)
+    monkeypatch.setattr(privacy_holds, "open_session", lambda: _Session(db_session))
+
+    assert privacy_holds.main(["list"]) == 0
+
+    assert f"{held.id}\tNone\tZZ FIRST | ZZ SECOND" in capsys.readouterr().out
 
 
 # --- what a hold does to the public data ---
@@ -250,9 +213,9 @@ def test_a_held_location_has_no_pin_or_place_card_and_its_entries_still_count(
     add_location(
         db_session,
         "HELD PLACE",
-        normalized_address="Zz Held Name",
+        name="Zz Held Name",
         kind="place",
-        street="Placeholder Lane",
+        street="PLACEHOLDER LANE",
         names_person=True,
         privacy_hold=True,
         lat=43.6,
@@ -263,9 +226,9 @@ def test_a_held_location_has_no_pin_or_place_card_and_its_entries_still_count(
     add_location(
         db_session,
         "SHOWN PLACE",
-        normalized_address="12 Placeholder Lane",
+        name="12 Placeholder Lane",
         kind="place",
-        street="Placeholder Lane",
+        street="PLACEHOLDER LANE",
         lat=43.7,
         lng=-72.3,
         coordinate_precision="exact",

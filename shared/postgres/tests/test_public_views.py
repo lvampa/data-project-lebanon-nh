@@ -5,9 +5,9 @@ from datetime import date, datetime
 import pytest
 from alembic import command
 from alembic.config import Config
-from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row
 from postgres_testing.plugin import ALEMBIC_INI
 from sqlalchemy import text
 
@@ -16,7 +16,7 @@ NOW = datetime(2026, 11, 23)
 
 def add_location(session, raw: str, **columns) -> None:
     values = {
-        "normalized_address": raw.title(),
+        "name": raw.title(),
         "kind": "place",
         "street": "MAIN ST",
         "source": "ai",
@@ -25,19 +25,13 @@ def add_location(session, raw: str, **columns) -> None:
         "coordinate_precision": "exact",
         **columns,
     }
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **values)
-    )
-    session.flush()
+    add_row(session, raw, **values)
 
 
 def add_bare_street(session, raw: str = "MAIN STREET", **columns) -> None:
-    """The street's own row, which a flagged location takes its public name from."""
-    add_location(
-        session,
-        raw,
-        **{"normalized_address": "Main St", "street": "MAIN ST", **columns},
-    )
+    """The street's own location, keyed as the street, which a flagged location on it
+    takes its public name from."""
+    add_location(session, raw, **{"name": "Main St", **columns})
 
 
 def add_type(session, raw: str, normalized: str | None) -> None:
@@ -69,7 +63,11 @@ def add_entry(session, number: int, **columns) -> None:
 def location(session, raw: str):
     return (
         session.execute(
-            text("SELECT * FROM public_locations WHERE raw_address = :raw"),
+            text(
+                "SELECT pl.* FROM location_spellings s"
+                " LEFT JOIN public_locations pl ON pl.location_id = s.location_id"
+                " WHERE s.raw_address = :raw"
+            ),
             {"raw": raw},
         )
         .mappings()
@@ -165,36 +163,9 @@ def test_a_flagged_row_with_no_street_has_no_name_and_no_pin(db_session):
     assert (row["normalized_address"], row["lat"], row["lng"]) == (None, None, None)
 
 
-def test_a_row_with_no_normalized_address_is_flagged_and_has_no_name(db_session):
-    add_location(
-        db_session,
-        "UNKNOWN",
-        normalized_address=None,
-        kind=None,
-        street=None,
-        source=None,
-        lat=None,
-        lng=None,
-        coordinate_precision=None,
-    )
-
-    row = location(db_session, "UNKNOWN")
-
-    assert (row["names_person"], row["normalized_address"], row["kind"]) == (
-        True,
-        None,
-        "road",
-    )
-
-
-def test_a_row_with_no_source_and_a_name_is_not_taken_for_human(db_session):
-    add_location(db_session, "SHOP", source=None)
-
-    assert location(db_session, "SHOP")["names_person"] is False
-
-
-def test_the_view_has_one_row_per_normalization(db_session):
+def test_the_view_has_one_row_per_location_however_many_spellings(db_session):
     add_location(db_session, "A")
+    add_location(db_session, "A AGAIN", name="A")
     add_location(db_session, "B", names_person=True)
 
     count = db_session.execute(
@@ -256,7 +227,8 @@ def test_an_entry_publishes_the_public_name_of_its_location(db_session):
 
     row = entry(db_session, 1)
 
-    assert (row["location"], row["raw_location"]) == ("Shop", "SHOP")
+    assert row["location"] == "Shop"
+    assert "raw_location" not in row
 
 
 def test_an_entry_at_a_flagged_location_publishes_its_street_pins_name(db_session):
@@ -272,7 +244,7 @@ def test_an_entry_with_no_normalization_has_a_null_location(db_session):
 
     row = entry(db_session, 1)
 
-    assert (row["location"], row["raw_location"]) == (None, "NEVER NORMALIZED")
+    assert (row["location"], row["location_id"]) == (None, None)
 
 
 def test_an_entry_with_no_location_has_a_null_location(db_session):
@@ -330,7 +302,7 @@ def test_a_flagged_row_with_no_street_pin_has_no_name(db_session):
 
 
 def test_a_place_on_the_street_is_not_its_street_pin(db_session):
-    add_location(db_session, "SHOP", normalized_address="Shop, Main St")
+    add_location(db_session, "SHOP", name="Shop, Main St")
     add_location(db_session, "F AND CHILD", names_person=True)
 
     assert location(db_session, "F AND CHILD")["normalized_address"] is None
@@ -340,7 +312,7 @@ def test_an_intersection_is_not_the_street_pin(db_session):
     add_location(
         db_session,
         "CROSS",
-        normalized_address="Main St and Elm St",
+        name="Main St and Elm St",
         kind="intersection",
     )
     add_location(db_session, "F AND CHILD", names_person=True)
@@ -348,38 +320,40 @@ def test_an_intersection_is_not_the_street_pin(db_session):
     assert location(db_session, "F AND CHILD")["normalized_address"] is None
 
 
-def test_a_flagged_or_held_street_row_is_not_the_street_pin(db_session):
-    add_bare_street(db_session, "FLAGGED STREET", names_person=True)
-    add_bare_street(db_session, "HELD STREET", privacy_hold=True)
+@pytest.mark.parametrize("columns", [{"names_person": True}, {"privacy_hold": True}])
+def test_a_flagged_or_held_street_location_names_nothing(db_session, columns):
+    add_bare_street(db_session, **columns)
     add_location(db_session, "F AND CHILD", names_person=True)
 
     assert location(db_session, "F AND CHILD")["normalized_address"] is None
 
 
-def test_a_cleared_hand_fixed_street_row_can_name_a_flagged_location(db_session):
-    add_bare_street(db_session, "HAND STREET", source="human")
+def test_a_cleared_hand_fixed_street_location_can_name_a_flagged_one(db_session):
+    add_bare_street(db_session, source="human")
     add_location(db_session, "F AND CHILD", names_person=True)
 
     assert location(db_session, "F AND CHILD")["normalized_address"] == "Main St"
 
 
-def test_the_busiest_street_row_names_a_flagged_location(db_session):
-    add_bare_street(db_session, "MAIN STREET", normalized_address="Main Street")
-    add_bare_street(db_session, "MAIN ST", normalized_address="Main St")
-    add_location(db_session, "F AND CHILD", names_person=True)
-    for number in range(3):
-        add_entry(db_session, number, location="MAIN ST")
-    add_entry(db_session, 10, location="MAIN STREET")
-
-    assert location(db_session, "F AND CHILD")["normalized_address"] == "Main St"
-
-
-def test_a_tie_between_street_rows_goes_to_the_first_name(db_session):
-    add_bare_street(db_session, "MAIN STREET", normalized_address="Main Street")
-    add_bare_street(db_session, "MAIN ST", normalized_address="Main St")
+def test_only_the_location_keyed_as_the_street_names_it(db_session):
+    # A bare name on the street that is not the street's own, such as a long suffix the
+    # canonical form keeps apart. Nothing is guessed from it.
+    add_location(db_session, "THE PLAZA", name="The Plaza")
     add_location(db_session, "F AND CHILD", names_person=True)
 
-    assert location(db_session, "F AND CHILD")["normalized_address"] == "Main St"
+    assert location(db_session, "F AND CHILD")["normalized_address"] is None
+
+
+def test_a_street_location_with_no_spelling_names_nothing_and_is_not_published(
+    db_session,
+):
+    add_bare_street(db_session)
+    db_session.execute(text("DELETE FROM location_spellings"))
+    add_location(db_session, "F AND CHILD", names_person=True)
+
+    assert location(db_session, "F AND CHILD")["normalized_address"] is None
+    count = db_session.execute(text("SELECT count(*) FROM public_locations"))
+    assert count.scalar_one() == 1
 
 
 def test_an_unflagged_row_never_takes_a_street_name(db_session):
@@ -387,6 +361,25 @@ def test_an_unflagged_row_never_takes_a_street_name(db_session):
     add_location(db_session, "SHOP")
 
     assert location(db_session, "SHOP")["normalized_address"] == "Shop"
+
+
+def test_a_spelling_with_no_location_publishes_no_name_and_no_pin(db_session):
+    add_row(db_session, "UNKNOWN")
+    add_entry(db_session, 1, location="UNKNOWN")
+
+    row = location(db_session, "UNKNOWN")
+
+    assert (row["normalized_address"], row["lat"]) == (None, None)
+    assert entry(db_session, 1)["location"] is None
+
+
+def test_a_hold_covers_a_spelling_added_after_it(db_session):
+    add_location(db_session, "HELD PLACE", names_person=True, privacy_hold=True)
+    add_location(db_session, "HELD PLACE AGAIN", name="Held Place")
+
+    row = location(db_session, "HELD PLACE AGAIN")
+
+    assert (row["normalized_address"], row["lat"], row["street"]) == (None, None, None)
 
 
 def test_a_held_location_has_no_name_street_or_pin(db_session):
@@ -419,7 +412,7 @@ def test_a_handled_hold_publishes_as_a_flagged_location_with_its_street_only(
         "HELD PLACE",
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
 
     row = location(db_session, "HELD PLACE")

@@ -6,7 +6,8 @@ batching, the call budget, the call records and the exit code, is the same for b
 so it lives in job.py.
 
 This is the only code that reads raw values or writes normalizations. A row
-whose source is `human` is never selected and never written.
+whose source is `human` is never selected and never written. A location answer is a
+spelling and the location its name joins, and a join never clears the location's flag.
 """
 
 from collections import defaultdict
@@ -16,10 +17,17 @@ from typing import Any, Protocol
 
 from locations.canonical import canonical_address, canonical_crossing, crossing_key
 from postgres import utc_now
-from postgres.models.address_normalization import AddressNormalization
+from postgres.location_store import (
+    PERSON,
+    disagrees,
+    flag_location,
+    join_location,
+    location_key,
+)
 from postgres.models.incident_type_category import IncidentTypeCategory
+from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -244,7 +252,6 @@ class Locations:
 
     def __init__(self, streets: Sequence[str]) -> None:
         self._streets = list(streets)
-        self._place_codes: dict[str, str | None] = {}
         self._crossings: dict[str, str] | None = None
         # The session the run was planned with. The job commits after every batch, so
         # each request reads the names the earlier batches stored.
@@ -258,16 +265,13 @@ class Locations:
 
     def plan(self, session: Session, redo: bool) -> Plan:
         place_codes = _place_codes(session)
-        rows = {
-            row.raw_address: row
-            for row in session.scalars(select(AddressNormalization))
-        }
+        rows = _spellings(session)
         raws = sorted(place_codes)
         redoing = {raw for raw in raws if redo and _is_redo_location(rows.get(raw))}
         valued = {
             canonical_address(raw): row
             for raw, row in rows.items()
-            if row.normalized_address is not None and raw not in redoing
+            if row.location_id is not None and raw not in redoing
         }
 
         settled = 0
@@ -277,12 +281,12 @@ class Locations:
             key = canonical_address(raw)
             if raw in redoing:
                 by_key[key].append(raw)
-            elif _needs_value(row, row.normalized_address if row else None):
+            elif _needs_value(row, row.location_id if row else None):
                 sibling = valued.get(key)
                 if sibling is None:
                     by_key[key].append(raw)
                 else:
-                    self._copy(session, raw, place_codes[raw], sibling)
+                    self._copy(session, raw, sibling)
                     settled += 1
 
         groups = _groups(by_key)
@@ -295,7 +299,8 @@ class Locations:
             ],
             self._streets,
             _known_places(
-                {raw: row for raw, row in rows.items() if raw not in redoing}
+                {raw: row for raw, row in rows.items() if raw not in redoing},
+                place_codes,
             ),
         )
         by_canonical = {canonical_address(g.sent): g for g in groups}
@@ -309,8 +314,8 @@ class Locations:
                 self._write(
                     session,
                     raw,
-                    place_codes[raw],
-                    normalized_address=rule.normalized_address,
+                    set_by="rule",
+                    name=rule.normalized_address,
                     kind=rule.kind,
                     geocode_query=rule.geocode_query,
                     street=rule.street,
@@ -336,37 +341,29 @@ class Locations:
             )
             if raws_to_send:
                 to_send.append(Group(raws_to_send))
-        self._place_codes = place_codes
         self._session = session
         return Plan(to_send, settled)
 
     @staticmethod
     def _already_current(
-        row: AddressNormalization | None, version: str, redoing: set[str], raw: str
+        row: LocationSpelling | None, version: str, redoing: set[str], raw: str
     ) -> bool:
         """A redo skips a row that is already on the version it would get."""
         return raw in redoing and row is not None and row.prompt_version == version
 
-    def _copy(
-        self,
-        session: Session,
-        raw: str,
-        place_code: str | None,
-        sibling: AddressNormalization,
-    ) -> None:
-        self._write(
+    def _copy(self, session: Session, raw: str, sibling: LocationSpelling) -> None:
+        _upsert(
             session,
+            LocationSpelling,
+            "raw_address",
             raw,
-            place_code,
-            normalized_address=sibling.normalized_address,
-            kind=sibling.kind,
-            geocode_query=sibling.geocode_query,
-            street=sibling.street,
-            names_person=sibling.names_person,
-            source=sibling.source,
-            prompt_version=sibling.prompt_version,
-            ai_call_id=sibling.ai_call_id,
-            needs_review=sibling.needs_review,
+            {
+                "location_id": sibling.location_id,
+                "source": sibling.source,
+                "prompt_version": sibling.prompt_version,
+                "ai_call_id": sibling.ai_call_id,
+                "needs_review": sibling.needs_review,
+            },
         )
 
     def request(self, groups: Sequence[Group]) -> Request:
@@ -395,14 +392,15 @@ class Locations:
         item: LocationItem = accepted.item
         street = canonical_address(item.street) if item.street.strip() else None
         for raw in group.raws:
-            if _has_own_pin(session, raw):
-                self._keep_named_pin(session, raw, item, accepted, ai_call_id)
+            pinned = _spelling_on_a_kept_pin(session, raw, _stored_name(item))
+            if pinned is not None:
+                self._keep_named_pin(pinned, item, accepted, ai_call_id)
                 continue
             self._write(
                 session,
                 raw,
-                self._place_codes.get(raw),
-                normalized_address=item.normalized_address,
+                set_by="ai",
+                name=item.normalized_address,
                 kind=item.kind,
                 geocode_query=item.geocode_query or None,
                 street=street,
@@ -417,38 +415,25 @@ class Locations:
 
     def _keep_named_pin(
         self,
-        session: Session,
-        raw: str,
+        spelling: LocationSpelling,
         item: LocationItem,
         accepted: Accepted[Any],
         ai_call_id: str | None,
     ) -> None:
-        """A hand-placed or researched pin stays on its own name, as a human row's does.
-        The privacy flag and the version still follow the answer, and a different answer
-        marks the row for a person to merge."""
-        row = session.scalars(
-            select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-        ).one()
-        session.execute(
-            update(AddressNormalization)
-            .where(AddressNormalization.id == row.id)
-            .values(
-                names_person=item.names_person,
-                prompt_version=self.version(),
-                ai_call_id=ai_call_id,
-                needs_review=(
-                    row.needs_review
-                    or accepted.needs_review
-                    or row.normalized_address != item.normalized_address
-                ),
-                updated_at=utc_now(),
-            )
-        )
+        """A hand-placed or researched pin keeps its spellings. The flag and the version
+        still follow the answer, and the different name marks the spelling for a person."""
+        assert spelling.location is not None
+        if item.names_person:
+            flag_location(spelling.location, "ai")
+        spelling.prompt_version = self.version()
+        spelling.ai_call_id = ai_call_id
+        spelling.needs_review = True
+        spelling.updated_at = utc_now()
 
     def fail(self, session: Session, group: Group) -> int:
         for raw in group.raws:
             _charge_attempt(
-                session, AddressNormalization, "raw_address", "normalized_address", raw
+                session, LocationSpelling, "raw_address", "location_id", raw
             )
         return len(group.raws)
 
@@ -456,59 +441,80 @@ class Locations:
         return _entries_with(session, LogEntry.location, raws)
 
     def waiting(self, session: Session) -> int:
-        rows = {
-            row.raw_address: row
-            for row in session.scalars(select(AddressNormalization))
-        }
+        rows = _spellings(session)
         return sum(
-            _needs_value(
-                rows.get(raw), rows[raw].normalized_address if raw in rows else None
-            )
+            _needs_value(rows.get(raw), rows[raw].location_id if raw in rows else None)
             for raw in _place_codes(session)
         )
 
     def _write(
-        self, session: Session, raw: str, place_code: str | None, **values: Any
+        self,
+        session: Session,
+        raw: str,
+        *,
+        set_by: str,
+        name: str,
+        kind: str,
+        geocode_query: str | None,
+        street: str | None,
+        names_person: bool,
+        source: str,
+        prompt_version: str,
+        ai_call_id: str | None,
+        needs_review: bool,
+        failed_attempts: int | None = None,
     ) -> None:
-        if values.get("kind") == "intersection" and values.get("normalized_address"):
+        """Put the spelling on the location its name joins, unless a human owns it."""
+        existing = session.scalar(
+            select(LocationSpelling.source).where(LocationSpelling.raw_address == raw)
+        )
+        if existing == "human":
+            return
+        if kind == "intersection":
             # Only an intersection is a crossing: "Wright and Sons, Main St" is a place.
-            shown = self._crossing_text(session, values["normalized_address"])
-            values = {
-                **values,
-                "normalized_address": shown,
-                "geocode_query": f"{shown}, Lebanon, NH",
-            }
+            name = self._crossing_text(session, name)
+            geocode_query = f"{name}, Lebanon, NH"
+        location = join_location(
+            session,
+            name,
+            set_by=set_by,
+            names_person=names_person,
+            kind=kind,
+            street=street,
+            geocode_query=geocode_query,
+        )
+        attempts = (
+            {} if failed_attempts is None else {"failed_attempts": failed_attempts}
+        )
         _upsert(
             session,
-            AddressNormalization,
+            LocationSpelling,
             "raw_address",
             raw,
-            {**values, "place_code": place_code},
-            cleared_if_changed=_COORDINATES_CLEARED_ON_NEW_ADDRESS,
-            changes_on="normalized_address",
+            {
+                "location_id": location.id,
+                "source": source,
+                "prompt_version": prompt_version,
+                "ai_call_id": ai_call_id,
+                "needs_review": needs_review or disagrees(location, kind, street),
+                **attempts,
+            },
         )
 
     def _crossing_text(self, session: Session, normalized: str) -> str:
         """The text a crossing is stored as: its legs in order, in the spelling the
-        crossing already has. A `human` row's spelling comes first, then the lowest id, so
-        a new spelling lands on the text the rest already share. The backfill picks the
-        most-used spelling instead, and the two agree once every row has the same text."""
+        crossing already has. A person's spelling comes first, then the lowest id, so a new
+        spelling lands on the location the rest already share."""
         if self._crossings is None:
             self._crossings = {}
-            rows = session.execute(
-                select(AddressNormalization.normalized_address)
-                .where(
-                    AddressNormalization.kind == "intersection",
-                    AddressNormalization.normalized_address.is_not(None),
-                )
-                .order_by(
-                    (AddressNormalization.source == "human").desc(),
-                    AddressNormalization.id,
-                )
+            names = session.scalars(
+                select(Location.name)
+                .where(Location.kind == "intersection")
+                .order_by((Location.names_person_set_by == PERSON).desc(), Location.id)
             )
-            for (stored,) in rows:
-                key = crossing_key(stored) if stored else None
-                if stored and key is not None:
+            for stored in names:
+                key = crossing_key(stored)
+                if key is not None:
                     self._crossings.setdefault(key, stored)
         ordered = canonical_crossing(normalized)
         key = crossing_key(ordered)
@@ -533,6 +539,13 @@ def _distinct(session: Session, column: Any) -> list[str]:
     return sorted(session.scalars(select(column).where(column.is_not(None)).distinct()))
 
 
+def _spellings(session: Session) -> dict[str, LocationSpelling]:
+    rows = session.scalars(
+        select(LocationSpelling).execution_options(populate_existing=True)
+    )
+    return {row.raw_address: row for row in rows}
+
+
 def _place_codes(session: Session) -> dict[str, str | None]:
     """Every raw location, with the place code its entries print, if any."""
     rows = session.execute(
@@ -550,18 +563,19 @@ def _group_place_code(
 
 
 def _known_places(
-    rows: Mapping[str, AddressNormalization],
+    rows: Mapping[str, LocationSpelling], place_codes: Mapping[str, str | None]
 ) -> dict[str, PlaceNormalization]:
-    """Place codes that already have a place normalization with no review mark."""
+    """Place codes whose spelling is on a place, with no review mark."""
     places: dict[str, PlaceNormalization] = {}
-    for row in rows.values():
+    for raw, row in rows.items():
+        code = place_codes.get(raw)
         if (
-            row.place_code
-            and row.kind == "place"
-            and row.normalized_address
+            code
+            and row.location is not None
+            and row.location.kind == "place"
             and not row.needs_review
         ):
-            places[row.place_code] = PlaceNormalization(row.normalized_address, "place")
+            places[code] = PlaceNormalization(row.location.name, "place")
     return places
 
 
@@ -571,19 +585,28 @@ KNOWN_PLACE_LIMIT = 100
 _PERSON_PLACED = ("manual", "research")
 
 
-def _has_own_pin(session: Session, raw: str) -> bool:
-    return bool(
-        session.scalar(
-            select(func.count())
-            .select_from(AddressNormalization)
-            .where(
-                AddressNormalization.raw_address == raw,
-                AddressNormalization.normalized_address.is_not(None),
-                AddressNormalization.source != "human",
-                AddressNormalization.geocoded_via.in_(_PERSON_PLACED),
-            )
-        )
+def _stored_name(item: LocationItem) -> str:
+    """The name as it would be stored: a crossing has its legs in order."""
+    name = item.normalized_address
+    return canonical_crossing(name) if item.kind == "intersection" else name
+
+
+def _spelling_on_a_kept_pin(
+    session: Session, raw: str, name: str
+) -> LocationSpelling | None:
+    """The spelling, when it sits on a person's or a researched pin and the answer names
+    another location. Moving it would leave the pin behind."""
+    spelling = session.scalar(
+        select(LocationSpelling)
+        .where(LocationSpelling.raw_address == raw)
+        .execution_options(populate_existing=True)
     )
+    if spelling is None or spelling.source == "human" or spelling.location is None:
+        return None
+    location = spelling.location
+    if location.geocoded_via not in _PERSON_PLACED:
+        return None
+    return spelling if location_key(name) != location.key else None
 
 
 def names_in_use(
@@ -604,29 +627,24 @@ def names_in_use(
         w for text in canonical for w in text.split() if len(w) >= 4 and w.isalpha()
     }
     rows = session.execute(
-        select(
-            AddressNormalization.normalized_address,
-            AddressNormalization.street,
-            func.count(),
-        )
+        select(Location.name, Location.street, func.count())
+        .join(LocationSpelling, LocationSpelling.location_id == Location.id)
         .where(
-            AddressNormalization.kind == "place",
-            AddressNormalization.normalized_address.is_not(None),
-            AddressNormalization.names_person.is_(False),
-            AddressNormalization.needs_review.is_(False),
-            AddressNormalization.source != "human",
+            Location.kind == "place",
+            Location.names_person.is_(False),
+            Location.names_person_set_by != PERSON,
+            LocationSpelling.needs_review.is_(False),
+            LocationSpelling.source != "human",
             or_(
-                AddressNormalization.prompt_version.like(f"{LOCATION_PROMPT_VERSION}%"),
-                (AddressNormalization.source == "rule")
-                & (AddressNormalization.prompt_version == rules_prompt_version()),
+                LocationSpelling.prompt_version.like(f"{LOCATION_PROMPT_VERSION}%"),
+                (LocationSpelling.source == "rule")
+                & (LocationSpelling.prompt_version == rules_prompt_version()),
             ),
         )
-        .group_by(AddressNormalization.normalized_address, AddressNormalization.street)
+        .group_by(Location.name, Location.street)
     ).all()
     shared: dict[str, int] = defaultdict(int)
     for name, street, count in rows:
-        if name is None:
-            continue
         first_word = next(iter(canonical_address(name).split()), "")
         if street in mentioned or first_word in words:
             shared[name] += count
@@ -634,11 +652,9 @@ def names_in_use(
     return ranked[:KNOWN_PLACE_LIMIT]
 
 
-def _is_redo_location(row: AddressNormalization | None) -> bool:
+def _is_redo_location(row: LocationSpelling | None) -> bool:
     return (
-        row is not None
-        and row.normalized_address is not None
-        and row.source in ("ai", "rule")
+        row is not None and row.location_id is not None and row.source in ("ai", "rule")
     )
 
 
@@ -655,46 +671,18 @@ def _groups(by_key: Mapping[str, Sequence[str]]) -> list[Group]:
     return [Group(tuple(sorted(raws))) for _, raws in sorted(by_key.items())]
 
 
-# Coordinates belong to an address. When the address changes they no longer apply.
-_COORDINATES_CLEARED_ON_NEW_ADDRESS = {
-    "lat": None,
-    "lng": None,
-    "coordinate_precision": None,
-    "geocoded_via": None,
-    "osm_ref": None,
-    "geocode_source_url": None,
-    "geocode_attempts": 0,
-}
-
-
 def _upsert(
-    session: Session,
-    model: Any,
-    key_column: str,
-    raw: str,
-    values: dict[str, Any],
-    cleared_if_changed: Mapping[str, Any] | None = None,
-    changes_on: str | None = None,
+    session: Session, model: Any, key_column: str, raw: str, values: dict[str, Any]
 ) -> None:
-    """Insert, or update unless a human owns the row.
-
-    `cleared_if_changed` columns are reset when `changes_on` gets a new value.
-    """
+    """Insert, or update unless a human owns the row."""
     now = utc_now()
     statement = insert(model).values(
         **{key_column: raw}, created_at=now, updated_at=now, **values
     )
-    set_ = {**values, "updated_at": now}
-    if cleared_if_changed and changes_on:
-        changed = getattr(model, changes_on).is_distinct_from(
-            getattr(statement.excluded, changes_on)
-        )
-        for column, reset in cleared_if_changed.items():
-            set_[column] = case((changed, reset), else_=getattr(model, column))
     session.execute(
         statement.on_conflict_do_update(
             index_elements=[key_column],
-            set_=set_,
+            set_={**values, "updated_at": now},
             where=model.source.is_distinct_from("human"),
         )
     )

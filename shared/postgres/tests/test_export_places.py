@@ -9,9 +9,9 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 import pytest
-from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row
 from sqlalchemy import select, text
 
 # report-gen binds $1, the first day published. SQLAlchemy names it :since.
@@ -47,21 +47,28 @@ def add_place(
 ) -> None:
     lat, lng = coordinates
     for raw in raw_spellings:
-        session.add(
-            AddressNormalization(
-                raw_address=raw,
-                normalized_address=normalized,
-                lat=float(lat),
-                lng=float(lng),
-                kind=kind,
-                coordinate_precision=precision,
-                street=street,
-                source="ai",
-                created_at=NOW,
-                updated_at=NOW,
-            )
+        add_row(
+            session,
+            raw,
+            name=normalized,
+            lat=float(lat),
+            lng=float(lng),
+            kind=kind,
+            coordinate_precision=precision,
+            street=street,
+            source="ai",
         )
-    session.flush()
+
+
+def flag(session, raw: str) -> None:
+    """Flag the location the raw text is on."""
+    session.execute(
+        text(
+            "UPDATE locations SET names_person = true WHERE id ="
+            " (SELECT location_id FROM location_spellings WHERE raw_address = :raw)"
+        ),
+        {"raw": raw},
+    )
 
 
 def name_type(session, incident_type: str | None) -> None:
@@ -305,7 +312,7 @@ def test_an_id_is_a_url_safe_slug_of_the_normalized_address(db_session):
 
 def test_two_pins_with_one_slug_get_different_ids(db_session):
     add_place(db_session, "12 Main St", ("43.60", "-72.20"), "MAIN A")
-    add_place(db_session, "12 Main St", ("43.61", "-72.21"), "MAIN B")
+    add_place(db_session, "12 Main-St", ("43.61", "-72.21"), "MAIN B")
     add_entries(db_session, "MAIN A", "Alarm")
     add_entries(db_session, "MAIN B", "Alarm")
 
@@ -352,7 +359,7 @@ def test_one_odd_ai_kind_does_not_turn_a_place_into_a_road(db_session):
 
 def test_a_natural_slug_ending_in_2_does_not_collide_with_a_suffixed_id(db_session):
     add_place(db_session, "12 Main St", ("43.60", "-72.20"), "MAIN A")
-    add_place(db_session, "12 Main St", ("43.61", "-72.21"), "MAIN B")
+    add_place(db_session, "12 Main-St", ("43.61", "-72.21"), "MAIN B")
     add_place(db_session, "12 Main St 2", ("43.62", "-72.22"), "MAIN TWO")
     for raw in ("MAIN A", "MAIN B", "MAIN TWO"):
         add_entries(db_session, raw, "Alarm")
@@ -674,7 +681,7 @@ def test_the_busiest_street_pin_wins_and_a_tie_goes_to_the_lowest_id(db_session)
     add_street(db_session, "Mount Support Rd", 5, "MT SUPPORT")
     add_place(
         db_session,
-        "Mount Support Road",
+        "Mount Support Rd Annex",
         ("43.6750", "-72.2660"),
         "MT SUPPORT ROAD",
         kind="place",
@@ -694,7 +701,7 @@ def test_the_busiest_street_pin_wins_and_a_tie_goes_to_the_lowest_id(db_session)
         reported_at=datetime(2026, 7, 1),
     )
 
-    assert pin(db_session, QUARRY)["street_id"] == "mount-support-road"
+    assert pin(db_session, QUARRY)["street_id"] == "mount-support-rd-annex"
 
 
 def test_a_place_is_approximate_when_any_of_its_spellings_is(db_session):
@@ -852,12 +859,7 @@ def add_flagged(session, raw: str = "F AND 2 YO CHILD", calls: int = 2) -> None:
         precision="exact",
         street="EXAMPLE ST",
     )
-    session.execute(
-        text(
-            "UPDATE address_normalizations SET names_person = true WHERE raw_address = :r"
-        ),
-        {"r": raw},
-    )
+    flag(session, raw)
     add_entries(session, raw, *["Alarm"] * calls)
 
 
@@ -913,11 +915,7 @@ def test_a_flagged_location_with_no_street_is_off_the_map(db_session):
         kind="place",
         street=None,
     )
-    db_session.execute(
-        text(
-            "UPDATE address_normalizations SET names_person = true WHERE raw_address = 'NO STREET'"
-        )
-    )
+    flag(db_session, "NO STREET")
     add_entries(db_session, "NO STREET", "Alarm")
 
     assert pin(db_session, "Example St")["count"] == 3
@@ -943,8 +941,8 @@ def test_a_human_row_publishes_its_own_pin_only_when_cleared(
     )
     db_session.execute(
         text(
-            "UPDATE address_normalizations SET source = 'human', names_person = :flag"
-            " WHERE raw_address = 'HAND'"
+            "UPDATE locations SET names_person_set_by = 'person', names_person = :flag"
+            " WHERE name = 'Hand Placed Shop, Example St'"
         ),
         {"flag": names_person},
     )
@@ -1191,7 +1189,7 @@ def test_the_street_pin_is_chosen_by_its_own_calls_not_by_the_folded_traffic(
     add_bare_street(db_session, calls=2, raw="EX ST")
     add_place(
         db_session,
-        "Example Street",
+        "Example St Annex",
         ("43.6750", "-72.2660"),
         "EX STREET",
         kind="place",
@@ -1203,7 +1201,7 @@ def test_the_street_pin_is_chosen_by_its_own_calls_not_by_the_folded_traffic(
 
     # All six went to the street with more calls of its own, not to the other one.
     assert pin(db_session, "Example St")["count"] == 2 + 6
-    assert pin(db_session, "Example Street")["count"] == 1
+    assert pin(db_session, "Example St Annex")["count"] == 1
 
 
 def test_a_hidden_places_traffic_folds_like_any_places(db_session):

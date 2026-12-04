@@ -2,9 +2,10 @@ import csv
 from datetime import date, datetime
 
 import pytest
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import select
+from postgres_testing.location_rows import add_row, the_row
+from sqlalchemy import delete, select
 
 from scripts.normalize import place_sheet
 
@@ -25,15 +26,7 @@ def add_place(
         "geocoded_via": "nominatim",
         **columns,
     }
-    session.add(
-        AddressNormalization(
-            raw_address=raw,
-            normalized_address=normalized,
-            created_at=NOW,
-            updated_at=NOW,
-            **values,
-        )
-    )
+    add_row(session, raw, name=normalized, **values)
     for number, incident_type in enumerate(calls):
         session.add(
             LogEntry(
@@ -67,11 +60,8 @@ def fill(path, **typed: tuple[str, ...]) -> None:
         writer.writerows(rows)
 
 
-def row_for(session, raw: str) -> AddressNormalization:
-    session.expire_all()
-    return session.scalars(
-        select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-    ).one()
+def row_for(session, raw: str):
+    return the_row(session, raw)
 
 
 # --- export ---
@@ -168,9 +158,7 @@ def test_text_that_could_run_as_a_formula_is_quoted_in_the_sheet(db_session, tmp
 # --- import ---
 
 
-def test_a_filled_row_sets_every_row_for_the_address_as_a_human_placement(
-    db_session, tmp_path
-):
+def test_a_filled_row_places_the_location_for_every_spelling(db_session, tmp_path):
     add_place(db_session, "SHOP A", "Shop, Mount Support Rd")
     add_place(db_session, "SHOP B", "Shop, Mount Support Rd")
     path = tmp_path / "sheet.csv"
@@ -179,16 +167,12 @@ def test_a_filled_row_sets_every_row_for_the_address_as_a_human_placement(
 
     result = place_sheet.import_sheet(db_session, path)
 
-    assert (result.changed_places, result.changed_rows, result.rejected) == (1, 2, [])
+    assert (result.changed_places, result.rejected) == (1, [])
     for raw in ("SHOP A", "SHOP B"):
         row = row_for(db_session, raw)
         assert (row.lat, row.lng) == (43.67, -72.26)
-        assert (row.source, row.geocoded_via, row.coordinate_precision) == (
-            "human",
-            "manual",
-            "exact",
-        )
-        assert (row.needs_review, row.osm_ref) == (False, None)
+        assert (row.geocoded_via, row.coordinate_precision) == ("manual", "exact")
+        assert (row.source, row.osm_ref) == ("ai", None)
 
 
 def test_blank_rows_are_skipped_and_counted(db_session, tmp_path):
@@ -227,24 +211,19 @@ def test_a_bad_row_is_rejected_with_its_line_and_changes_nothing(
     assert (row.lat, row.source) == (STREET_POINT[0], "ai")
 
 
-def test_a_human_row_is_never_overwritten(db_session, tmp_path):
+def test_a_persons_location_is_never_overwritten(db_session, tmp_path):
     add_place(db_session, "SHOP", "Shop, Mount Support Rd")
     path = tmp_path / "sheet.csv"
     place_sheet.export_sheet(db_session, path)
     fill(path, Shop=("43.6700", "-72.2600"))
-    add_place(
-        db_session,
-        "SHOP HUMAN",
-        "Shop, Mount Support Rd",
-        source="human",
-        lat=STREET_POINT[0],
-        lng=STREET_POINT[1],
-    )
+    location = db_session.get(Location, row_for(db_session, "SHOP").location_id)
+    location.names_person_set_by = "person"
+    db_session.commit()
 
-    place_sheet.import_sheet(db_session, path)
+    result = place_sheet.import_sheet(db_session, path)
 
-    human = row_for(db_session, "SHOP HUMAN")
-    assert (human.lat, human.source) == (STREET_POINT[0], "human")
+    assert result.changed_places == 0
+    assert row_for(db_session, "SHOP").lat == STREET_POINT[0]
 
 
 def test_a_row_the_geocode_job_moved_since_the_export_is_left_alone(
@@ -254,13 +233,13 @@ def test_a_row_the_geocode_job_moved_since_the_export_is_left_alone(
     path = tmp_path / "sheet.csv"
     place_sheet.export_sheet(db_session, path)
     fill(path, Shop=("43.6700", "-72.2600"))
-    moved = row_for(db_session, "SHOP")
+    moved = db_session.get(Location, row_for(db_session, "SHOP").location_id)
     moved.lat, moved.coordinate_precision = 43.65, "exact"
     db_session.commit()
 
     result = place_sheet.import_sheet(db_session, path)
 
-    assert result.changed_rows == 0
+    assert result.changed_places == 0
     assert "nothing was changed" in result.rejected[0][1]
     assert row_for(db_session, "SHOP").lat == 43.65
 
@@ -289,7 +268,7 @@ def test_main_exports_then_imports_and_reports(db_session, tmp_path, capsys):
 
     out = capsys.readouterr().out
     assert "Wrote 1 places" in out
-    assert "1 places set by hand (1 rows), 0 blank rows skipped, 0 rejected." in out
+    assert "1 places set by hand, 0 blank rows skipped, 0 rejected." in out
 
 
 def test_main_import_returns_1_when_a_row_is_rejected(db_session, tmp_path, capsys):
@@ -337,7 +316,7 @@ def test_a_researched_row_keeps_an_existing_review_mark(db_session, tmp_path):
     assert row_for(db_session, "SHOP").needs_review is True
 
 
-def test_a_row_without_a_source_url_is_still_a_human_placement(db_session, tmp_path):
+def test_a_row_without_a_source_url_is_a_manual_pin(db_session, tmp_path):
     add_place(db_session, "SHOP", "Shop, Mount Support Rd")
     path = tmp_path / "sheet.csv"
     place_sheet.export_sheet(db_session, path)
@@ -346,11 +325,7 @@ def test_a_row_without_a_source_url_is_still_a_human_placement(db_session, tmp_p
     place_sheet.import_sheet(db_session, path)
 
     row = row_for(db_session, "SHOP")
-    assert (row.source, row.geocoded_via, row.geocode_source_url) == (
-        "human",
-        "manual",
-        None,
-    )
+    assert (row.geocoded_via, row.geocode_source_url) == ("manual", None)
 
 
 @pytest.mark.parametrize(
@@ -401,47 +376,93 @@ def test_a_sheet_without_the_source_url_column_still_imports(db_session, tmp_pat
         writer.writerows(rows)
 
     assert place_sheet.import_sheet(db_session, path).changed_places == 1
-    assert row_for(db_session, "SHOP").source == "human"
+    assert row_for(db_session, "SHOP").geocoded_via == "manual"
 
 
-def place_by_hand(session, tmp_path, **columns) -> AddressNormalization:
-    add_place(session, "SHOP", "Shop, Mount Support Rd", **columns)
+@pytest.mark.parametrize("flagged", [True, False])
+def test_a_hand_placement_leaves_the_flag_as_it_was(db_session, tmp_path, flagged):
+    add_place(db_session, "SHOP", "Shop, Mount Support Rd", names_person=flagged)
     path = tmp_path / "sheet.csv"
-    place_sheet.export_sheet(session, path)
+    place_sheet.export_sheet(db_session, path)
     fill(path, Shop=("43.6700", "-72.2600"))
-    place_sheet.import_sheet(session, path)
-    return row_for(session, "SHOP")
+
+    place_sheet.import_sheet(db_session, path)
+
+    row = row_for(db_session, "SHOP")
+    assert (row.names_person, row.names_person_set_by) == (flagged, "ai")
 
 
-@pytest.mark.parametrize("prompt_version", [None, "location-1+streets-abc"])
-def test_a_hand_placement_flags_a_name_the_ai_never_checked(
-    db_session, tmp_path, prompt_version
-):
-    row = place_by_hand(db_session, tmp_path, prompt_version=prompt_version)
-
-    assert (row.source, row.names_person) == ("human", True)
+# --- keeping pins across a reset ---
 
 
-@pytest.mark.parametrize(
-    "columns",
-    [
-        {"prompt_version": "location-3+streets-abc"},
-        {"source": "rule", "prompt_version": "rules-1"},
-    ],
-    ids=["current_ai_answer", "rule"],
-)
-def test_a_hand_placement_keeps_a_name_that_was_cleared(db_session, tmp_path, columns):
-    row = place_by_hand(db_session, tmp_path, **columns)
-
-    assert (row.source, row.names_person) == ("human", False)
-
-
-def test_a_hand_placement_never_clears_a_flag(db_session, tmp_path):
-    row = place_by_hand(
-        db_session,
-        tmp_path,
-        prompt_version="location-3+streets-abc",
-        names_person=True,
+def add_pinned(session, raw: str, name: str, via: str, **columns) -> None:
+    add_place(
+        session,
+        raw,
+        name,
+        geocoded_via=via,
+        coordinate_precision="exact",
+        **columns,
     )
 
-    assert row.names_person is True
+
+def wipe(session) -> None:
+    session.execute(delete(LocationSpelling))
+    session.execute(delete(Location))
+    session.commit()
+
+
+def test_keep_writes_only_the_pins_a_person_or_research_placed(db_session, tmp_path):
+    add_pinned(db_session, "A", "Hand Spot", "manual")
+    add_pinned(db_session, "B", "Found Spot", "research", geocode_source_url=PAGE)
+    add_pinned(db_session, "C", "Looked Up Spot", "nominatim")
+    path = tmp_path / "pins.csv"
+
+    assert place_sheet.keep_pins(db_session, path) == 2
+
+    assert [r["name"] for r in read(path)] == ["Found Spot", "Hand Spot"]
+
+
+def test_restore_puts_every_kept_pin_back_after_a_reset(db_session, tmp_path):
+    add_pinned(db_session, "A", "Hand Spot", "manual", names_person=True)
+    add_pinned(db_session, "B", "=CMD Spot", "research", geocode_source_url=PAGE)
+    path = tmp_path / "pins.csv"
+    place_sheet.keep_pins(db_session, path)
+    wipe(db_session)
+
+    assert place_sheet.restore_pins(db_session, path) == (2, 2)
+
+    restored = {row.name: row for row in db_session.scalars(select(Location)).all()}
+    hand, found = restored["Hand Spot"], restored["=CMD Spot"]
+    assert (hand.lat, hand.geocoded_via, hand.names_person) == (
+        STREET_POINT[0],
+        "manual",
+        True,
+    )
+    assert (found.geocode_source_url, found.names_person) == (PAGE, False)
+
+
+def test_restore_can_set_a_flag_but_never_clear_one(db_session, tmp_path):
+    add_pinned(db_session, "A", "Hand Spot", "manual", source="human")
+    path = tmp_path / "pins.csv"
+    place_sheet.keep_pins(db_session, path)
+    location = db_session.scalars(select(Location)).one()
+    location.names_person = True
+    db_session.commit()
+
+    place_sheet.restore_pins(db_session, path)
+
+    db_session.expire_all()
+    assert (location.names_person, location.names_person_set_by) == (True, "person")
+
+
+def test_restore_fails_when_two_pins_land_on_one_place(db_session, tmp_path, capsys):
+    add_pinned(db_session, "A", "Hand Spot", "manual")
+    path = tmp_path / "pins.csv"
+    place_sheet.keep_pins(db_session, path)
+    [row] = read(path)
+    with path.open("a", newline="") as handle:
+        csv.DictWriter(handle, fieldnames=list(row)).writerow({**row, "lat": "43.6"})
+
+    assert place_sheet.main(["restore", str(path)]) == 1
+    assert "2 pins in the file, 1 on their places." in capsys.readouterr().out

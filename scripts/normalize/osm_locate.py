@@ -1,4 +1,4 @@
-"""Place a normalized location from the OpenStreetMap snapshot.
+"""Place a location from the OpenStreetMap snapshot.
 
 A house address and an intersection are settled by code. A named place gets a short list
 of real features near its street, and the AI picks one or none. See `place_match`.
@@ -20,7 +20,7 @@ from locations.osm import (
     place_candidates,
     route_in,
 )
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.location import Location
 
 from scripts.normalize.backends import AiBackendUnavailable, AiCallFailed
 
@@ -45,8 +45,8 @@ class OsmLocator:
     # that stopped, or a call that failed. A miss with none of these is a real "no".
     unanswered: int = 0
 
-    def locate(self, row: AddressNormalization) -> Match | None:
-        normalized = row.normalized_address or ""
+    def locate(self, row: Location) -> Match | None:
+        normalized = row.name
         if row.kind == "intersection":
             return self._intersection(normalized)
         if row.kind == "highway":
@@ -55,10 +55,10 @@ class OsmLocator:
             return self._address_or_place(row, normalized)
         return None
 
-    def locate_highway(self, row: AddressNormalization) -> Match | None:
+    def locate_highway(self, row: Location) -> Match | None:
         """An approximate point on the road a bare highway row names, as a bare street gets
         one. The job calls this only for a highway that names no exit and no cross street."""
-        for text in (row.street, row.normalized_address):
+        for text in (row.street, row.name):
             if text and (found := locate_road(self.snapshot, text)) is not None:
                 return found
         return None
@@ -78,9 +78,7 @@ class OsmLocator:
             return street
         return route_in(street) or street
 
-    def _address_or_place(
-        self, row: AddressNormalization, normalized: str
-    ) -> Match | None:
+    def _address_or_place(self, row: Location, normalized: str) -> Match | None:
         # "Hannaford, 70 Market St" is a place with a name. "8 Commerce Ave" has none.
         name, _, address = normalized.rpartition(", ")
         number, street = split_house_number(strip_unit(canonical_address(address))[0])

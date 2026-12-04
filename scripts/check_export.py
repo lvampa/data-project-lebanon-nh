@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 from bootstrap import bootstrap
 from postgres import open_session
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.location import Location, LocationSpelling
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -141,9 +141,9 @@ def exported_strings(export: Path) -> str:
 def check_person_text(export: Path, session: Session) -> list[str]:
     """No flagged location's text appears in the export.
 
-    A flagged row's raw text is never published, so it must not appear at all. Its
-    normalized text may appear only when it is a plain address or street, or when every row
-    with that text has been handled by a person. A held row is checked like any other.
+    The raw text of any spelling of a flagged location is never published, so it must not
+    appear at all. The location's name may appear only when it is a plain address or street,
+    or when a person has released its hold.
 
     A text under 8 characters is not scanned, since a short street name would match half the
     export. That makes this check not fail-closed for short texts.
@@ -151,33 +151,27 @@ def check_person_text(export: Path, session: Session) -> list[str]:
     streets = street_set(session)
     rows = session.execute(
         select(
-            AddressNormalization.raw_address,
-            AddressNormalization.normalized_address,
-            AddressNormalization.street,
-            AddressNormalization.names_person,
-            AddressNormalization.privacy_hold,
-            AddressNormalization.privacy_handled_at,
+            LocationSpelling.raw_address,
+            Location.name,
+            Location.street,
+            Location.privacy_hold,
+            Location.privacy_released_at,
         )
+        .join(Location, Location.id == LocationSpelling.location_id)
+        .where(Location.names_person.is_(True))
     ).all()
-    unhandled = {
-        normalized.casefold()
-        for _, normalized, _, _, hold, handled_at in rows
-        if normalized and not (hold and handled_at is not None)
-    }
 
-    def scannable(text: str | None, street: str | None) -> str | None:
-        if text and len(text) >= MIN_PERSON_TEXT and text != street:
+    def scannable(text: str, street: str | None) -> str | None:
+        if len(text) >= MIN_PERSON_TEXT and text != street:
             return text.casefold()
         return None
 
     texts: set[str | None] = set()
-    for raw, normalized, street, flagged, _, _ in rows:
-        if not flagged:
-            continue
+    for raw, name, street, hold, released_at in rows:
         texts.add(scannable(raw, street))
-        folded = normalized.casefold() if normalized else ""
-        if folded in unhandled and not is_plain_address(folded, streets):
-            texts.add(scannable(normalized, street))
+        released = hold and released_at is not None
+        if not released and not is_plain_address(name.casefold(), streets):
+            texts.add(scannable(name, street))
     exported = exported_strings(export)
     found = sum(1 for text in texts if text and text in exported)
     return [f"{found} flagged person locations appear in the export"] if found else []
@@ -208,13 +202,13 @@ def check_links(export: Path) -> list[str]:
 def check_prompt_versions(session: Session) -> list[str]:
     """No AI location is on a prompt older than the first one that flags a person.
 
-    Rule rows store their own version, so only AI rows are counted. A version that cannot be
+    Rule spellings store their own version, so only AI ones are counted. A version that cannot be
     read counts as old.
     """
     versions = session.scalars(
-        select(AddressNormalization.prompt_version).where(
-            AddressNormalization.source == "ai",
-            AddressNormalization.normalized_address.is_not(None),
+        select(LocationSpelling.prompt_version).where(
+            LocationSpelling.source == "ai",
+            LocationSpelling.location_id.is_not(None),
         )
     ).all()
     numbers = [location_prompt_number(version) for version in versions]

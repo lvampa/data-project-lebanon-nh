@@ -16,7 +16,7 @@ from scripts.normalize.csv_cells import cell
 DEFAULT_DIR = Path(__file__).parents[2] / "tmp"
 
 COLUMNS = (
-    "raw_address",
+    "location",
     "log_name",
     "matched_osm_name",
     "matched_osm_address",
@@ -35,7 +35,7 @@ COLUMNS = (
 
 @dataclass(frozen=True)
 class Placed:
-    raw_address: str
+    location: str
     log_name: str
     match: Match
     old_lat: float | None
@@ -65,7 +65,7 @@ def _row(item: Placed) -> list[object]:
         else ""
     )
     return [
-        item.raw_address,
+        item.location,
         item.log_name,
         match.name,
         match.address,

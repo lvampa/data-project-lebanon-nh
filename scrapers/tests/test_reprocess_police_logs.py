@@ -9,8 +9,8 @@ from maintenance.reprocess_police_logs import ReprocessCounts, reprocess
 from mongo.archive import ArchivedResponse, RawArchive, content_hash
 from parsers.police_log import EXTRACTOR_VERSION, PARSER_VERSION
 from postgres.lock import POLICE_LOG_PARSE, advisory_lock
-from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
+from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
 from postgres.models.pdf_url import PdfUrl
 from pymongo.errors import ServerSelectionTimeoutError
@@ -275,9 +275,15 @@ def test_it_does_not_change_or_delete_any_normalization(db_session, archive):
     now = datetime(2026, 5, 12)
     db_session.add_all(
         [
-            AddressNormalization(
+            LocationSpelling(
                 raw_address="TIMBERWOOD DR",
-                normalized_address="TIMBERWOOD DR",
+                location=Location(
+                    key="TIMBERWOOD DR",
+                    name="TIMBERWOOD DR",
+                    names_person_set_by="ai",
+                    created_at=now,
+                    updated_at=now,
+                ),
                 created_at=now,
                 updated_at=now,
             ),
@@ -296,7 +302,8 @@ def test_it_does_not_change_or_delete_any_normalization(db_session, archive):
     def normalizations() -> list[tuple[object, ...]]:
         db_session.expire_all()
         return [
-            *db_session.execute(select(AddressNormalization)).all(),
+            *db_session.execute(select(LocationSpelling)).all(),
+            *db_session.execute(select(Location)).all(),
             *db_session.execute(select(IncidentTypeCategory)).all(),
         ]
 

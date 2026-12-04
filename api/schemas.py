@@ -80,6 +80,8 @@ class AddressResult(BaseModel):
     lat: float | None
     lng: float | None
     geocoded_via: str | None
+    # How many raw texts are on the location. The pin and the flag reach all of them.
+    spellings: int
 
 
 class CategoryRecord(BaseModel):

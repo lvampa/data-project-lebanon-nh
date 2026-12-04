@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row
 from sqlalchemy import select, text
 
 SQL = Path(__file__).resolve().parents[3] / "tools" / "report-gen" / "src" / "sql"
@@ -124,29 +125,19 @@ def test_the_total_still_counts_every_entry(db_session):
 
 
 def test_incidents_publish_the_public_location(db_session):
-    from postgres.models.address_normalization import AddressNormalization
-
     for raw, columns in [
-        ("MAIN STREET", {"normalized_address": "Main St"}),
-        ("SHOP", {"normalized_address": "Shop, Main St"}),
-        ("PERSON", {"normalized_address": "F and Child", "names_person": True}),
+        ("MAIN STREET", {"name": "Main St"}),
+        ("SHOP", {"name": "Shop, Main St"}),
+        ("PERSON", {"name": "F and Child", "names_person": True}),
         (
             "PERSON NO STREET",
-            {"normalized_address": "F and Child", "names_person": True, "street": None},
+            {"name": "M and Child", "names_person": True, "street": None},
         ),
     ]:
-        db_session.add(
-            AddressNormalization(
-                raw_address=raw,
-                created_at=NOW,
-                updated_at=NOW,
-                **{
-                    "kind": "place",
-                    "street": "MAIN ST",
-                    "source": "ai",
-                    **columns,
-                },
-            )
+        add_row(
+            db_session,
+            raw,
+            **{"kind": "place", "street": "MAIN ST", "source": "ai", **columns},
         )
     db_session.flush()
     for number, location in enumerate(

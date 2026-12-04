@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from postgres.models.address_normalization import AddressNormalization
+from postgres_testing.location_rows import add_row
 
 from scripts import privacy_holds
 from scripts.check_export import (
@@ -71,10 +71,12 @@ def export(tmp_path: Path) -> Path:
 
 
 def add_location(session, raw: str, **columns) -> None:
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **columns)
-    )
-    session.commit()
+    """A spelling of `raw`, on a location when it has a normalized address."""
+    if name := columns.pop("normalized_address", None):
+        columns["name"] = name
+    elif columns.keys() - {"source", "prompt_version"}:
+        columns["name"] = f"Unnamed {raw}"
+    add_row(session, raw, **columns)
 
 
 def test_a_complete_export_passes_the_file_checks(export):
@@ -114,17 +116,6 @@ def test_a_flagged_person_location_in_the_export_fails_without_printing_it(
     assert PLACE not in " ".join(problems)
 
 
-def test_a_normalized_text_an_unflagged_location_also_produces_is_still_a_leak(
-    export, db_session
-):
-    add_location(db_session, "RAW ONE", normalized_address=PLACE, names_person=True)
-    add_location(db_session, "RAW TWO", normalized_address=PLACE, names_person=False)
-    write(export, "incidents.json", [{"location": PLACE}])
-    assert check_person_text(export, db_session) == [
-        "1 flagged person locations appear in the export"
-    ]
-
-
 def test_a_plain_address_may_appear_even_when_a_flagged_row_has_it(export, db_session):
     add_location(
         db_session,
@@ -143,23 +134,24 @@ def test_a_text_whose_rows_were_all_handled_may_appear(export, db_session):
         normalized_address=PLACE,
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
     write(export, "incidents.json", [{"location": PLACE}])
     assert check_person_text(export, db_session) == []
 
 
-def test_a_text_with_one_row_not_handled_still_fails(export, db_session):
+def test_every_spelling_of_a_flagged_location_is_scanned(export, db_session):
     add_location(
         db_session,
         "RAW ONE",
         normalized_address=PLACE,
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
-    add_location(db_session, "RAW TWO", normalized_address=PLACE, names_person=False)
-    write(export, "incidents.json", [{"location": PLACE}])
+    add_location(db_session, "ZZ OTHER SPELLING", normalized_address=PLACE)
+    write(export, "incidents.json", [{"location": "ZZ Other Spelling"}])
+
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
     ]

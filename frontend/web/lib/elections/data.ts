@@ -1,7 +1,7 @@
 import type { ElectionsFile } from './types'
 
 // The numbers the pipeline will write to elections.json, as the City Clerk's results sheets and
-// the Census Bureau's estimates give them. Races and ballot questions are not here: see sample.ts.
+// the Census Bureau's estimates give them. City races and ballot questions are not in it yet.
 export const ELECTIONS_DATA: ElectionsFile = {
   // Ballot counts per ward, 2015 to 2026, by date. Each ward has the names on its checklist and the
   // ballots cast. March elections use the municipal sheet, whose school sheet repeats the same counts.

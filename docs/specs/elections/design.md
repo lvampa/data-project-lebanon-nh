@@ -10,7 +10,7 @@
 A turnout map shades the three wards by the share of their checklist that voted, for any of the 24 elections since 2015.
 Charts show turnout over the years, registered voters by ward, and registered voters beside residents.
 How the population has grown is on its own page, `/population`, which reads the population series from the same file.
-Race results and ballot questions show the winners and the yes and no counts for one election.
+Race results and ballot questions show the winners and the yes and no counts for the picked city election.
 The first prototypes are `tmp/elections-prototypes.html` and `tmp/elections-prototype.html`, which are untracked.
 
 ## Data flow
@@ -22,7 +22,8 @@ Census population estimates ─┘
 
 Today the page reads a typed module, `web/lib/elections/data.ts`, shaped like the file the pipeline will write.
 The turnout counts, the population series and the ward outlines in it are real.
-The races and ballot questions are sample data, named as such in the code and badged on the page, until the pipeline lands.
+City races and ballot questions are not in the module yet, so the page says an election's results are not published.
+State and federal races are not exported, and no party is.
 Swapping the module for a fetched file is one change in `web/lib/elections/index.ts`, which is the only place the page asks for data.
 
 The file holds three things:

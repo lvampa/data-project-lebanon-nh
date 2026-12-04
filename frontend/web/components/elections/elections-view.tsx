@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { RegisteredVsResidents } from '@/components/elections/registered-vs-residents'
-import { SampleResults } from '@/components/elections/sample-results'
+import { ElectionResults } from '@/components/elections/election-results'
 import { RegisteredChart } from '@/components/elections/registered-chart'
 import { TurnoutChart } from '@/components/elections/turnout-chart'
 import { TurnoutSection } from '@/components/elections/turnout-section'
@@ -15,6 +15,7 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
   )
 
   const counted = data.elections.filter(isCounted)
+  const selected = data.elections.find((e) => electionId(e) === selectedId)!
 
   return (
     <div className="flex flex-col gap-12">
@@ -26,12 +27,12 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
         </p>
       </header>
       <TurnoutSection data={data} selectedId={selectedId} onSelect={setSelectedId} />
+      <ElectionResults election={selected} />
       <div className="grid gap-4 lg:grid-cols-2">
         <TurnoutChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
         <RegisteredChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
       </div>
       <RegisteredVsResidents population={data.population} elections={counted} />
-      <SampleResults />
     </div>
   )
 }

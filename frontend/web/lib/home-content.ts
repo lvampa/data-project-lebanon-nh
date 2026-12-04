@@ -7,7 +7,7 @@ export const HERO_SLIDES: HeroSlide[] = [
   {
     eyebrow: 'Elections',
     title: 'How many Lebanon voters turn out, ward by ward',
-    body: 'Turnout in every election since 2015 on a map of the three wards, and how the number of registered voters compares with the number of residents.',
+    body: 'Turnout in every election since 2015 on a map of the three wards.',
     cta: { label: 'See turnout', href: '/elections' },
   },
   {
@@ -28,8 +28,7 @@ export const FEATURED_ITEMS: FeaturedItem[] = [
   {
     eyebrow: 'Elections',
     title: 'Turnout by ward, since 2015',
-    description:
-      'Ballots cast in every Lebanon election, and how registered voters compare with residents.',
+    description: 'Ballots cast in every Lebanon election.',
     href: '/elections',
     icon: Vote,
   },

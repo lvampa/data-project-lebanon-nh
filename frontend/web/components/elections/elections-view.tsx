@@ -22,8 +22,7 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
         <p className="eyebrow">Elections</p>
         <h1 className="mt-1.5 text-display-2">How Lebanon votes</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          Turnout by ward for every election since 2015, and how the number of voters compares with
-          the number of residents.
+          Turnout by ward for every election since 2015.
         </p>
       </header>
       <TurnoutSection data={data} selectedId={selectedId} onSelect={setSelectedId} />

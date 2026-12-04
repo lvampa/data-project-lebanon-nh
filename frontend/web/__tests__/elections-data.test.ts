@@ -73,15 +73,12 @@ describe('turnout', () => {
     expect(city.rate).toBeCloseTo(city.ballots / city.checklist, 6)
   })
 
-  it('fits the scale to whole points around the wards, or spans 0 to 100%', () => {
-    const fit = shading(nov2026, 'fit')
-    expect(fit.lo).toBeLessThan(Math.min(...fit.rates))
-    expect(fit.hi).toBeGreaterThan(Math.max(...fit.rates))
-    expect(Math.min(...fit.t)).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...fit.t)).toBeLessThanOrEqual(1)
-    const fixed = shading(nov2026, 'fixed')
-    expect([fixed.lo, fixed.hi]).toEqual([0, 1])
-    expect(fixed.t[0]).toBeCloseTo(fixed.rates[0], 6)
+  it('fits the scale to whole points around the wards', () => {
+    const { rates, lo, hi, t } = shading(nov2026)
+    expect(lo).toBeLessThan(Math.min(...rates))
+    expect(hi).toBeGreaterThan(Math.max(...rates))
+    expect(Math.min(...t)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...t)).toBeLessThanOrEqual(1)
   })
 
   it('runs the ramp from the lightest to the darkest blue', () => {

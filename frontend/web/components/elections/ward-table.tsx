@@ -17,19 +17,17 @@ import {
   percent,
   rampColor,
   shading,
-  type Scale,
 } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
 
 interface Props {
   election: CountedElection
-  scale: Scale
   hovered: number | null
 }
 
 // The headline, the three wards and the city, and the legend for the map's shading.
-export function WardTable({ election, scale, hovered }: Props) {
-  const { lo, hi, t } = shading(election, scale)
+export function WardTable({ election, hovered }: Props) {
+  const { lo, hi, t } = shading(election)
   const city = cityTotals(election)
   return (
     <div className="p-4.5">

@@ -1,0 +1,5 @@
+Survey,State,6-Digit,County,Census Place,FIPS Place,FIPS MCD,Pop,CSA,CBSA,Footnote,Central,Zip,Region,Division,Number of,Place,,1-unit,,,2-units,,,3-4 units,,,5+ units,,,1-unit rep,,,2-units rep,,,3-4 units rep,,,5+ units rep
+Date,Code,ID,Code,Code,Code,Code,  ,Code,Code,Code,City,Code,Code,Code,Months Rep,Name,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value
+ 
+2024,33,497000,009,0640,41300 ,41300 ,13808 ,999,30150, ,2,037661381  ,1,1,0,Lebanon,34,34,8191581,0,0,0,0,0,0,10,104,18766592,0,0,0,0,0,0,0,0,0,0,0,0
+2024,36,392000,053,    ,00000 ,41674 ,1294 ,532,45060, , ,13332      ,1,2,12,Lebanon town,6,6,2040451,0,0,0,0,0,0,0,0,0,6,6,2040451,0,0,0,0,0,0,0,0,0

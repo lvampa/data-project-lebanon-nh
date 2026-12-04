@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-11-23
-**Updated:** 2026-11-24
+**Updated:** 2026-12-03
 
 ## Overview
 
@@ -45,6 +45,9 @@ A deployed build with nothing at the data URL shows the error state on those fou
 
 The data side has its own script, `scripts/deploy-data.sh`, run from the repo root like `deploy.sh`.
 It takes `--dry-run`, which stops before the upload.
+Steps 1 to 3 are `scripts/export-checked.sh`, run through `uv run with-lock normalize`.
+Normalize takes the same lock, so it cannot change a location between the holds, the export and the check.
+When normalize is running, the publish stops with an error, and the other way round.
 1. It runs `uv run privacy-holds mark`, which holds unsafe person locations (below).
 2. It runs `generate_report.sh`, which writes the export to `data/export/` at the repo root, outside `public/`, so it never reaches the build.
 3. It runs `uv run check-export data/export`, and nothing uploads unless every check passes.
@@ -59,7 +62,7 @@ The script needs `R2_BUCKET`, an endpoint, and credentials, and fails before the
 - The credentials are `AWS_PROFILE`, an aws CLI profile made with `aws configure --profile <name>`, for a hand run on the operator's Mac.
   Or they are `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, which Airflow's task sets.
   Both forms together are refused, and an empty value or the text `None` counts as not set.
-- Everything before the upload (`privacy-holds mark`, the export and `check-export`) runs without the three credential variables, so only the `aws` call sees them.
+- Everything before the upload (the lock, `privacy-holds mark`, the export and `check-export`) runs without the three credential variables, so only the `aws` call sees them.
 - Before `sync --delete` it prints the bucket and the endpoint host, so a wrong target shows in the log.
 The script prints nothing from the environment, never turns on tracing, and uses no aws debug flag.
 R2 rejects the checksum headers newer `aws` versions add, so the script sets `AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` to `when_required`.

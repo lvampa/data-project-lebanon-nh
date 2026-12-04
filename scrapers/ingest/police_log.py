@@ -4,15 +4,12 @@ The process job calls this for a fresh download and the reprocess job for stored
 text, so both write entries the same way.
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any, cast
 
 import logfire
 from models.police_log import PoliceLogRecord
-from mongo.archive import RawArchive
-from mongo.raw_text import ENTRY_TEXT_SOURCE, entry_text
 from parsers.police_log import (
     EXTRACTOR_VERSION,
     PARSER_VERSION,
@@ -37,17 +34,8 @@ StoredEntry = LogEntry | dict[str, Any]
 # alone does not make an entry "updated".
 _BOOKKEEPING_FIELDS = {"parser_version"}
 
-# Raw text the parser cuts for each entry. It goes to the raw archive, not Postgres.
+# Raw text the parser cuts for each entry. It is not stored: the archived PDF holds it.
 _RAW_TEXT_FIELDS = ("raw_text", "raw_reason_action")
-
-
-@dataclass(frozen=True)
-class EntryText:
-    case_number: str
-    source_url: str
-    raw_text: str
-    raw_reason_action: str | None
-    parser_version: int
 
 
 @dataclass(frozen=True)
@@ -59,8 +47,6 @@ class IngestCounts:
     skipped: int
     missing: int
     header_lines: int
-    # The raw text of each valid entry, for the caller to archive.
-    entry_texts: tuple[EntryText, ...] = field(default=(), compare=False)
 
     @property
     def stored(self) -> int:
@@ -92,7 +78,7 @@ def ingest_log_text(session: Session, pdf_url: PdfUrl, text: str) -> IngestCount
     log_date = pdf_url.log_date or parse_log_date(text)
     parsed_entries = parse_log_entries(text)
 
-    records, entry_texts = _valid_records(parsed_entries, pdf_url, log_date)
+    records = _valid_records(parsed_entries, pdf_url, log_date)
     stored = _stored_entries(session, [record.case_number for record in records])
 
     inserted = updated = unchanged = 0
@@ -124,37 +110,17 @@ def ingest_log_text(session: Session, pdf_url: PdfUrl, text: str) -> IngestCount
         skipped=len(parsed_entries) - len(records),
         missing=missing,
         header_lines=count_header_lines(text),
-        entry_texts=tuple(entry_texts),
     )
     _warn_on_unread_headers(pdf_url, counts)
     return counts
-
-
-def archive_entry_texts(
-    archive: RawArchive, texts: Iterable[EntryText], spider: str
-) -> None:
-    """Write each entry's raw text to the archive, best-effort like all archive writes."""
-    fetched_at = datetime.now(UTC)
-    for text in texts:
-        version = entry_text(
-            source_url=text.source_url,
-            raw_text=text.raw_text,
-            raw_reason_action=text.raw_reason_action,
-            parser_version=text.parser_version,
-            fetched_at=fetched_at,
-            spider=spider,
-        )
-        archive.add(ENTRY_TEXT_SOURCE, text.case_number, version)
-    archive.flush()
 
 
 def _valid_records(
     parsed_entries: list[dict[str, Any]],
     pdf_url: PdfUrl,
     log_date: date | None,
-) -> tuple[list[PoliceLogRecord], list[EntryText]]:
+) -> list[PoliceLogRecord]:
     records: list[PoliceLogRecord] = []
-    entry_texts: list[EntryText] = []
     for entry in parsed_entries:
         parsed = {k: v for k, v in entry.items() if k not in _RAW_TEXT_FIELDS}
         try:
@@ -175,16 +141,7 @@ def _valid_records(
             )
             continue
         records.append(record)
-        entry_texts.append(
-            EntryText(
-                case_number=record.case_number,
-                source_url=record.source_url,
-                raw_text=entry["raw_text"],
-                raw_reason_action=entry["raw_reason_action"],
-                parser_version=record.parser_version,
-            )
-        )
-    return records, entry_texts
+    return records
 
 
 def _stored_entries(

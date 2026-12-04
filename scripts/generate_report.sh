@@ -29,7 +29,7 @@ fi
 
 if [ -z "${DATABASE_URL:-}" ]; then
   user="$(urlencode "${POSTGRES_USER:-app}")"
-  password="$(urlencode "${POSTGRES_PASSWORD:-app}")"
+  password="$(urlencode "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}")"
   export DATABASE_URL="postgresql://$user:$password@${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}"
 fi
 

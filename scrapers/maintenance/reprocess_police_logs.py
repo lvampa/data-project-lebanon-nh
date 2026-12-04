@@ -24,7 +24,6 @@ import logfire
 from bootstrap import bootstrap
 from ingest import ingest_pdf_url
 from ingest.pdf_text import extract_pdf_text
-from ingest.police_log import archive_entry_texts
 from mongo.archive import RawArchive, RawCollection, archive_collection, stored_body
 from mongo.client import get_db
 from postgres import get_engine, open_session
@@ -34,7 +33,6 @@ from pymongo.errors import PyMongoError
 from sqlalchemy import select
 
 PDF_SOURCE = "police_log_pdf"
-SPIDER = "reprocess_police_logs"
 REPROCESSED_STATES = ("complete", "error")
 
 
@@ -131,7 +129,6 @@ def _reprocess_url(archive: RawArchive, url_id: int) -> ReprocessCounts:
             logfire.error("reprocess failed", url=canonical_url, error=repr(exc))
             return ReprocessCounts(urls=1, failed=1)
 
-    archive_entry_texts(archive, ingested.entry_texts, SPIDER)
     return ReprocessCounts(
         urls=1,
         inserted=ingested.inserted,

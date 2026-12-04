@@ -317,15 +317,13 @@ def test_every_refer_to_kind_is_kept_in_order():
 # --- dispatch times ---
 
 
-def test_all_four_times_and_both_durations(nov_1):
+def test_all_four_times(nov_1):
     entry = nov_1["26-31413"]
 
     assert entry["dispatched_at"] == datetime(2026, 11, 1, 7, 44, 25)
     assert entry["enroute_at"] == datetime(2026, 11, 1, 7, 47, 0)
     assert entry["arrived_at"] == datetime(2026, 11, 1, 7, 56, 57)
     assert entry["cleared_at"] == datetime(2026, 11, 1, 7, 58, 57)
-    assert entry["response_seconds"] == 752
-    assert entry["scene_seconds"] == 120
 
 
 def test_times_come_from_the_primary_units_block_not_the_first(nov_1):
@@ -337,7 +335,6 @@ def test_times_come_from_the_primary_units_block_not_the_first(nov_1):
     assert entry["enroute_at"] == datetime(2026, 11, 1, 7, 34, 51)
     assert entry["arrived_at"] == datetime(2026, 11, 1, 7, 34, 52)
     assert entry["cleared_at"] == datetime(2026, 11, 1, 7, 44, 18)
-    assert entry["response_seconds"] == 4
 
 
 def test_a_primary_unit_with_no_dispatch_does_not_borrow_a_backups(nov_1):
@@ -365,8 +362,6 @@ def test_an_entry_with_no_dispatch_time_still_gets_arrived_and_cleared(nov_1):
     assert entry["dispatched_at"] is None
     assert entry["arrived_at"] == datetime(2026, 11, 1, 0, 42, 0)
     assert entry["cleared_at"] == datetime(2026, 11, 1, 0, 50, 9)
-    assert entry["response_seconds"] is None
-    assert entry["scene_seconds"] == 489
 
 
 def test_a_clear_time_after_midnight_carries_its_own_date(nov_1):
@@ -374,7 +369,6 @@ def test_a_clear_time_after_midnight_carries_its_own_date(nov_1):
 
     assert entry["arrived_at"] == datetime(2026, 11, 1, 15, 49, 0)
     assert entry["cleared_at"] == datetime(2026, 11, 2, 0, 0, 6)
-    assert entry["scene_seconds"] == 29466
 
 
 def test_every_time_on_a_line_may_carry_its_own_date():
@@ -405,8 +399,6 @@ def test_an_undated_dispatch_after_midnight_lands_on_the_next_day():
     assert entry["enroute_at"] == datetime(2026, 5, 12, 0, 50, 0)
     assert entry["arrived_at"] == datetime(2026, 5, 12, 0, 55, 0)
     assert entry["cleared_at"] == datetime(2026, 5, 12, 1, 10, 0)
-    assert entry["response_seconds"] == 360
-    assert entry["scene_seconds"] == 900
 
 
 def test_an_undated_arrival_after_midnight_with_no_dispatch_lands_on_the_next_day():
@@ -430,7 +422,6 @@ def test_an_arrival_a_minute_before_the_reported_time_stays_on_the_same_day():
 
     assert entry["arrived_at"] == datetime(2026, 5, 11, 10, 14, 0)
     assert entry["cleared_at"] == datetime(2026, 5, 11, 10, 30, 0)
-    assert entry["scene_seconds"] == 960
 
 
 def test_a_same_day_dispatch_line_keeps_the_log_date():
@@ -464,7 +455,6 @@ def test_an_entry_with_no_dispatch_line_has_no_times(nov_1):
     entry = nov_1["26-31423"]
 
     assert entry["dispatched_at"] is None
-    assert entry["response_seconds"] is None
 
 
 def test_raw_text_is_the_entry_block_alone(nov_1):

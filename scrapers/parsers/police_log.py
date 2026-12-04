@@ -202,7 +202,6 @@ def parse_log_entries(text: str) -> list[dict[str, Any]]:
 
         dm = _dispatch_times(block, officer_code)
         dispatched_at = enroute_at = arrived_at = cleared_at = None
-        response_seconds = scene_seconds = None
         if dm:
             # A time with no date that is earlier than the one before it ran past
             # midnight. The first time is checked against when the call came in.
@@ -218,10 +217,6 @@ def parse_log_entries(text: str) -> list[dict[str, Any]]:
                 _parse_ts(dm.group("clrd"), log_date),
                 arrived_at or enroute_at or dispatched_at or reported_at,
             )
-            if dispatched_at and arrived_at:
-                response_seconds = int((arrived_at - dispatched_at).total_seconds())
-            if arrived_at and cleared_at:
-                scene_seconds = int((cleared_at - arrived_at).total_seconds())
 
         entries.append(
             {
@@ -244,8 +239,6 @@ def parse_log_entries(text: str) -> list[dict[str, Any]]:
                 "enroute_at": enroute_at,
                 "arrived_at": arrived_at,
                 "cleared_at": cleared_at,
-                "response_seconds": response_seconds,
-                "scene_seconds": scene_seconds,
             }
         )
 

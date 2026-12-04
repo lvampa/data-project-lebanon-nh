@@ -35,6 +35,4 @@ class PoliceLogRecord(BaseModel):
     enroute_at: datetime | None = None
     arrived_at: datetime | None = None
     cleared_at: datetime | None = None
-    response_seconds: int | None = None
-    scene_seconds: int | None = None
     parse_error: bool = False

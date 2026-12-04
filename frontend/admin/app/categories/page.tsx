@@ -22,13 +22,12 @@ export default async function CategoriesPage({
 
   return (
     <div>
-      <h1 className="text-display-2 mb-4">Categories ({data.total.toLocaleString()})</h1>
+      <h1 className="text-display-2 mb-4">Incident types ({data.total.toLocaleString()})</h1>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Incident Type</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Subcategory</TableHead>
+            <TableHead>Name</TableHead>
             <TableHead>Count</TableHead>
             <TableHead>Status</TableHead>
           </TableRow>
@@ -37,12 +36,11 @@ export default async function CategoriesPage({
           {data.items.map((row) => (
             <TableRow key={row.raw_incident_type}>
               <TableCell>{row.raw_incident_type}</TableCell>
-              <TableCell>{row.category ?? '—'}</TableCell>
-              <TableCell>{row.subcategory ?? '—'}</TableCell>
+              <TableCell>{row.normalized_type ?? '-'}</TableCell>
               <TableCell>{row.count}</TableCell>
               <TableCell>
                 <Badge variant={row.is_categorized ? 'default' : 'outline'}>
-                  {row.is_categorized ? 'categorized' : 'pending'}
+                  {row.is_categorized ? 'named' : 'pending'}
                 </Badge>
               </TableCell>
             </TableRow>

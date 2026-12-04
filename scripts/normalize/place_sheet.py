@@ -31,11 +31,15 @@ from locations.geocode import in_city_bounds
 from postgres import get_engine, open_session, utc_now
 from postgres.lock import GEOCODE, advisory_lock
 from postgres.models.address_normalization import AddressNormalization
-from sqlalchemy import CursorResult, func, text, update
+from sqlalchemy import ColumnElement, CursorResult, func, select, text, update
 from sqlalchemy.orm import Session
 
 from scripts.normalize.csv_cells import cell, uncell
 from scripts.normalize.match_review import DEFAULT_DIR
+from scripts.normalize.prompts import (
+    MIN_PRIVACY_LOCATION_PROMPT,
+    location_prompt_number,
+)
 
 DEFAULT_SINCE = date(2026, 1, 1)
 COLUMNS = (
@@ -186,17 +190,20 @@ def _place_by_hand(
     With a source URL the pin is `research`: found on a page, not checked by a person, so
     `source` stays as it is. Without one it is the person's own placement."""
     researched = source_url is not None
+    still_on_the_point = (
+        AddressNormalization.normalized_address == normalized_address,
+        AddressNormalization.source.in_(("ai", "rule")),
+        AddressNormalization.coordinate_precision == "approximate",
+        func.abs(AddressNormalization.lat - current[0]) < _SAME_POINT,
+        func.abs(AddressNormalization.lng - current[1]) < _SAME_POINT,
+    )
+    if not researched:
+        _flag_names_never_checked(session, still_on_the_point)
     changed = cast(
         "CursorResult[Any]",
         session.execute(
             update(AddressNormalization)
-            .where(
-                AddressNormalization.normalized_address == normalized_address,
-                AddressNormalization.source.in_(("ai", "rule")),
-                AddressNormalization.coordinate_precision == "approximate",
-                func.abs(AddressNormalization.lat - current[0]) < _SAME_POINT,
-                func.abs(AddressNormalization.lng - current[1]) < _SAME_POINT,
-            )
+            .where(*still_on_the_point)
             .values(
                 lat=lat,
                 lng=lng,
@@ -211,6 +218,23 @@ def _place_by_hand(
         ),
     )
     return changed.rowcount
+
+
+def _flag_names_never_checked(
+    session: Session, matching: tuple[ColumnElement[bool], ...]
+) -> None:
+    """A hand placement says where a location is, not that it names no one. An AI answer
+    from before the prompt asked about names has never cleared its text, and once the row is
+    `human` the export's prompt check no longer sees it, so it is flagged here."""
+    for row in session.scalars(
+        select(AddressNormalization).where(
+            *matching, AddressNormalization.source == "ai"
+        )
+    ):
+        number = location_prompt_number(row.prompt_version)
+        if number is None or number < MIN_PRIVACY_LOCATION_PROMPT:
+            row.names_person = True
+    session.flush()
 
 
 def _is_web_url(value: str) -> bool:

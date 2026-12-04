@@ -20,8 +20,6 @@ def make_log(**kwargs):
         "enroute_at": None,
         "arrived_at": None,
         "cleared_at": None,
-        "response_seconds": None,
-        "scene_seconds": None,
         "parse_error": False,
         "log_date": date(2025, 1, 2),
         "parser_version": 1,

@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Created:** 2026-11-23
-**Updated:** 2026-12-01
+**Updated:** 2026-12-03
 
 ## What it is
 
@@ -30,9 +30,12 @@ report-gen         every SQL file reads the two views, never the tables
 The prompt says when it is true: a person's name, or a description of a person (age, sex, relation, "juv", "child"), and not a business or building named after someone.
 `LOCATION_PROMPT_VERSION` goes to `location-2`, so `uv run normalize --redo` re-asks every location.
 A migration adds `names_person boolean NOT NULL DEFAULT false` to `address_normalizations`.
-`normalize --redo` never touches a `human` row, and a row becomes `human` whenever a person places its pin (the place sheet, or `PATCH` with coordinates) while its text stays the AI's.
-So the view treats a row as flagged when `names_person OR source = 'human'`, which holds for a row that becomes human next month as well as today's: it fails closed, with no write path to remember.
-The cost: every hand-placed pin, businesses included, publishes as its street until a person-cleared state or a flag-only AI pass over human rows exists; both can come later.
+Whoever sets a location's name owns the flag, and the view reads only the flag.
+`PATCH` on a location requires `names_person`, with no default, so a hand fix publishes its own name and pin only when the person has said it names no one.
+`normalize --redo` never touches a `human` row.
+The place sheet moves a pin and keeps the flag, except that an AI answer from before the prompt asked about names is flagged, since the export's prompt check no longer sees a `human` row.
+The migration that dropped the old `source = 'human'` rule flagged every `human` row that existed.
+A privacy hold is separate: a held location stays unpublished whatever the flag says, until a person releases it.
 
 ## The views
 

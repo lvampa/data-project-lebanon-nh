@@ -10,7 +10,6 @@ from scripts.normalize.checks import (
 def type_item(raw: str, **overrides: object) -> dict[str, object]:
     return {
         "raw": raw,
-        "category": "Traffic",
         "normalized_type": "Motor vehicle complaint",
         "unsure": False,
         **overrides,
@@ -65,7 +64,7 @@ def test_a_complete_valid_answer_is_all_accepted():
     answer = {
         "items": [
             type_item("MV COMPLAINT"),
-            type_item("NOISE", category="Police", normalized_type="Noise complaint"),
+            type_item("NOISE", normalized_type="Noise complaint"),
         ]
     }
 
@@ -122,9 +121,9 @@ def test_a_value_the_answer_leaves_out_is_missing():
     assert checked.discarded == []
 
 
-def test_an_item_with_a_category_outside_the_five_is_discarded_not_the_whole_answer():
+def test_an_item_with_an_empty_name_is_discarded_not_the_whole_answer():
     answer = {
-        "items": [type_item("MV COMPLAINT", category="Parking"), type_item("NOISE")]
+        "items": [type_item("MV COMPLAINT", normalized_type=""), type_item("NOISE")]
     }
 
     checked = check_incident_types(

@@ -23,8 +23,9 @@ def list_addresses(
     db: Annotated[Session, Depends(get_session)],
     paging: Annotated[Paging, Depends(get_paging)],
     filters: Annotated[NormalizationFilter, Depends(get_normalization_filter)],
+    unplaced: bool | None = None,
 ) -> Page[AddressRecord]:
-    return addresses.list_addresses(db, paging, filters)
+    return addresses.list_addresses(db, paging, filters, unplaced=unplaced)
 
 
 @router.patch(

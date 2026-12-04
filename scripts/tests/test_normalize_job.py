@@ -121,7 +121,6 @@ def add_address_row(session, raw: str, **columns) -> None:
 def type_item(raw: str, **overrides: object) -> dict[str, object]:
     return {
         "raw": raw,
-        "category": "Traffic",
         "normalized_type": "Motor vehicle complaint",
         "unsure": False,
         **overrides,
@@ -178,7 +177,7 @@ def test_a_waiting_incident_type_is_stored_with_its_source_version_and_call(
     result = run(backend, call_log, fields=("incident_type",))
 
     row = the_type(db_session, "MV COMPLAINT")
-    assert (row.category, row.normalized_type) == ("Traffic", "Motor vehicle complaint")
+    assert row.normalized_type == "Motor vehicle complaint"
     assert (row.source, row.prompt_version) == ("ai", INCIDENT_TYPE_PROMPT_VERSION)
     assert row.needs_review is False
     [call] = call_log.calls("incident_type", INCIDENT_TYPE_PROMPT_VERSION)
@@ -196,7 +195,7 @@ def test_values_that_differ_only_in_case_or_spacing_are_sent_once(db_session, ca
     # One of the three is sent: the first in sorted order.
     assert sent_values(backend) == ["NOISE"]
     for raw in ("Noise", "NOISE", "noise  "):
-        assert the_type(db_session, raw).category == "Traffic"
+        assert the_type(db_session, raw).normalized_type == "Motor vehicle complaint"
 
 
 def test_a_value_with_a_stored_normalization_is_never_sent_again(db_session, call_log):
@@ -218,7 +217,6 @@ def test_a_new_spelling_copies_the_stored_value_and_source_with_no_call(
     add_type_row(
         db_session,
         "NOISE",
-        category="Police",
         normalized_type="Noise complaint",
         source="human",
     )
@@ -227,17 +225,13 @@ def test_a_new_spelling_copies_the_stored_value_and_source_with_no_call(
     run(backend, call_log, fields=("incident_type",))
 
     copy = the_type(db_session, "Noise")
-    assert (copy.category, copy.normalized_type, copy.source) == (
-        "Police",
-        "Noise complaint",
-        "human",
-    )
+    assert (copy.normalized_type, copy.source) == ("Noise complaint", "human")
     assert backend.calls == []
 
 
 def test_a_human_row_is_never_overwritten(db_session, call_log):
     add_types(db_session, "NOISE")
-    add_type_row(db_session, "NOISE", category="Police", source="human")
+    add_type_row(db_session, "NOISE", normalized_type="Mine", source="human")
     backend = FakeBackend(replies=[])
 
     run(backend, call_log, fields=("incident_type",))
@@ -245,7 +239,7 @@ def test_a_human_row_is_never_overwritten(db_session, call_log):
 
     assert backend.calls == []
     row = the_type(db_session, "NOISE")
-    assert (row.category, row.source) == ("Police", "human")
+    assert (row.normalized_type, row.source) == ("Mine", "human")
 
 
 def test_the_names_already_in_use_go_in_the_prompt(db_session, call_log):
@@ -253,7 +247,6 @@ def test_the_names_already_in_use_go_in_the_prompt(db_session, call_log):
     add_type_row(
         db_session,
         "NOISE",
-        category="Police",
         normalized_type="Noise complaint",
         source="ai",
         prompt_version=INCIDENT_TYPE_PROMPT_VERSION,
@@ -272,7 +265,6 @@ def test_a_name_that_differs_from_one_in_use_only_in_case_is_snapped(
     add_type_row(
         db_session,
         "NOISE",
-        category="Police",
         normalized_type="Noise complaint",
         source="ai",
         prompt_version=INCIDENT_TYPE_PROMPT_VERSION,
@@ -297,8 +289,8 @@ def test_an_unsure_answer_is_stored_with_a_review_mark(db_session, call_log):
 
 @pytest.mark.parametrize(
     "override",
-    [{"category": "Parking"}, {"normalized_type": "MV complaint"}],
-    ids=["category_outside_the_five", "abbreviation_in_the_name"],
+    [{"normalized_type": ""}, {"normalized_type": "MV complaint"}],
+    ids=["empty_name", "abbreviation_in_the_name"],
 )
 def test_a_discarded_item_stores_no_value_and_costs_an_attempt(
     db_session, call_log, override
@@ -309,7 +301,7 @@ def test_a_discarded_item_stores_no_value_and_costs_an_attempt(
     result = run(backend, call_log, fields=("incident_type",))
 
     row = the_type(db_session, "MV COMPLAINT")
-    assert (row.category, row.source, row.failed_attempts) == (None, None, 1)
+    assert (row.normalized_type, row.source, row.failed_attempts) == (None, None, 1)
     assert result.summary("incident_type").discarded == 1
     assert result.summary("incident_type").waiting == 1
 
@@ -322,9 +314,9 @@ def test_a_value_the_answer_leaves_out_costs_an_attempt_and_stays_waiting(
 
     run(backend, call_log, fields=("incident_type",))
 
-    assert the_type(db_session, "A").category == "Traffic"
+    assert the_type(db_session, "A").normalized_type == "Motor vehicle complaint"
     missing = the_type(db_session, "B")
-    assert (missing.category, missing.failed_attempts) == (None, 1)
+    assert (missing.normalized_type, missing.failed_attempts) == (None, 1)
 
 
 def test_a_value_that_failed_three_times_is_marked_and_not_sent_again(
@@ -342,7 +334,11 @@ def test_a_value_that_failed_three_times_is_marked_and_not_sent_again(
     run(again, call_log, fields=("incident_type",))
 
     row = the_type(db_session, "A")
-    assert (row.failed_attempts, row.needs_review, row.category) == (3, True, None)
+    assert (row.failed_attempts, row.needs_review, row.normalized_type) == (
+        3,
+        True,
+        None,
+    )
     assert again.calls == []
 
 
@@ -411,7 +407,6 @@ def test_redo_sends_ai_rows_on_an_older_prompt_and_nothing_else(db_session, call
     add_type_row(
         db_session,
         "OLD",
-        category="Police",
         normalized_type="Old",
         source="ai",
         prompt_version="incident_type-0",
@@ -419,22 +414,19 @@ def test_redo_sends_ai_rows_on_an_older_prompt_and_nothing_else(db_session, call
     add_type_row(
         db_session,
         "CURRENT",
-        category="Fire",
         normalized_type="Current",
         source="ai",
         prompt_version=INCIDENT_TYPE_PROMPT_VERSION,
     )
-    add_type_row(
-        db_session, "HUMAN", category="EMS", normalized_type="Mine", source="human"
-    )
+    add_type_row(db_session, "HUMAN", normalized_type="Mine", source="human")
     backend = FakeBackend(replies=[type_answer("OLD")])
 
     run(backend, call_log, fields=("incident_type",), redo=True)
 
     assert sent_values(backend) == ["OLD"]
     row = the_type(db_session, "OLD")
-    assert (row.category, row.prompt_version) == (
-        "Traffic",
+    assert (row.normalized_type, row.prompt_version) == (
+        "Motor vehicle complaint",
         INCIDENT_TYPE_PROMPT_VERSION,
     )
 
@@ -444,7 +436,6 @@ def test_a_second_redo_sends_nothing(db_session, call_log):
     add_type_row(
         db_session,
         "OLD",
-        category="Police",
         normalized_type="Old",
         source="ai",
         prompt_version="incident_type-0",
@@ -467,18 +458,16 @@ def test_redo_keeps_the_old_value_until_a_valid_new_one_arrives(db_session, call
     add_type_row(
         db_session,
         "OLD",
-        category="Police",
         normalized_type="Old",
         source="ai",
         prompt_version="incident_type-0",
     )
-    backend = FakeBackend(replies=[type_answer("OLD", category="Parking")])
+    backend = FakeBackend(replies=[type_answer("OLD", normalized_type="MV complaint")])
 
     run(backend, call_log, fields=("incident_type",), redo=True)
 
     row = the_type(db_session, "OLD")
-    assert (row.category, row.normalized_type, row.prompt_version) == (
-        "Police",
+    assert (row.normalized_type, row.prompt_version) == (
         "Old",
         "incident_type-0",
     )
@@ -566,7 +555,11 @@ def test_with_mongodb_unreachable_the_values_are_stored_and_lost_records_counted
     )
 
     row = the_type(db_session, "A")
-    assert (row.category, row.source, row.ai_call_id) == ("Traffic", "ai", None)
+    assert (row.normalized_type, row.source, row.ai_call_id) == (
+        "Motor vehicle complaint",
+        "ai",
+        None,
+    )
     assert result.records_lost == 1
 
 
@@ -1106,7 +1099,6 @@ def test_a_redo_miss_on_a_row_that_has_a_value_charges_no_attempt(db_session, ca
     add_type_row(
         db_session,
         "OLD",
-        category="Police",
         normalized_type="Old",
         source="ai",
         prompt_version="incident_type-0",
@@ -1116,7 +1108,11 @@ def test_a_redo_miss_on_a_row_that_has_a_value_charges_no_attempt(db_session, ca
     run(backend, call_log, fields=("incident_type",), redo=True)
 
     row = the_type(db_session, "OLD")
-    assert (row.failed_attempts, row.needs_review, row.category) == (0, False, "Police")
+    assert (row.failed_attempts, row.needs_review, row.normalized_type) == (
+        0,
+        False,
+        "Old",
+    )
 
 
 def test_a_stored_answer_resets_the_failed_attempts(db_session, call_log):

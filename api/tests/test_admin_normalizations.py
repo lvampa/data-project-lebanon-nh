@@ -7,11 +7,9 @@ from fastapi.testclient import TestClient
 from postgres.models.address_normalization import AddressNormalization
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import select
+from sqlalchemy import select, text
 
-from api.schemas import CATEGORIES
 from api.tests.conftest import ADMIN_TOKEN
-from scripts.models import INCIDENT_CATEGORIES
 
 NOW = datetime(2026, 11, 13)
 
@@ -85,10 +83,6 @@ def raws(response, key: str) -> list[str]:
     return [item[key] for item in response.json()["items"]]
 
 
-def test_the_api_and_the_scripts_agree_on_the_five_categories():
-    assert tuple(CATEGORIES) == INCIDENT_CATEGORIES
-
-
 # --- the categories list ---
 
 
@@ -100,7 +94,6 @@ def test_the_list_shows_source_review_mark_normalized_type_and_entry_count(
     add_category(
         db_session,
         "MV STOP",
-        category="Traffic",
         normalized_type="Traffic stop",
         source="ai",
         needs_review=True,
@@ -111,24 +104,10 @@ def test_the_list_shows_source_review_mark_normalized_type_and_entry_count(
     [item] = response.json()["items"]
     assert item["raw_incident_type"] == "MV STOP"
     assert item["count"] == 2
-    assert item["category"] == "Traffic"
     assert item["normalized_type"] == "Traffic stop"
     assert item["source"] == "ai"
     assert item["needs_review"] is True
     assert item["is_categorized"] is True
-
-
-def test_the_list_keeps_a_subcategory_field_that_mirrors_normalized_type(
-    db_session, real_client
-):
-    add_entry(db_session, "26-1", incident_type="MV STOP")
-    add_category(
-        db_session, "MV STOP", category="Traffic", normalized_type="Traffic stop"
-    )
-
-    [item] = real_client.get("/api/categories").json()["items"]
-
-    assert item["subcategory"] == "Traffic stop"
 
 
 def test_a_raw_value_with_no_normalization_still_appears_with_empty_fields(
@@ -138,7 +117,7 @@ def test_a_raw_value_with_no_normalization_still_appears_with_empty_fields(
 
     [item] = real_client.get("/api/categories").json()["items"]
 
-    assert (item["category"], item["source"], item["needs_review"]) == (
+    assert (item["normalized_type"], item["source"], item["needs_review"]) == (
         None,
         None,
         False,
@@ -149,7 +128,7 @@ def test_a_raw_value_with_no_normalization_still_appears_with_empty_fields(
 def test_the_list_filters_by_source(db_session, real_client):
     for case, raw, source in [("1", "A", "ai"), ("2", "B", "human"), ("3", "C", None)]:
         add_entry(db_session, case, incident_type=raw)
-        add_category(db_session, raw, category="Police", source=source)
+        add_category(db_session, raw, normalized_type="Name", source=source)
 
     assert raws(
         real_client.get("/api/categories?source=human"), "raw_incident_type"
@@ -162,7 +141,7 @@ def test_the_list_filters_by_source(db_session, real_client):
 def test_the_list_filters_by_review_mark(db_session, real_client):
     add_entry(db_session, "1", incident_type="A")
     add_entry(db_session, "2", incident_type="B")
-    add_category(db_session, "A", category="Police", needs_review=True)
+    add_category(db_session, "A", normalized_type="Name", needs_review=True)
 
     marked = real_client.get("/api/categories?needs_review=true")
     unmarked = real_client.get("/api/categories?needs_review=false")
@@ -175,7 +154,7 @@ def test_the_list_filters_by_whether_a_normalization_exists(db_session, real_cli
     add_entry(db_session, "1", incident_type="HAS")
     add_entry(db_session, "2", incident_type="WAITS")
     add_entry(db_session, "3", incident_type="NO ROW")
-    add_category(db_session, "HAS", category="Fire")
+    add_category(db_session, "HAS", normalized_type="Name")
     add_category(db_session, "WAITS")  # a row with no value: failed attempts live here
 
     done = real_client.get("/api/categories?normalized=true")
@@ -198,7 +177,6 @@ def test_a_patch_sets_the_source_to_human_and_clears_the_review_mark(
     add_category(
         db_session,
         "MV STOP",
-        category="Police",
         normalized_type="Stop",
         source="ai",
         prompt_version="incident_type-1",
@@ -208,12 +186,12 @@ def test_a_patch_sets_the_source_to_human_and_clears_the_review_mark(
 
     response = real_client.patch(
         "/api/categories/MV STOP",
-        json={"category": "Traffic", "normalized_type": "Traffic stop"},
+        json={"normalized_type": "Traffic stop"},
     )
 
     assert response.status_code == 200
     row = the_category(db_session, "MV STOP")
-    assert (row.category, row.normalized_type) == ("Traffic", "Traffic stop")
+    assert row.normalized_type == "Traffic stop"
     assert (row.source, row.needs_review) == ("human", False)
     # A human value has no prompt version, and the AI call that came before it stays.
     assert (row.prompt_version, row.ai_call_id) == (None, "abc123")
@@ -222,17 +200,19 @@ def test_a_patch_sets_the_source_to_human_and_clears_the_review_mark(
 def test_a_patch_can_set_a_value_that_has_no_normalization_yet(db_session, real_client):
     add_entry(db_session, "1", incident_type="NOISE")
 
-    real_client.patch("/api/categories/NOISE", json={"category": "Police"})
+    real_client.patch("/api/categories/NOISE", json={"normalized_type": "Noise"})
 
     row = the_category(db_session, "NOISE")
-    assert (row.category, row.source) == ("Police", "human")
+    assert (row.normalized_type, row.source) == ("Noise", "human")
 
 
-@pytest.mark.parametrize("category", ["Parking", "", "police"])
-def test_a_category_outside_the_five_is_rejected_with_422_and_nothing_is_saved(
-    db_session, real_client, category
+@pytest.mark.parametrize(
+    "body", [{}, {"normalized_type": ""}, {"normalized_type": "   "}]
+)
+def test_a_patch_with_no_name_is_rejected_with_422_and_nothing_is_saved(
+    db_session, real_client, body
 ):
-    response = real_client.patch("/api/categories/NOISE", json={"category": category})
+    response = real_client.patch("/api/categories/NOISE", json=body)
 
     assert response.status_code == 422
     assert category_row(db_session, "NOISE") is None
@@ -244,7 +224,9 @@ def test_a_raw_value_with_a_slash_and_an_apostrophe_can_be_saved_and_deleted(
     raw = "911 Hang-Ups/Abandoned Calls (Don't Call)"
     add_entry(db_session, "1", incident_type=raw)
 
-    saved = real_client.patch(f"/api/categories/{raw}", json={"category": "Police"})
+    saved = real_client.patch(
+        f"/api/categories/{raw}", json={"normalized_type": "Hang up"}
+    )
     listed = real_client.get("/api/categories")
 
     assert saved.status_code == 200
@@ -260,7 +242,7 @@ def test_a_raw_value_with_a_slash_and_an_apostrophe_can_be_saved_and_deleted(
 def test_a_delete_removes_the_row_and_its_failed_attempts(db_session, real_client):
     add_entry(db_session, "1", incident_type="NOISE")
     add_category(
-        db_session, "NOISE", category="Police", source="human", failed_attempts=2
+        db_session, "NOISE", normalized_type="Noise", source="human", failed_attempts=2
     )
 
     response = real_client.delete("/api/categories/NOISE")
@@ -268,7 +250,7 @@ def test_a_delete_removes_the_row_and_its_failed_attempts(db_session, real_clien
     assert response.status_code == 204
     assert category_row(db_session, "NOISE") is None
     [item] = real_client.get("/api/categories").json()["items"]
-    assert (item["category"], item["source"]) == (None, None)
+    assert (item["normalized_type"], item["source"]) == (None, None)
 
 
 def test_deleting_a_value_with_no_row_is_a_404(real_client):
@@ -338,6 +320,7 @@ def test_an_address_patch_sets_human_clears_the_mark_and_keeps_manual_coordinate
     response = real_client.patch(
         "/api/addresses/12 MAIN ST",
         json={
+            "names_person": False,
             "normalized_address": "12 Main St",
             "kind": "address",
             # Outside the city bounds on purpose: a call the police answered next door.
@@ -356,7 +339,12 @@ def test_an_address_patch_sets_human_clears_the_mark_and_keeps_manual_coordinate
 def test_an_address_kind_outside_the_four_is_a_422(db_session, real_client):
     response = real_client.patch(
         "/api/addresses/12 MAIN ST",
-        json={"normalized_address": "12 Main St", "kind": "landmark", "geocode": False},
+        json={
+            "names_person": False,
+            "normalized_address": "12 Main St",
+            "kind": "landmark",
+            "geocode": False,
+        },
     )
 
     assert response.status_code == 422
@@ -369,7 +357,11 @@ def test_an_address_with_a_slash_and_an_apostrophe_round_trips(db_session, real_
 
     saved = real_client.patch(
         f"/api/addresses/{raw}",
-        json={"normalized_address": "Main St and Elm St", "geocode": False},
+        json={
+            "names_person": False,
+            "normalized_address": "Main St and Elm St",
+            "geocode": False,
+        },
     )
 
     assert saved.status_code == 200
@@ -390,8 +382,97 @@ def test_patch_and_delete_need_the_admin_token(app, db_connection):
     anonymous = TestClient(app)
 
     assert (
-        anonymous.patch("/api/categories/X", json={"category": "Fire"}).status_code
+        anonymous.patch(
+            "/api/categories/X", json={"normalized_type": "Name"}
+        ).status_code
         == 401
     )
     assert anonymous.delete("/api/categories/X").status_code == 401
     assert anonymous.delete("/api/addresses/X").status_code == 401
+
+
+# --- the flag on a hand fix ---
+
+
+def published(session, raw: str):
+    return (
+        session.execute(
+            text("SELECT * FROM public_locations WHERE raw_address = :raw"),
+            {"raw": raw},
+        )
+        .mappings()
+        .one()
+    )
+
+
+def fix_by_hand(client, **body):
+    return client.patch(
+        "/api/addresses/SPOT",
+        json={"normalized_address": "Sample Spot", "lat": 43.64, "lng": -72.25, **body},
+    )
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"names_person": None}, {"names_person": "false"}]
+)
+def test_a_hand_fix_that_does_not_state_the_flag_is_a_422_and_saves_nothing(
+    db_session, real_client, body
+):
+    response = fix_by_hand(real_client, **body)
+
+    assert response.status_code == 422
+    assert address_row(db_session, "SPOT") is None
+
+
+def test_a_hand_fix_cleared_of_naming_a_person_publishes_its_name_and_pin(
+    db_session, real_client
+):
+    add_address(db_session, "SPOT", source="ai", names_person=True)
+
+    fix_by_hand(real_client, names_person=False)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"], row["lng"]) == (
+        "Sample Spot",
+        43.64,
+        -72.25,
+    )
+
+
+@pytest.mark.parametrize("before", [None, False], ids=["new_row", "cleared_row"])
+def test_a_hand_fix_that_names_a_person_publishes_neither_name_nor_pin(
+    db_session, real_client, before
+):
+    if before is not None:
+        add_address(db_session, "SPOT", source="ai", names_person=before)
+
+    fix_by_hand(real_client, names_person=True)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"], row["lng"]) == (None, None, None)
+
+
+def test_a_hand_fix_does_not_release_a_held_location(db_session, real_client):
+    add_address(db_session, "SPOT", source="ai", privacy_hold=True)
+
+    fix_by_hand(real_client, names_person=False)
+
+    row = published(db_session, "SPOT")
+    assert (row["normalized_address"], row["lat"]) == (None, None)
+
+
+def test_the_address_list_shows_the_flag_and_filters_unplaced_locations(
+    db_session, real_client
+):
+    for case, raw in enumerate(["GAVE UP", "WAITING", "PLACED", "NO ROW"]):
+        add_entry(db_session, str(case), location=raw)
+    add_address(db_session, "GAVE UP", geocode_attempts=3, names_person=True)
+    add_address(db_session, "WAITING", geocode_attempts=2, needs_review=True)
+    add_address(db_session, "PLACED", geocode_attempts=3, lat=43.6, lng=-72.2)
+
+    unplaced = real_client.get("/api/addresses?unplaced=true")
+    others = real_client.get("/api/addresses?unplaced=false")
+
+    assert raws(unplaced, "raw_address") == ["GAVE UP"]
+    assert unplaced.json()["items"][0]["names_person"] is True
+    assert sorted(raws(others, "raw_address")) == ["NO ROW", "PLACED", "WAITING"]

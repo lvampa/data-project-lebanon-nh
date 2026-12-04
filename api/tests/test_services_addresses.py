@@ -19,6 +19,7 @@ def test_list_addresses_joins_normalizations_and_pages():
             kind=None,
             source=None,
             needs_review=None,
+            names_person=None,
             lat=None,
             lng=None,
         )
@@ -43,7 +44,7 @@ def test_update_address_upserts_geocoded_coordinates_and_commits():
     db.execute.return_value.one.return_value = MagicMock(
         lat=43.7, lng=-72.3, geocoded_via="nominatim"
     )
-    update = AddressUpdate(normalized_address="Timberwood Drive")
+    update = AddressUpdate(names_person=False, normalized_address="Timberwood Drive")
 
     with patch(
         "api.services.addresses.geocode",
@@ -80,7 +81,9 @@ def test_typed_coordinates_clear_the_osm_reference():
     db.execute.return_value.one.return_value = MagicMock(
         lat=43.7, lng=-72.3, geocoded_via="manual"
     )
-    update = AddressUpdate(normalized_address="Timberwood Drive", lat=43.7, lng=-72.3)
+    update = AddressUpdate(
+        names_person=False, normalized_address="Timberwood Drive", lat=43.7, lng=-72.3
+    )
 
     addresses.update_address(db, "TIMBERWOOD DR", update, nominatim_contact=None)
 

@@ -17,7 +17,6 @@ def list_categories(
     db: Session, paging: Paging, filters: NormalizationFilter
 ) -> Page[CategoryRecord]:
     columns = (
-        IncidentTypeCategory.category,
         IncidentTypeCategory.normalized_type,
         IncidentTypeCategory.source,
         IncidentTypeCategory.needs_review,
@@ -35,7 +34,7 @@ def list_categories(
         stmt,
         IncidentTypeCategory.source,
         IncidentTypeCategory.needs_review,
-        IncidentTypeCategory.category,
+        IncidentTypeCategory.normalized_type,
         filters,
     )
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
@@ -50,12 +49,10 @@ def list_categories(
             CategoryRecord(
                 raw_incident_type=r.incident_type,
                 count=r.count,
-                category=r.category,
                 normalized_type=r.normalized_type,
-                subcategory=r.normalized_type,
                 source=r.source,
                 needs_review=bool(r.needs_review),
-                is_categorized=r.category is not None,
+                is_categorized=r.normalized_type is not None,
             )
             for r in rows
         ],
@@ -69,7 +66,6 @@ def update_category(
     # A human value has no prompt version. The AI call that came before it stays in
     # ai_call_id, so the AI's answer can be compared with this correction.
     changes = {
-        "category": update.category,
         "normalized_type": update.normalized_type,
         "source": "human",
         "needs_review": False,
@@ -77,7 +73,7 @@ def update_category(
         "updated_at": now,
     }
     with logfire.span(
-        "upsert incident type category {raw_incident_type}",
+        "upsert incident type {raw_incident_type}",
         raw_incident_type=raw_incident_type,
     ):
         db.execute(
@@ -88,7 +84,6 @@ def update_category(
         db.commit()
     return CategoryResult(
         raw_incident_type=raw_incident_type,
-        category=update.category,
         normalized_type=update.normalized_type,
     )
 

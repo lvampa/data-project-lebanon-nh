@@ -1,12 +1,8 @@
 from datetime import date, datetime
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
-# The five incident categories. scripts/models/incident_category.py holds the same list
-# for the AI side; a test keeps the two equal.
-Category = Literal["Fire", "EMS", "Police", "Traffic", "Administrative"]
-CATEGORIES: tuple[str, ...] = get_args(Category)
 LocationKind = Literal["address", "intersection", "place", "highway"]
 Source = Literal["rule", "ai", "human"]
 
@@ -54,6 +50,7 @@ class AddressRecord(BaseModel):
     kind: str | None
     source: str | None
     needs_review: bool
+    names_person: bool
     lat: float | None
     lng: float | None
     is_normalized: bool
@@ -61,6 +58,9 @@ class AddressRecord(BaseModel):
 
 class AddressUpdate(BaseModel):
     normalized_address: str
+    # Whether the new name names a person or describes one. It has no default: a hand fix
+    # publishes its own name and pin only when the person has said it names no one.
+    names_person: StrictBool
     kind: LocationKind | None = None
     notes: str | None = None
     geocode: bool = True
@@ -85,25 +85,21 @@ class AddressResult(BaseModel):
 class CategoryRecord(BaseModel):
     raw_incident_type: str
     count: int
-    category: str | None
     normalized_type: str | None
-    # Mirrors normalized_type, so the current admin screen keeps showing a value.
-    # Remove it when the admin screen is rebuilt.
-    subcategory: str | None
     source: str | None
     needs_review: bool
     is_categorized: bool
 
 
 class CategoryUpdate(BaseModel):
-    category: Category
-    normalized_type: str | None = None
+    model_config = {"str_strip_whitespace": True}
+
+    normalized_type: str = Field(min_length=1)
 
 
 class CategoryResult(BaseModel):
     raw_incident_type: str
-    category: str
-    normalized_type: str | None
+    normalized_type: str
 
 
 class LlcPrincipal(BaseModel):

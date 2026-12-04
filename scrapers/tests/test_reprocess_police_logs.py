@@ -284,7 +284,7 @@ def test_it_does_not_change_or_delete_any_normalization(db_session, archive):
             ),
             IncidentTypeCategory(
                 raw_incident_type="Telephone Harassment",
-                category="Harassment",
+                normalized_type="Harassment",
                 created_at=now,
                 updated_at=now,
             ),

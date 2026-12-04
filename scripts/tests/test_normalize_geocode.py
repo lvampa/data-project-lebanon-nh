@@ -320,7 +320,7 @@ def test_a_miss_counts_an_attempt_and_changes_nothing_else(db_session):
     assert counts.missed == 1
 
 
-def test_the_third_miss_gives_a_review_mark_and_the_row_is_not_tried_again(db_session):
+def test_the_third_miss_leaves_the_row_unplaced_with_no_review_mark(db_session):
     add_row(db_session, "NOWHERE")
     for _ in range(3):
         geocode_job.run(FakeGeocoder())
@@ -329,14 +329,14 @@ def test_the_third_miss_gives_a_review_mark_and_the_row_is_not_tried_again(db_se
     geocode_job.run(again)
 
     row = the_row(db_session, "NOWHERE")
-    assert (row.geocode_attempts, row.needs_review) == (3, True)
+    assert (row.geocode_attempts, row.needs_review) == (3, False)
     assert again.queries == []
 
 
 # --- what is never geocoded ---
 
 
-def test_a_bare_highway_is_marked_for_review_and_never_looked_up(db_session):
+def test_a_bare_highway_is_left_unplaced_and_never_looked_up(db_session):
     add_row(
         db_session,
         "I-89 NB MM 18",
@@ -348,7 +348,7 @@ def test_a_bare_highway_is_marked_for_review_and_never_looked_up(db_session):
     counts = geocode_job.run(geocoder)
 
     row = the_row(db_session, "I-89 NB MM 18")
-    assert (row.needs_review, row.lat) == (True, None)
+    assert (row.geocode_attempts, row.needs_review, row.lat) == (3, False, None)
     assert geocoder.queries == []
     assert counts.bare_highways == 1
 
@@ -536,13 +536,13 @@ def test_a_row_an_admin_makes_human_after_the_job_loaded_it_is_not_overwritten(
     assert geocoder.queries == ["FIRST, Lebanon, NH"]
 
 
-def test_a_bare_highway_already_marked_for_review_is_not_selected_again(db_session):
+def test_an_unplaced_bare_highway_is_not_selected_again(db_session):
     add_row(
         db_session,
         "I-89 NB MM 18",
         kind="highway",
         normalized_address="I-89 northbound",
-        needs_review=True,
+        geocode_attempts=3,
     )
 
     counts = geocode_job.run(FakeGeocoder())
@@ -901,3 +901,17 @@ def test_a_bare_highway_still_copies_an_approximate_pin(db_session):
     row = the_row(db_session, "INTERSTATE 89")
     assert (row.lat, row.lng) == STREET_POINT
     assert counts.reused == 1
+
+
+def test_a_review_mark_from_normalize_does_not_stop_a_highway_being_tried(db_session):
+    add_row(
+        db_session,
+        "I-89 NB MM 18",
+        kind="highway",
+        normalized_address="I-89 northbound",
+        needs_review=True,
+    )
+
+    counts = geocode_job.run(FakeGeocoder())
+
+    assert counts.bare_highways == 1

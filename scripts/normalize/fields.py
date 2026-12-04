@@ -134,7 +134,7 @@ class IncidentTypes:
         valued = {
             _folded(raw): row
             for raw, row in rows.items()
-            if row.category is not None and raw not in redoing
+            if row.normalized_type is not None and raw not in redoing
         }
         self._names_in_use = sorted(
             {r.normalized_type for r in rows.values() if r.normalized_type}
@@ -146,7 +146,7 @@ class IncidentTypes:
             row = rows.get(raw)
             if raw in redoing:
                 to_send[_folded(raw)].append(raw)
-            elif _needs_value(row, row.category if row else None):
+            elif _needs_value(row, row.normalized_type if row else None):
                 sibling = valued.get(_folded(raw))
                 if sibling is None:
                     to_send[_folded(raw)].append(raw)
@@ -158,7 +158,7 @@ class IncidentTypes:
     def _is_redo(self, row: IncidentTypeCategory | None) -> bool:
         return (
             row is not None
-            and row.category is not None
+            and row.normalized_type is not None
             and row.source == "ai"
             and row.prompt_version != self.version()
         )
@@ -167,7 +167,6 @@ class IncidentTypes:
         self._write(
             session,
             raw,
-            category=sibling.category,
             normalized_type=sibling.normalized_type,
             source=sibling.source,
             prompt_version=sibling.prompt_version,
@@ -198,7 +197,6 @@ class IncidentTypes:
             self._write(
                 session,
                 raw,
-                category=item.category,
                 normalized_type=item.normalized_type,
                 source="ai",
                 prompt_version=self.version(),
@@ -211,7 +209,11 @@ class IncidentTypes:
     def fail(self, session: Session, group: Group) -> int:
         for raw in group.raws:
             _charge_attempt(
-                session, IncidentTypeCategory, "raw_incident_type", "category", raw
+                session,
+                IncidentTypeCategory,
+                "raw_incident_type",
+                "normalized_type",
+                raw,
             )
         return len(group.raws)
 
@@ -224,7 +226,9 @@ class IncidentTypes:
             for row in session.scalars(select(IncidentTypeCategory))
         }
         return sum(
-            _needs_value(rows.get(raw), rows[raw].category if raw in rows else None)
+            _needs_value(
+                rows.get(raw), rows[raw].normalized_type if raw in rows else None
+            )
             for raw in _distinct(session, LogEntry.incident_type)
         )
 

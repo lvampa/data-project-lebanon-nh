@@ -20,6 +20,7 @@ export interface AddressRecord {
   raw_address: string
   count: number
   normalized_address: string | null
+  names_person: boolean
   lat: number | null
   lng: number | null
   is_normalized: boolean
@@ -28,8 +29,7 @@ export interface AddressRecord {
 export interface CategoryRecord {
   raw_incident_type: string
   count: number
-  category: string | null
-  subcategory: string | null
+  normalized_type: string | null
   is_categorized: boolean
 }
 

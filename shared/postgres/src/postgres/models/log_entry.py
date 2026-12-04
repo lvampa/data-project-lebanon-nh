@@ -28,8 +28,6 @@ class LogEntry(Base):
     enroute_at: Mapped[datetime | None] = mapped_column(DateTime)
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime)
     cleared_at: Mapped[datetime | None] = mapped_column(DateTime)
-    response_seconds: Mapped[int | None] = mapped_column(Integer)
-    scene_seconds: Mapped[int | None] = mapped_column(Integer)
     parse_error: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -48,6 +46,8 @@ class LogEntry(Base):
         Index("idx_log_entries_reported_at", "reported_at"),
         Index("idx_log_entries_log_date", "log_date"),
         Index("idx_log_entries_incident_type", "incident_type"),
+        # The public views join on it, and count the calls at each spelling.
+        Index("idx_log_entries_location", "location"),
         Index("idx_log_entries_call_source", "call_source"),
         Index("idx_log_entries_disposition", "disposition"),
     )

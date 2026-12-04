@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-11-06
-**Updated:** 2026-11-14
+**Updated:** 2026-12-03
 
 ## Overview
 
@@ -60,6 +60,7 @@ There is no Elasticsearch and no dbt.
 
 - **Rows:** `incident_type_categories` and `address_normalizations`, one row per distinct raw value.
   Each carries `source` (`rule`, `ai` or `human`), `prompt_version`, `ai_call_id` and `needs_review`.
+  An incident type gets a plain name only. The published category of a call comes from `call_category()` in the database.
   Addresses also carry a kind (`address`, `intersection`, `place`, `highway`), a place code, a street, a geocode query, coordinates and how they were found.
 - **Workflow, not an agent:** code loads the batch, fixed rules settle exact matches, and the model sees only the leftovers.
   The model has no tools and no database, and returns JSON against a schema.
@@ -81,6 +82,8 @@ There is no Elasticsearch and no dbt.
   `OllamaBackend` is opt-in.
   A run makes at most 5 calls per field, of up to 50 values each.
   An item the model is unsure about, or a street not on the list, is stored with `needs_review`.
+  The mark means that the name answer needs a look: only normalize sets it, and a person's correction clears it.
+  The geocode job never sets it.
 - **Failure handling:** a call that fails or returns a bad item costs that value a failed attempt, and a value gets 3.
   A login or usage-limit error stops the run.
   The job prints a summary, and it takes the `normalize` lock so two runs never spend the same AI calls.
@@ -99,8 +102,8 @@ There is no Elasticsearch and no dbt.
   `--no-llm` skips the AI step.
   `--retry-approximate` looks again, from the snapshot only, at every `ai` or `rule` row on a street point, a group at a time (rows with one normalized address and kind, joined by a shared place code), and skips a group with a `human` row.
   A miss changes nothing but the mark below, and a row is re-read under a lock before it is written.
-  `--retry-missed` does the same, from the snapshot only, for `ai` and `rule` rows with no point that are marked for review: a row that missed three times, and a bare highway that had no road.
-  A hit places the group and resets its attempts, and leaves the review mark, since normalize sets that mark for unsure answers and off-list streets too.
+  `--retry-missed` does the same, from the snapshot only, for `ai` and `rule` rows that are unplaced: no point after three attempts, which a bare highway that had no road is given at once.
+  A hit places the group and resets its attempts.
   A miss changes nothing but the mark below.
   Both retries record in `snapshot_checked` what a row was looked up with, on a miss as well as a hit: the snapshot, the place-match prompt version, and the row's kind, street and normalized address.
   A group whose rows all carry the mark they would get now is skipped, so a run reaches the places never asked.
@@ -113,11 +116,11 @@ There is no Elasticsearch and no dbt.
   An approximate answer, a road with no point on it, is accepted only when the road it names is the road the row is on: its name equals the street's once spelled the same way, or its route number matches, as "ROUTE 120" matches a road with `ref` "NH 120".
   A search that cannot find a road can answer with another, and 283 highway rows on Interstate 89 were all once pinned on Hanover Street.
   The street is the row's `street`, or the street part of its normalized address with the house number dropped, and an answer with no name and no route is a miss.
-  After 3 misses a row is marked for review.
+  After 3 misses a row is unplaced, and the job stops looking it up.
   A transient failure (a timeout, a connection error or a 5xx) skips the row without charging an attempt, and the next run tries it again.
   A 403 or 429 stops the run at once, and so do 5 transient failures in a row.
   A bare highway, one with no cross street, exit or landmark, is not looked up on Nominatim.
-  Before, it was only marked for review. It now gets an approximate point on the road the snapshot matches by name or route number, stored with `geocoded_via = 'osm'` and precision `approximate`, and is marked for review only when no road matches.
+  Before, it was only marked for review. It now gets an approximate point on the road the snapshot matches by name or route number, stored with `geocoded_via = 'osm'` and precision `approximate`, and is left unplaced only when no road matches.
   "ROCK CUT - ROUTE 120" is bare too, and gets the same point as "ROUTE 120".
   A highway that names a point, with an exit, a mile marker or milepost, a rest area, "over" or "under" a road, a cross street, "near" or "at", is looked up on Nominatim and takes only an exact point, never a road point or a street point, as an intersection does.
   Every run prints the share of parsed log entries that sit on a pin, by the kind of their location, and the export prints the share of in-range entries that are on the map.
@@ -134,6 +137,7 @@ There is no Elasticsearch and no dbt.
 - **Placing by hand in bulk:** `uv run place-sheet export` writes a CSV of the places and house addresses still on a street point, busiest first, with the calls the map counts for them (every call but road traffic), a link to OpenStreetMap, and empty `lat` and `lng` columns.
   `uv run place-sheet import` reads it back under the `geocode` lock.
   A filled row sets every `ai` or `rule` row for that address, if it still sits on the sheet's point, to `source = 'human'`, `geocoded_via = 'manual'` and precision `exact`, the same fields the admin API writes for typed coordinates.
+  It keeps the row's `names_person`, except that an AI answer from before the prompt asked about names is flagged.
   A blank row is skipped, and a bad number or a point outside Lebanon is rejected with its line number.
   The sheet has an optional `source_url` column.
   A filled row with a `source_url`, which must be an http or https link, is written as `geocoded_via = 'research'` instead: precision `exact`, `geocode_source_url` set, `osm_ref` cleared, and `source` left as `ai` or `rule`, since a person did not check the spot.
@@ -142,6 +146,8 @@ There is no Elasticsearch and no dbt.
   In both CSV files, text that starts with =, +, - or @ is quoted, and the import undoes the quote.
 - **Admin API:** `api/services/categories.py` and `addresses.py` list rows and let the operator correct them.
   A correction sets `source = 'human'` and clears the review mark; typed coordinates get `geocoded_via = 'manual'`.
+  A location correction has to state `names_person`.
+  The location list can be narrowed to unplaced rows with `unplaced=true`.
   Deleting a row hands the value back to AI.
 - **Locations package:** `shared/locations` holds the canonical address rules (pure, versioned by `RULES_VERSION`) and the Nominatim client.
 
@@ -170,7 +176,7 @@ Every item echoes the raw value and says whether the model is unsure.
 Code rejects an item whose `raw` was never sent.
 
 ```
-incident types   {"items": [{"raw": str, "unsure": bool, "category": IncidentCategory, "normalized_type": str}]}
+incident types   {"items": [{"raw": str, "unsure": bool, "normalized_type": str}]}
 locations        {"items": [{"raw": str, "unsure": bool, "kind": "address" | "intersection" | "place" | "highway",
                              "normalized_address": str, "geocode_query": str, "street": str}]}
 ```

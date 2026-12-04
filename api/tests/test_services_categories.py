@@ -13,8 +13,7 @@ def test_list_categories_joins_categories_and_pages():
         MagicMock(
             incident_type="MV Stop",
             count=8,
-            category="Traffic",
-            normalized_type=None,
+            normalized_type="Traffic stop",
             source=None,
             needs_review=None,
         )
@@ -35,14 +34,13 @@ def test_list_categories_joins_categories_and_pages():
 
 def test_update_category_upserts_and_commits():
     db = MagicMock()
-    update = CategoryUpdate(category="Traffic", normalized_type="Moving Violation")
+    update = CategoryUpdate(normalized_type="Moving Violation")
 
     result = categories.update_category(db, "MV Stop", update)
 
     stmt = executed_stmt(db)
     assert "ON CONFLICT (raw_incident_type) DO UPDATE" in str(compile_pg(stmt))
     assert upsert_set_columns(stmt) == {
-        "category",
         "normalized_type",
         "source",
         "needs_review",
@@ -51,4 +49,4 @@ def test_update_category_upserts_and_commits():
     }
     db.commit.assert_called_once()
     assert result.raw_incident_type == "MV Stop"
-    assert result.category == "Traffic"
+    assert result.normalized_type == "Moving Violation"

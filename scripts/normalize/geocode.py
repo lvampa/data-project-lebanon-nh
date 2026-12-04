@@ -8,7 +8,8 @@ has, or the coordinates of another spelling of the same address. Otherwise it as
 geocoder for the row's query, then looks the row up in the newest OpenStreetMap
 snapshot (`uv run osm-snapshot`), then asks the geocoder for its street alone, and
 drops a result outside the city. An intersection takes only a point, never a street's.
-A row that misses three times is marked for review.
+A row that misses three times is left unplaced. The job never sets the review mark, which
+belongs to the name answer.
 It stops after 600 requests, and leaves the rest for the next run.
 
 From the snapshot, a house address is matched by number and street, an intersection by
@@ -21,13 +22,12 @@ tmp/, with the old coordinates beside the new ones.
 street point, a group of rows at a time. A miss changes nothing, and a group with a
 `human` row in it is left alone.
 
-`--retry-missed` does the same for rows with no point that the job marked for review:
-three misses, or a bare highway that had no road. A hit places the row and resets its
-attempts, and leaves the review mark, which normalize sets too. A miss changes nothing.
+`--retry-missed` does the same for unplaced rows: three misses, or a bare highway that had
+no road. A hit places the row and resets its attempts. A miss changes nothing.
 
 A bare highway, one that names no exit and no cross street, gets an approximate point on
-the road the snapshot matches by name or by route number, and is marked for review only
-when none matches.
+the road the snapshot matches by name or by route number, and is left unplaced only when
+none matches.
 
 A row whose lookup times out, cannot connect or gets a 5xx is skipped and not charged
 an attempt, so the next run tries it again. A 403 or 429 stops the run at once, and so
@@ -58,7 +58,10 @@ from mongo.ai_calls import AiCallLog, ai_calls_collection
 from mongo.client import get_db
 from postgres import get_engine, open_session
 from postgres.lock import GEOCODE, advisory_lock
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.address_normalization import (
+    MAX_GEOCODE_ATTEMPTS,
+    AddressNormalization,
+)
 from postgres.models.log_entry import LogEntry
 from pydantic import ValidationError
 from pymongo.errors import PyMongoError
@@ -71,7 +74,7 @@ from scripts.normalize.match_review import Placed, write_review
 from scripts.normalize.osm_locate import OsmLocator
 from scripts.normalize.place_match import PLACE_MATCH_PROMPT_VERSION, pick_candidate
 
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = MAX_GEOCODE_ATTEMPTS
 MAX_REQUESTS = 600
 # Rows in a row that fail with a timeout, a connection error or a 5xx before the run
 # assumes the service, or our network, is down.
@@ -218,11 +221,6 @@ def _rows_to_place(session: Session) -> list[AddressNormalization]:
                 AddressNormalization.normalized_address.is_not(None),
                 AddressNormalization.lat.is_(None),
                 AddressNormalization.geocode_attempts < MAX_ATTEMPTS,
-                # A bare highway is marked once and left for a person.
-                or_(
-                    AddressNormalization.kind != "highway",
-                    AddressNormalization.needs_review.is_(False),
-                ),
             )
             .order_by(AddressNormalization.id)
         )
@@ -249,13 +247,14 @@ def _place(
         return
     if _is_bare_highway(row):
         # A bare highway has no point of its own, so it gets a point on its road, as a bare
-        # street does. With no road in the snapshot it is left for a person.
+        # street does. With no road in the snapshot it is left unplaced at once, since asking
+        # again cannot help until the snapshot changes.
         match = locator.locate_highway(row) if locator is not None else None
         if match is not None:
             _apply(row, _from_match(match), counts)
             counts.placed += 1
         else:
-            row.needs_review = True
+            row.geocode_attempts = MAX_ATTEMPTS
             counts.bare_highways += 1
         return
 
@@ -265,8 +264,6 @@ def _place(
             # Not a real miss: the run ran out of requests before the second try.
             return
         row.geocode_attempts += 1
-        if row.geocode_attempts >= MAX_ATTEMPTS:
-            row.needs_review = True
         counts.missed += 1
         return
     _apply(row, found, counts)
@@ -508,8 +505,6 @@ def run_retry(locator: OsmLocator, *, missed: bool = False) -> GeocodeCounts:
                 _apply(row, _from_match(match), counts)
                 row.snapshot_checked = _lookup_mark(snapshot_id, row)
                 if missed:
-                    # The review mark is left alone: normalize sets it too, for an unsure
-                    # answer or a street off the list, and a placed row can still need it.
                     row.geocode_attempts = 0
                 counts.placed += 1
             session.commit()
@@ -575,8 +570,7 @@ def _approximate_groups(session: Session) -> list[list[AddressNormalization]]:
 
 
 def _missed_groups(session: Session) -> list[list[AddressNormalization]]:
-    """The rows with no point that the job marked for review: three misses, or a bare
-    highway with no road at the time."""
+    """The unplaced rows: three misses, or a bare highway with no road at the time."""
     return _grouped(
         list(
             session.scalars(
@@ -585,7 +579,7 @@ def _missed_groups(session: Session) -> list[list[AddressNormalization]]:
                     AddressNormalization.source.in_(("ai", "rule")),
                     AddressNormalization.normalized_address.is_not(None),
                     AddressNormalization.lat.is_(None),
-                    AddressNormalization.needs_review.is_(True),
+                    AddressNormalization.geocode_attempts >= MAX_ATTEMPTS,
                     AddressNormalization.kind.in_(
                         ("address", "place", "intersection", "highway")
                     ),
@@ -660,7 +654,7 @@ def _still_waiting(
         if row.source not in ("ai", "rule"):
             continue
         if missed:
-            waiting = row.lat is None and row.needs_review
+            waiting = row.lat is None and row.geocode_attempts >= MAX_ATTEMPTS
         else:
             waiting = row.coordinate_precision == "approximate"
         if waiting:
@@ -852,8 +846,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     retries.add_argument(
         "--retry-missed",
         action="store_true",
-        help="Look again, from the OpenStreetMap snapshot, at rows marked for review "
-        "that have no point.",
+        help="Look again, from the OpenStreetMap snapshot, at unplaced rows.",
     )
     parser.add_argument(
         "--no-llm",

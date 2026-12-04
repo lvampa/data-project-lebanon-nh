@@ -2,7 +2,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, TipBox } from '@/components/elections/chart-parts'
-import { growthSince, niceStep, signed, type Population } from '@/lib/elections/population'
+import { growthSince, niceStep, signed, type Population } from '@/lib/population/population'
 
 const COLORS: Record<string, string> = {
   Lebanon: 'var(--chart-1)',

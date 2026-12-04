@@ -2,12 +2,12 @@
 // chip, not a link, so nobody lands on a page that is not there.
 export type NavItem = { label: string; href: string; soon?: boolean }
 
-// Four topics, no dropdowns. Government holds budgets and meetings.
+// Four topics, no dropdowns.
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Elections', href: '/elections' },
   { label: 'Public safety', href: '/public-safety' },
+  { label: 'Population', href: '/population' },
   { label: 'Properties', href: '/properties', soon: true },
-  { label: 'Government', href: '/government', soon: true },
 ]
 
 export const ABOUT_ITEMS: NavItem[] = [

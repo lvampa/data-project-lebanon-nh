@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { PopulationSection } from '@/components/elections/population-section'
+import { RegisteredVsResidents } from '@/components/elections/registered-vs-residents'
 import { SampleResults } from '@/components/elections/sample-results'
 import { RegisteredChart } from '@/components/elections/registered-chart'
 import { TurnoutChart } from '@/components/elections/turnout-chart'
@@ -31,7 +31,7 @@ export function ElectionsView({ data }: { data: ElectionsFile }) {
         <TurnoutChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
         <RegisteredChart elections={counted} selectedId={selectedId} onSelect={setSelectedId} />
       </div>
-      <PopulationSection data={data} />
+      <RegisteredVsResidents population={data.population} elections={counted} />
       <SampleResults />
     </div>
   )

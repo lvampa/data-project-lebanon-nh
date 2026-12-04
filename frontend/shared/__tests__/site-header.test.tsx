@@ -30,7 +30,7 @@ describe('SiteHeader', () => {
   it('lists the four topics in order', () => {
     render(<SiteHeader />)
     const text = desktopNav().textContent ?? ''
-    const order = ['Elections', 'Public safety', 'Properties', 'Government'].map((label) =>
+    const order = ['Elections', 'Public safety', 'Population', 'Properties'].map((label) =>
       text.indexOf(label),
     )
     expect(order.every((at) => at >= 0)).toBe(true)
@@ -43,13 +43,14 @@ describe('SiteHeader', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Elections', '/elections'],
       ['Public safety', '/public-safety'],
+      ['Population', '/population'],
     ])
   })
 
   // The chip shows from xl up and the screen-reader text below it, so each topic has both.
   it('says each topic that is not ready is coming soon', () => {
     render(<SiteHeader />)
-    for (const label of ['Properties', 'Government']) {
+    for (const label of ['Properties']) {
       const topic = within(desktopNav()).getByText(
         (_, element) => element?.tagName === 'SPAN' && element.firstChild?.textContent === label,
       )
@@ -65,8 +66,9 @@ describe('SiteHeader', () => {
     render(<SiteHeader />)
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
-    expect(menu.getAllByText('Coming soon')).toHaveLength(2)
+    expect(menu.getAllByText('Coming soon')).toHaveLength(1)
     const links = menu.getAllByRole('link').map((link) => link.textContent)
+    expect(links).not.toContain('Properties')
     expect(links).not.toContain('Government')
     expect(menu.getByRole('link', { name: 'Elections' })).toHaveAttribute('href', '/elections')
   })

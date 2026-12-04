@@ -1,4 +1,4 @@
-import type { ElectionsFile } from './types'
+import type { ElectionsFile } from '@/lib/elections/types'
 
 export type Population = ElectionsFile['population']
 

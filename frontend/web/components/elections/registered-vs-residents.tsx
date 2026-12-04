@@ -2,7 +2,7 @@
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, TipBox, type DotProps } from '@/components/elections/chart-parts'
-import { popFor, type Population } from '@/lib/elections/population'
+import { popFor, type Population } from '@/lib/population/population'
 import { cityTotals, count, percent } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
 
@@ -97,7 +97,7 @@ export function RegisteredVsResidents({
         <p>
           Registered voters are the March city election&apos;s count. The checklist rises and falls
           as new voters register and inactive names are removed, so year-to-year changes are not
-          population changes.
+          population changes. Residents are U.S. Census Bureau estimates.
         </p>
       }
     >

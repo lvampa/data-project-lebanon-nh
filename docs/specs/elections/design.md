@@ -8,7 +8,8 @@
 
 `/elections` shows how Lebanon votes, in four parts.
 A turnout map shades the three wards by the share of their checklist that voted, for any of the 24 elections since 2015.
-Charts show turnout over the years, registered voters by ward, how the population has grown, and registered voters beside residents.
+Charts show turnout over the years, registered voters by ward, and registered voters beside residents.
+How the population has grown is on its own page, `/population`, which reads the population series from the same file.
 Race results and ballot questions show the winners and the yes and no counts for one election.
 The first prototypes are `tmp/elections-prototypes.html` and `tmp/elections-prototype.html`, which are untracked.
 

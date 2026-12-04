@@ -16,11 +16,12 @@ coordinates as a `manual` pin, which no job replaces. If the row also has a `sou
 with the link kept. A blank row is skipped, and a row with a bad number, or a point outside
 Lebanon, is rejected with its line number and changes nothing.
 
-`keep` writes every pin the geocoder did not find, placed by hand or researched, so it can
-outlive a reset of the location tables. `restore` puts them back, creating a location that
-is not there yet, and fails unless every pin in the file is on its location afterwards. It
-can set a location's privacy flag but never clear it. The files hold location text, so keep
-them in tmp/.
+`keep` writes the hand work that a reset of the location tables would lose: every pin the
+geocoder did not find, placed by hand or researched, and every spelling a person decided
+on. `restore` puts them back, creating a location that is not there yet, and fails unless
+every pin and every decision in the file is in place afterwards. It can set a location's
+privacy flag but never clear it. A `human` spelling's own flag is restored as the person
+left it. The files hold location text, so keep them in tmp/.
 """
 
 import argparse
@@ -38,7 +39,7 @@ from locations.geocode import in_city_bounds
 from postgres import get_engine, open_session, utc_now
 from postgres.location_store import PERSON, join_location, location_key
 from postgres.lock import GEOCODE, advisory_lock
-from postgres.models.location import Location
+from postgres.models.location import Location, LocationSpelling
 from sqlalchemy import CursorResult, func, select, text, update
 from sqlalchemy.orm import Session
 
@@ -87,9 +88,9 @@ _APPROXIMATE_PLACES = text(
     """
 )
 
-# The pins no lookup would find again, and what a new location needs to carry them.
+# The pins no lookup would find again.
 KEPT_PINS = ("manual", "research")
-PIN_COLUMNS = (
+PLACE_COLUMNS = (
     "name",
     "kind",
     "street",
@@ -102,6 +103,26 @@ PIN_COLUMNS = (
     "names_person",
     "names_person_set_by",
 )
+# Filled for a decision about one spelling, and blank in the row of a pin.
+SPELLING_COLUMNS = ("raw_address", "source", "spelling_names_person", "needs_review")
+KEPT_COLUMNS = PLACE_COLUMNS + SPELLING_COLUMNS
+
+
+@dataclass(frozen=True)
+class Restored:
+    """What a kept file holds, and how much of it is in place after a restore."""
+
+    pins: int
+    pins_carried: int
+    decisions: int
+    decisions_carried: int
+
+    @property
+    def complete(self) -> bool:
+        return (self.pins, self.decisions) == (
+            self.pins_carried,
+            self.decisions_carried,
+        )
 
 
 @dataclass
@@ -229,52 +250,84 @@ def _place_by_hand(
     return changed.rowcount
 
 
-def keep_pins(session: Session, path: Path) -> int:
-    """Write every pin placed by hand or researched. Returns how many."""
-    locations = session.scalars(
+def keep_hand_work(session: Session, path: Path) -> tuple[int, int]:
+    """Write every pin placed by hand or researched, and every spelling a person decided
+    on. Returns how many of each."""
+    pins = session.scalars(
         select(Location)
         .where(Location.geocoded_via.in_(KEPT_PINS))
         .order_by(Location.key)
     ).all()
+    decisions = session.scalars(
+        select(LocationSpelling)
+        .where(
+            LocationSpelling.source == "human",
+            LocationSpelling.location_id.is_not(None),
+        )
+        .order_by(LocationSpelling.raw_address)
+    ).all()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(PIN_COLUMNS)
-        for location in locations:
+        writer = csv.DictWriter(handle, fieldnames=KEPT_COLUMNS, restval="")
+        writer.writeheader()
+        for location in pins:
+            writer.writerow(_place_cells(location))
+        for spelling in decisions:
+            assert spelling.location is not None
             writer.writerow(
-                [
-                    cell("" if (value := getattr(location, column)) is None else value)
-                    for column in PIN_COLUMNS
-                ]
+                _place_cells(spelling.location)
+                | {
+                    "raw_address": cell(spelling.raw_address),
+                    "source": spelling.source,
+                    "spelling_names_person": spelling.names_person,
+                    "needs_review": spelling.needs_review,
+                }
             )
-    return len(locations)
+    return len(pins), len(decisions)
 
 
-def restore_pins(session: Session, path: Path) -> tuple[int, int]:
-    """Put the pins of a `keep` file back. Returns how many pins the file holds, and how
-    many of its places carry theirs afterwards. The two match unless something is wrong,
-    such as two rows for one place."""
+def _place_cells(location: Location) -> dict[str, Any]:
+    values = {column: getattr(location, column) for column in PLACE_COLUMNS}
+    return {k: cell("" if v is None else v) for k, v in values.items()}
+
+
+def restore_hand_work(session: Session, path: Path) -> Restored:
+    """Put a kept file back, pins first. Everything is carried unless something is wrong,
+    such as two pins for one place."""
     with path.open(newline="") as handle:
         rows = [
             {column: uncell(value) for column, value in row.items()}
             for row in csv.DictReader(handle)
         ]
-    for row in rows:
-        _restore_pin(session, row)
+    pins = [row for row in rows if not row["raw_address"]]
+    decisions = [row for row in rows if row["raw_address"]]
+    for row in pins:
+        _restore_pin(_restore_place(session, row), row)
+    for row in decisions:
+        _restore_decision(session, row)
     session.flush()
-    carried = 0
-    for row in rows:
-        location = session.scalars(
-            select(Location).where(Location.key == location_key(row["name"]))
-        ).one()
-        if (location.lat, location.lng) == (float(row["lat"]), float(row["lng"])):
-            carried += 1
-    keys = {location_key(row["name"]) for row in rows}
+    carried_places = {
+        location_key(row["name"])
+        for row in pins
+        if _carries_pin(_location_named(session, row["name"]), row)
+    }
+    result = Restored(
+        pins=len(pins),
+        pins_carried=len(carried_places),
+        decisions=len(decisions),
+        decisions_carried=sum(_carries_decision(session, row) for row in decisions),
+    )
     session.commit()
-    return len(rows), min(carried, len(keys))
+    return result
 
 
-def _restore_pin(session: Session, row: dict[str, str]) -> None:
+def _location_named(session: Session, name: str) -> Location:
+    return session.scalars(
+        select(Location).where(Location.key == location_key(name))
+    ).one()
+
+
+def _restore_place(session: Session, row: dict[str, str]) -> Location:
     set_by = row["names_person_set_by"]
     # Joined as an answer, not as a person's edit, so the flag can only be set.
     location = join_location(
@@ -287,13 +340,65 @@ def _restore_pin(session: Session, row: dict[str, str]) -> None:
     )
     if set_by == PERSON:
         location.names_person_set_by = PERSON
+    location.updated_at = utc_now()
+    return location
+
+
+def _restore_pin(location: Location, row: dict[str, str]) -> None:
     location.lat, location.lng = float(row["lat"]), float(row["lng"])
     location.coordinate_precision = row["coordinate_precision"] or None
     location.geocoded_via = row["geocoded_via"]
     location.geocode_source_url = row["geocode_source_url"] or None
     location.osm_ref = row["osm_ref"] or None
-    location.updated_at = utc_now()
+
+
+def _restore_decision(session: Session, row: dict[str, str]) -> None:
+    location = _restore_place(session, row)
+    # The place's pin comes too, since no job looks up a place a person owns.
+    if row["lat"] and location.lat is None:
+        _restore_pin(location, row)
+    spelling = session.scalar(
+        select(LocationSpelling).where(
+            LocationSpelling.raw_address == row["raw_address"]
+        )
+    )
+    if spelling is None:
+        spelling = LocationSpelling(
+            raw_address=row["raw_address"], created_at=utc_now()
+        )
+        session.add(spelling)
+    flagged = row["spelling_names_person"] == "True"
+    # A person's word stands. Anything else can only set the flag.
+    spelling.names_person = (
+        flagged if row["source"] == "human" else flagged or bool(spelling.names_person)
+    )
+    spelling.location = location
+    spelling.source = row["source"]
+    spelling.needs_review = row["needs_review"] == "True"
+    spelling.prompt_version = (
+        None if row["source"] == "human" else spelling.prompt_version
+    )
+    spelling.updated_at = utc_now()
     session.flush()
+
+
+def _carries_pin(location: Location, row: dict[str, str]) -> bool:
+    return (location.lat, location.lng) == (float(row["lat"]), float(row["lng"]))
+
+
+def _carries_decision(session: Session, row: dict[str, str]) -> bool:
+    spelling = session.scalars(
+        select(LocationSpelling).where(
+            LocationSpelling.raw_address == row["raw_address"]
+        )
+    ).one()
+    location = spelling.location
+    return (
+        location is not None
+        and location.key == location_key(row["name"])
+        and spelling.names_person == (row["spelling_names_person"] == "True")
+        and (not row["lat"] or location.lat is not None)
+    )
 
 
 def _is_web_url(value: str) -> bool:
@@ -314,12 +419,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         with open_session() as session:
             if args.command == "keep":
-                print(f"Wrote {keep_pins(session, args.path)} pins to {args.path}.")
+                pins, decisions = keep_hand_work(session, args.path)
+                print(f"Wrote {pins} pins and {decisions} decisions to {args.path}.")
                 return 0
             if args.command == "restore":
-                wanted, carried = restore_pins(session, args.path)
-                print(f"{wanted} pins in the file, {carried} on their places.")
-                return 0 if wanted == carried else 1
+                done = restore_hand_work(session, args.path)
+                print(
+                    f"{done.pins} pins in the file, {done.pins_carried} on their places. "
+                    f"{done.decisions} decisions in the file, "
+                    f"{done.decisions_carried} in place."
+                )
+                return 0 if done.complete else 1
             if args.command == "export":
                 path = (
                     args.path or DEFAULT_DIR / f"place-sheet-{date.today():%Y%m%d}.csv"
@@ -352,8 +462,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     read = commands.add_parser("import", help="Read the filled sheet back.")
     read.add_argument("path", type=Path)
     for name, text_ in (
-        ("keep", "Write the pins that a reset would lose."),
-        ("restore", "Put the pins of a kept file back."),
+        ("keep", "Write the hand work that a reset would lose."),
+        ("restore", "Put a kept file back."),
     ):
         commands.add_parser(name, help=text_).add_argument("path", type=Path)
     return parser.parse_args(argv)

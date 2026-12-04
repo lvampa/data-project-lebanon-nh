@@ -120,15 +120,17 @@ Rules:
 - Give a geocode_query that a map search would find, ending in "Lebanon, NH".
 - Use a street from the street list when the location is on one. Leave street empty \
 if none fits.
-- Set names_person to true when the raw value names a person or describes one: a name, \
-or an age, a sex, a relation or a role beside a name, as in "F and 2 Yo Child, Example \
-St" or "Councilman Doe - Example St". Set it to false for a business, school, \
-church, park or building, even when it is named after a person, such as "Carter \
-Community Building".
-- Set name_names_person to true when the normalized_address you give names a person \
-or describes one, by the same test. It is false for a street, a house number on a street, \
-or a business, school, church, park or building, even when the raw value named someone \
-at that place.
+- "Names a person" means a private individual, such as a resident or a caller. A \
+business or institution named after someone is a place, not a person: a business such as \
+"Pelletier Ford", a school such as "Harriet Dow School", a family house run by a \
+hospital such as "Marlow's House", or a building such as "Carter Community Building".
+- Set names_person to true when the raw value names a private individual or describes \
+one: a name, or an age, a sex, a relation or a role beside a name, as in "F and 2 Yo \
+Child, Example St", "Councilman Doe - Example St" or "J Doe Residence".
+- Set name_names_person to true when the normalized_address you give names a private \
+individual or describes one, by the same test. It is false for a street, a house number \
+on a street, or a business or institution, even when the raw value named someone at \
+that place.
 - A location inside or beside a place is that place: an aisle, level, floor, room, \
 lot, entrance, lobby, front, rear, "behind", "construction", or a unit or elevator \
 number. Give it the name of the place itself, with kind place, so "Example Market, \

@@ -61,6 +61,9 @@ The geocode job reads codes from the entries.
   The spelling's `names_person` takes away the location and pin of the log entries that use that text, and marks the spelling with `needs_review`.
   Those entries stay in the log and the counts.
   The place stays public for every other spelling.
+- **"Names a person" means a private individual, such as a resident or a caller.**
+  A business or institution named after someone is a place.
+  The prompt draws that line, and no rule in code flags a name.
 - **A place is flagged only when its own name names a person.**
   The AI answers that apart, as `name_names_person`, and a person states it in an edit.
   A flagged place is hidden everywhere: it publishes only the name of its street.
@@ -131,10 +134,10 @@ It also scans the raw text of every flagged spelling, and of every spelling of a
 
 ## The reset
 
-Hand-placed and researched pins are written to a file before the reset and put back after it, since no lookup would find them again.
-For this reset the file is made from the old table, once, by an untracked script.
+Hand work is written to a file before the reset and put back after it: hand-placed and researched pins, which no lookup would find again, and a person's decisions about spellings.
+For this reset the file is made from the old table, once, by an untracked script, which also carries the operator's verdicts on flagged places.
 `place-sheet keep` does the same for any later reset.
-`place-sheet restore` creates a location that is not there yet, can set a flag and never clear it, and exits non-zero unless every pin in the file is on its location.
+`place-sheet restore` creates a location that is not there yet, can set a place's flag and never clear it, restores a `human` spelling's flag as the person left it, and exits non-zero unless every pin and decision in the file is in place.
 The operator also lists the names with two pins and the held and released rows from the old table.
 Releases are not carried: `privacy-holds mark` holds what is not clearly safe, and the operator releases again after a look.
 All of these files hold location text, so they stay in `tmp/`.
@@ -142,7 +145,7 @@ All of these files hold location text, so they stay in `tmp/`.
 The order on a database with old data:
 1. Write the pin file and the two lists.
 2. `uv run migrate`.
-3. `uv run place-sheet restore <file>`.
+3. `uv run place-sheet restore <file>`, before normalize, so the restored spellings are not sent to the AI.
 4. `uv run normalize`, until nothing waits.
 5. `uv run geocode`.
 6. `uv run privacy-holds mark`, then check the lists.

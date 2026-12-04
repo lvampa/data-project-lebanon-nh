@@ -10,7 +10,7 @@ from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
 from postgres.models.property import Property
 from postgres_testing.location_rows import add_row, the_row
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from scripts.normalize import job
 from scripts.normalize.backends import (
@@ -129,6 +129,7 @@ def location_item(raw: str, **overrides: object) -> dict[str, object]:
         "geocode_query": "Hannaford, Market St, Lebanon, NH",
         "street": "MARKET ST",
         "names_person": False,
+        "name_names_person": False,
         "unsure": False,
         **overrides,
     }
@@ -942,7 +943,7 @@ def test_a_merged_answer_renames_the_row_and_clears_its_geocoded_pin(
 
 
 @pytest.mark.parametrize("via", ["manual", "research"])
-def test_a_person_placed_pin_keeps_its_name_and_pin_but_follows_the_flag(
+def test_a_person_placed_pin_keeps_its_name_and_pin_but_the_spelling_is_flagged(
     db_session, call_log, via
 ):
     add_parcels(db_session, "9 Market St")
@@ -973,7 +974,7 @@ def test_a_person_placed_pin_keeps_its_name_and_pin_but_follows_the_flag(
     row = the_row(db_session, "EXAMPLE MARKET AISLE 12 - MARKET ST")
     assert row.name == "Example Market, Aisle 12"
     assert (row.lat, row.lng, row.geocoded_via) == (43.6, -72.2, via)
-    assert row.names_person is True
+    assert (row.spelling_names_person, row.names_person) == (True, False)
     assert row.prompt_version == location_prompt_version(["MARKET ST"])
     assert row.needs_review is True
 
@@ -1118,14 +1119,16 @@ def test_a_stored_answer_resets_the_failed_attempts(db_session, call_log):
 # --- the names_person flag ---
 
 
-def test_the_flag_the_ai_gives_is_stored_with_the_location(db_session, call_log):
+def test_a_flag_on_the_raw_text_is_stored_on_the_spelling_and_marked_for_review(
+    db_session, call_log
+):
     add_parcels(db_session, "7 Main St")
     add_locations(db_session, "F AND 2 YO CHILD - EXAMPLE ST")
     backend = FakeBackend(
         replies=[
             location_answer(
                 "F AND 2 YO CHILD - EXAMPLE ST",
-                normalized_address="F and 2 Yo Child, Example St",
+                normalized_address="Example St",
                 names_person=True,
             )
         ]
@@ -1133,7 +1136,33 @@ def test_the_flag_the_ai_gives_is_stored_with_the_location(db_session, call_log)
 
     run(backend, call_log, fields=("location",))
 
-    assert the_row(db_session, "F AND 2 YO CHILD - EXAMPLE ST").names_person
+    row = the_row(db_session, "F AND 2 YO CHILD - EXAMPLE ST")
+    assert (row.spelling_names_person, row.needs_review) == (True, True)
+    assert row.names_person is False
+
+
+def test_a_flag_on_the_name_flags_the_place_and_the_spelling(db_session, call_log):
+    add_parcels(db_session, "7 Main St")
+    add_locations(db_session, "J DOE HOUSE")
+    backend = FakeBackend(
+        replies=[
+            location_answer(
+                "J DOE HOUSE",
+                normalized_address="J Doe House",
+                names_person=False,
+                name_names_person=True,
+            )
+        ]
+    )
+
+    run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "J DOE HOUSE")
+    assert (row.names_person, row.spelling_names_person, row.needs_review) == (
+        True,
+        True,
+        True,
+    )
 
 
 def test_a_location_the_ai_clears_is_stored_unflagged(db_session, call_log):
@@ -1155,8 +1184,8 @@ def test_spellings_that_share_an_answer_share_its_flag(db_session, call_log):
 
     run(backend, call_log, fields=("location",))
 
-    assert the_row(db_session, "SOMEWHERE ROAD").names_person
-    assert the_row(db_session, "Somewhere Rd").names_person
+    assert the_row(db_session, "SOMEWHERE ROAD").spelling_names_person
+    assert the_row(db_session, "Somewhere Rd").spelling_names_person
 
 
 def test_a_location_settled_by_a_rule_is_never_flagged(db_session, call_log):
@@ -1363,21 +1392,59 @@ def run_locations(session, call_log, *items, **options):
     run(backend, call_log, fields=("location",), **options)
 
 
-def test_two_spellings_of_one_name_share_a_location_and_one_flag_flags_both(
-    db_session, call_log
-):
-    add_locations(db_session, "ZZ ONE", "ZZ TWO")
+@pytest.mark.parametrize(
+    "name", ["Sample St", "Sample Market, Sample St"], ids=["street", "named_place"]
+)
+def test_one_flagged_spelling_hides_only_its_own_entries(db_session, call_log, name):
+    add_locations(db_session, "ZZ PERSON AT SAMPLE", "ZZ SAMPLE")
 
     run_locations(
         db_session,
         call_log,
-        location_item("ZZ ONE", normalized_address="Sample Spot", names_person=True),
-        location_item("ZZ TWO", normalized_address="SAMPLE SPOT", names_person=False),
+        location_item(
+            "ZZ PERSON AT SAMPLE", normalized_address=name, names_person=True
+        ),
+        location_item("ZZ SAMPLE", normalized_address=name.upper()),
     )
 
-    one, two = the_row(db_session, "ZZ ONE"), the_row(db_session, "ZZ TWO")
-    assert one.location_id == two.location_id
-    assert (two.name, two.names_person) == ("Sample Spot", True)
+    flagged = the_row(db_session, "ZZ PERSON AT SAMPLE")
+    clean = the_row(db_session, "ZZ SAMPLE")
+    assert flagged.location_id == clean.location_id
+    assert clean.names_person is False
+    public = db_session.execute(
+        text(
+            "SELECT le.location, p.location, p.location_id IS NULL"
+            " FROM public_log_entries p JOIN log_entries le ON le.id = p.id"
+            " ORDER BY le.location"
+        )
+    ).all()
+    assert [tuple(row) for row in public] == [
+        ("ZZ PERSON AT SAMPLE", None, True),
+        ("ZZ SAMPLE", flagged.name, False),
+    ]
+
+
+def test_a_later_answer_cannot_clear_a_spellings_flag(db_session, call_log):
+    add_locations(db_session, "ZZ OLD")
+    add_address_row(
+        db_session,
+        "ZZ OLD",
+        normalized_address="Sample Spot",
+        kind="place",
+        source="ai",
+        prompt_version="location-0",
+        spelling_names_person=True,
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ OLD", normalized_address="Sample Spot"),
+        redo=True,
+    )
+
+    row = the_row(db_session, "ZZ OLD")
+    assert (row.spelling_names_person, row.needs_review) == (True, True)
 
 
 def test_an_answer_cannot_clear_the_flag_of_a_location_it_joins(db_session, call_log):
@@ -1416,7 +1483,9 @@ def test_an_answer_raises_the_flag_a_person_cleared_and_the_location_stays_their
     run_locations(
         db_session,
         call_log,
-        location_item("ZZ NEW", normalized_address="Sample Spot", names_person=True),
+        location_item(
+            "ZZ NEW", normalized_address="Sample Spot", name_names_person=True
+        ),
     )
 
     row = the_row(db_session, "ZZ NEW")
@@ -1465,5 +1534,6 @@ def test_a_redo_that_renames_a_pinned_spelling_keeps_it_and_can_only_add_a_flag(
     )
 
     row = the_row(db_session, "ZZ OLD")
-    assert (row.name, row.lat, row.names_person) == ("Sample Spot", 43.6, True)
+    assert (row.name, row.lat, row.spelling_names_person) == ("Sample Spot", 43.6, True)
+    assert row.names_person is False
     assert row.needs_review is True

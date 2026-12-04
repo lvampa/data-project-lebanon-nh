@@ -481,3 +481,36 @@ def test_the_flag_migration_hides_every_row_a_person_already_owned(db_connection
         ("OLD HAND", True, None),
         ("SHOP", False, 43.6),
     }
+
+
+# --- a spelling that names a person ---
+
+
+def test_a_flagged_spellings_entries_have_no_location_and_the_others_keep_it(
+    db_session,
+):
+    add_location(db_session, "SHOP")
+    add_location(db_session, "J DOE AT SHOP", name="Shop", spelling_names_person=True)
+    add_entry(db_session, 1)
+    add_entry(db_session, 2, location="J DOE AT SHOP")
+
+    clean, flagged = entry(db_session, 1), entry(db_session, 2)
+
+    assert clean["location"] == "Shop"
+    assert (flagged["location"], flagged["location_id"]) == (None, None)
+    assert location(db_session, "SHOP")["lat"] == 43.64
+
+
+def test_a_location_only_flagged_spellings_use_is_not_published(db_session):
+    add_location(db_session, "J DOE HOUSE", spelling_names_person=True)
+
+    count = db_session.execute(text("SELECT count(*) FROM public_locations"))
+
+    assert count.scalar_one() == 0
+
+
+def test_a_street_only_flagged_spellings_use_names_nothing(db_session):
+    add_bare_street(db_session, spelling_names_person=True)
+    add_location(db_session, "F AND CHILD", names_person=True)
+
+    assert location(db_session, "F AND CHILD")["normalized_address"] is None

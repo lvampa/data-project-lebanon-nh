@@ -589,3 +589,41 @@ def test_a_delete_hands_the_text_back_and_keeps_the_location(db_session, real_cl
 
     count = db_session.execute(text("SELECT count(*) FROM locations"))
     assert count.scalar_one() == 1
+
+
+@pytest.mark.parametrize(
+    ("body", "flagged"),
+    [({}, True), ({"spelling_names_person": False}, False)],
+    ids=["left_out_keeps_it", "a_person_clears_it"],
+)
+def test_only_a_person_who_says_so_clears_a_spellings_flag(
+    db_session, real_client, body, flagged
+):
+    add_address(
+        db_session,
+        "SPOT",
+        normalized_address="Sample Spot",
+        source="ai",
+        needs_review=True,
+        spelling_names_person=True,
+    )
+
+    name_it(real_client, "SPOT", geocode=False, **body)
+
+    row = the_row(db_session, "SPOT")
+    assert (row.spelling_names_person, row.names_person, row.needs_review) == (
+        flagged,
+        False,
+        False,
+    )
+
+
+def test_the_address_list_shows_both_flags(db_session, real_client):
+    add_entry(db_session, "1", location="SPOT")
+    add_address(
+        db_session, "SPOT", normalized_address="Sample Spot", spelling_names_person=True
+    )
+
+    [item] = real_client.get("/api/addresses").json()["items"]
+
+    assert (item["names_person"], item["spelling_names_person"]) == (False, True)

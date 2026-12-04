@@ -23,6 +23,8 @@ def add_row(session: Session, raw: str, **columns: Any) -> LocationSpelling:
     """A spelling of `raw`. With a `name`, it sits on the location of that name, which is
     created with the other columns unless another spelling made it already."""
     spelling_values = {k: columns.pop(k) for k in SPELLING_COLUMNS if k in columns}
+    # `names_person` is the location's. This is the spelling's own.
+    spelling_values["names_person"] = columns.pop("spelling_names_person", False)
     name = columns.pop("name", None)
     location = None
     if name is not None:
@@ -76,6 +78,7 @@ def find_row(session: Session, raw: str) -> SimpleNamespace | None:
         for column in Location.__table__.columns
     }
     values |= {column: getattr(spelling, column) for column in SPELLING_COLUMNS}
+    values["spelling_names_person"] = spelling.names_person
     return SimpleNamespace(
         **values | {"location_id": spelling.location_id, "raw_address": raw}
     )

@@ -1,5 +1,6 @@
 """How a name joins a location. Normalize, the admin API and the place sheet all come
-through here, so the privacy rule has one home.
+through here, so the rule for a place's own flag has one home. `names_person` here is about
+the place's name. What a raw text says is on its spelling.
 
 A location is keyed on the canonical form of its name. A rule or AI answer that joins one
 changes nothing but the flag, and can only set it. A person's edit writes what they typed.
@@ -65,13 +66,13 @@ def join_location(
         location.names_person_set_by = PERSON
         location.updated_at = now
     elif names_person:
-        flag_location(location, set_by)
+        _flag(location, set_by)
     session.flush()
     return location
 
 
-def flag_location(location: Location, set_by: str) -> None:
-    """Set the flag for a rule or AI answer. There is no way to clear it here."""
+def _flag(location: Location, set_by: str) -> None:
+    """Set the place's flag for a rule or AI answer. There is no way to clear it here."""
     if location.names_person:
         return
     location.names_person = True

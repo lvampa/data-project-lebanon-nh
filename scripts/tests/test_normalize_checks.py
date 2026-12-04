@@ -24,6 +24,7 @@ def location_item(raw: str, **overrides: object) -> dict[str, object]:
         "geocode_query": "12 Main St, Lebanon, NH",
         "street": "Main St",
         "names_person": False,
+        "name_names_person": False,
         "unsure": False,
         **overrides,
     }

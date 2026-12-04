@@ -18,7 +18,7 @@ On dev, the AI has a plain name for 351 of 877 raw types (an age-and-symptom not
 ## Data flow
 
 ```
-normalize (AI)     location answer + names_person  ->  locations.names_person
+normalize (AI)     location answer + two flags  ->  location_spellings.names_person, locations.names_person
 public_locations   one row per location: the public name, kind, pin and street
 public_log_entries log_entries with the category, the public type and the public location
 report-gen         every SQL file reads the two views, never the tables
@@ -34,7 +34,9 @@ Whoever sets a location's name owns the flag, and the view reads only the flag.
 `PATCH` on a location requires `names_person`, with no default, so a hand fix publishes its own name and pin only when the person has said it names no one.
 `normalize --redo` never touches a `human` row.
 The place sheet moves a pin and keeps the flag.
-A rule or AI answer can set a location's flag and never clear it.
+A rule or AI answer can set a flag and never clear it.
+There are two: a location's, for a name that names a person, and a spelling's, for a raw text that does.
+A flagged spelling's entries have no location in `public_log_entries`, and its place stays public for the others.
 A privacy hold is separate: a held location stays unpublished whatever the flag says, until a person releases it.
 
 ## The views

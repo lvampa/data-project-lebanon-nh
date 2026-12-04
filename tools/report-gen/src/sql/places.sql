@@ -1,6 +1,7 @@
 -- One row per pin, with its report card as JSON. Calls are grouped by location, so every
 -- spelling of one place makes one pin.
--- It reads the public views only. A location the views flag has no pin and no name of its
+-- It reads the public views only. An entry whose own location text names a person has no
+-- location there, so it is on no pin. A location the views flag has no pin and no name of its
 -- own: its calls count on its street's pin, and are left out when the street has none.
 -- A road is decided in this order: a ", " in the name means a place; else a location of
 -- the kind intersection or highway is a road; else a leading house number

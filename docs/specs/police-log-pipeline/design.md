@@ -178,7 +178,8 @@ Code rejects an item whose `raw` was never sent.
 ```
 incident types   {"items": [{"raw": str, "unsure": bool, "normalized_type": str}]}
 locations        {"items": [{"raw": str, "unsure": bool, "kind": "address" | "intersection" | "place" | "highway",
-                             "normalized_address": str, "geocode_query": str, "street": str}]}
+                             "normalized_address": str, "geocode_query": str, "street": str,
+                             "names_person": bool, "name_names_person": bool}]}
 ```
 
 `street` is a street from the street list, or an empty string when none fits.

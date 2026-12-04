@@ -1417,3 +1417,37 @@ def test_an_entry_logged_the_day_before_but_reported_on_the_first_day_is_in(db_s
     )
 
     assert pin(db_session, FORD)["place_total"] == 1
+
+
+# --- a spelling that names a person ---
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("Example St", "place"), ("Hand Shop, Example St", "place")],
+    ids=["street", "named_place"],
+)
+def test_one_flagged_spelling_takes_only_its_own_calls_off_the_pins(
+    db_session, name, kind
+):
+    add_bare_street(db_session)
+    add_place(
+        db_session,
+        name,
+        ("43.6745", "-72.2640"),
+        "CLEAN",
+        kind=kind,
+        precision="exact",
+        street="EXAMPLE ST",
+    )
+    add_row(db_session, "F AND CHILD AT IT", name=name, spelling_names_person=True)
+    add_entries(db_session, "CLEAN", "Alarm", "Alarm")
+    add_entries(db_session, "F AND CHILD AT IT", "Alarm", "Alarm", "Alarm")
+
+    pins = rows(db_session)
+
+    # The street's own two or three entries, and the two clean calls. None of the flagged
+    # three is on any pin, the place's or its street's.
+    assert sum(p["count"] for p in pins) == 3 + 2
+    assert name in [p["normalized_address"] for p in pins]
+    assert "F AND CHILD" not in everything_published(db_session)

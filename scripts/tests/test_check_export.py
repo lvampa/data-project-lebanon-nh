@@ -1,17 +1,20 @@
 """The export checks, on small folders and the real test database."""
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
+from postgres.models.log_entry import LogEntry
 from postgres_testing.location_rows import add_row
+from sqlalchemy import text
 
 from scripts import privacy_holds
 from scripts.check_export import (
     check_coverage,
     check_elections,
     check_files,
+    check_flagged_entries,
     check_links,
     check_person_text,
     check_prompt_versions,
@@ -363,3 +366,83 @@ def test_a_missing_elections_file_is_named(export):
     (export / "elections.json").unlink()
 
     assert check_files(export) == ["elections.json is missing"]
+
+
+# --- entries whose own text names a person ---
+
+
+def add_flagged_entry(session, case: str) -> None:
+    add_location(
+        session,
+        "ZZ PERSON TEXT",
+        normalized_address="12 Placeholder Lane",
+        spelling_names_person=True,
+    )
+    session.add(
+        LogEntry(
+            case_number=case,
+            source_url="https://example.com/a.pdf",
+            log_date=date(2026, 6, 1),
+            location="ZZ PERSON TEXT",
+            created_at=NOW,
+            updated_at=NOW,
+        )
+    )
+    session.commit()
+
+
+def test_a_flagged_spellings_entry_with_no_location_passes(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    write(export, "incidents.json", [{"case_number": "26-1", "location": None}])
+    write(export, "places/main-st.json", {"calls": [{"case_number": "26-2"}]})
+
+    assert check_flagged_entries(export, db_session) == []
+
+
+@pytest.mark.parametrize(
+    ("file", "content"),
+    [
+        ("incidents.json", [{"case_number": "26-1", "location": "Main St"}]),
+        ("places/main-st.json", {"calls": [{"case_number": "26-1"}]}),
+    ],
+    ids=["incidents", "place_card"],
+)
+def test_a_flagged_spellings_entry_shown_at_a_location_fails_with_a_count(
+    export, db_session, file, content
+):
+    add_flagged_entry(db_session, "26-1")
+    write(export, file, content)
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 entries that name a person are shown at a location"
+    ]
+
+
+def test_a_view_that_gave_a_flagged_entry_a_location_fails(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    # The view as it was before the rule, so the check does not trust the export alone.
+    db_session.execute(
+        text(
+            "CREATE OR REPLACE VIEW public_log_entries AS"
+            " SELECT le.id, le.case_number, le.source_url, le.log_date, le.reported_at,"
+            " le.call_source, ''::text AS category, ''::text AS incident_type,"
+            " false AS is_traffic, le.disposition, le.officer, le.reference_number,"
+            " le.dispatched_at, le.arrived_at, le.cleared_at, le.parse_error,"
+            " s.location_id, 'Main St'::text AS location"
+            " FROM log_entries le"
+            " JOIN location_spellings s ON s.raw_address = le.location"
+        )
+    )
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 entries that name a person have a public location"
+    ]
+
+
+def test_a_flagged_spellings_raw_text_is_scanned(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    write(export, "incidents.json", [{"location": "zz person text"}])
+
+    assert check_person_text(export, db_session) == [
+        "1 flagged person locations appear in the export"
+    ]

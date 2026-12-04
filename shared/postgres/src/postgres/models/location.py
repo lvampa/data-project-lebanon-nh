@@ -72,8 +72,8 @@ class Location(Base):
     # The retries skip a location whose mark is what they would write now.
     snapshot_checked: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
-    # True when a spelling of this place names a person or describes one. Rules and AI
-    # answers can only set it. A person can also clear it.
+    # True when the place's own name names a person or describes one, which hides the place
+    # everywhere. Rules and AI answers can only set it. A person can also clear it.
     names_person: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
@@ -104,6 +104,12 @@ class LocationSpelling(ProvenanceMixin, Base):
     raw_address: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     # Null while the raw text waits for an answer.
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"))
+    # True when this text names a person or describes one. Its entries publish no location
+    # and no pin, while the place stays public for its other spellings. Rules and AI
+    # answers can only set it. A person can also clear it.
+    names_person: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 

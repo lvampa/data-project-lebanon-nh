@@ -30,6 +30,7 @@ def list_addresses(
         LocationSpelling.source,
         LocationSpelling.needs_review,
         Location.names_person,
+        LocationSpelling.names_person.label("spelling_names_person"),
         Location.lat,
         Location.lng,
     )
@@ -66,6 +67,7 @@ def list_addresses(
                 source=r.source,
                 needs_review=bool(r.needs_review),
                 names_person=bool(r.names_person),
+                spelling_names_person=bool(r.spelling_names_person),
                 lat=r.lat,
                 lng=r.lng,
                 is_normalized=r.normalized_address is not None,
@@ -92,8 +94,8 @@ def update_address(
 ) -> AddressResult:
     """Put the raw text on the location a person names, creating it if needed.
 
-    The name, the flag, the notes and any pin belong to the location, so they reach every
-    spelling on it.
+    The name, the place's flag, the notes and any pin belong to the location, so they reach
+    every spelling on it. The spelling's own flag is about this text alone.
     """
     now = utc_now()
     with logfire.span("name a location {raw_address}", raw_address=raw_address):
@@ -107,7 +109,7 @@ def update_address(
         if update.notes is not None:
             location.notes = update.notes
         _place(location, update, nominatim_contact)
-        _name_spelling(db, raw_address, location.id, now)
+        _name_spelling(db, raw_address, location.id, update.spelling_names_person, now)
         db.flush()
         result = AddressResult(
             raw_address=raw_address,
@@ -122,7 +124,11 @@ def update_address(
 
 
 def _name_spelling(
-    db: Session, raw_address: str, location_id: int, now: datetime
+    db: Session,
+    raw_address: str,
+    location_id: int,
+    names_person: bool | None,
+    now: datetime,
 ) -> None:
     # A human value has no prompt version. The AI call that came before it stays in
     # ai_call_id, so the AI's answer can be compared with this correction.
@@ -132,6 +138,7 @@ def _name_spelling(
         "needs_review": False,
         "prompt_version": None,
         "updated_at": now,
+        **({} if names_person is None else {"names_person": names_person}),
     }
     db.execute(
         insert(LocationSpelling)

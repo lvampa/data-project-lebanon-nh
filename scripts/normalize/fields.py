@@ -7,7 +7,7 @@ so it lives in job.py.
 
 This is the only code that reads raw values or writes normalizations. A row
 whose source is `human` is never selected and never written. A location answer is a
-spelling and the location its name joins, and a join never clears the location's flag.
+spelling and the location its name joins, and neither flag is ever cleared here.
 """
 
 from collections import defaultdict
@@ -17,13 +17,7 @@ from typing import Any, Protocol
 
 from locations.canonical import canonical_address, canonical_crossing, crossing_key
 from postgres import utc_now
-from postgres.location_store import (
-    PERSON,
-    disagrees,
-    flag_location,
-    join_location,
-    location_key,
-)
+from postgres.location_store import PERSON, disagrees, join_location, location_key
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
@@ -322,6 +316,7 @@ class Locations:
                     # A house number on a listed street, or two listed streets, names
                     # no one.
                     names_person=False,
+                    name_names_person=False,
                     source="rule",
                     prompt_version=rules_prompt_version(),
                     ai_call_id=None,
@@ -359,6 +354,8 @@ class Locations:
             raw,
             {
                 "location_id": sibling.location_id,
+                # The same canonical text, so what it says about a person holds too.
+                "names_person": sibling.names_person,
                 "source": sibling.source,
                 "prompt_version": sibling.prompt_version,
                 "ai_call_id": sibling.ai_call_id,
@@ -404,7 +401,9 @@ class Locations:
                 kind=item.kind,
                 geocode_query=item.geocode_query or None,
                 street=street,
-                names_person=item.names_person,
+                # A name that names someone came from a text that does.
+                names_person=item.names_person or item.name_names_person,
+                name_names_person=item.name_names_person,
                 source="ai",
                 prompt_version=self.version(),
                 ai_call_id=ai_call_id,
@@ -420,11 +419,13 @@ class Locations:
         accepted: Accepted[Any],
         ai_call_id: str | None,
     ) -> None:
-        """A hand-placed or researched pin keeps its spellings. The flag and the version
-        still follow the answer, and the different name marks the spelling for a person."""
+        """A hand-placed or researched pin keeps its spellings. The spelling's flag and the
+        version still follow the answer, and the different name marks it for a person. The
+        answer's other name is not the place's, so it cannot flag the place."""
         assert spelling.location is not None
-        if item.names_person:
-            flag_location(spelling.location, "ai")
+        spelling.names_person = (
+            spelling.names_person or item.names_person or item.name_names_person
+        )
         spelling.prompt_version = self.version()
         spelling.ai_call_id = ai_call_id
         spelling.needs_review = True
@@ -458,18 +459,27 @@ class Locations:
         geocode_query: str | None,
         street: str | None,
         names_person: bool,
+        name_names_person: bool,
         source: str,
         prompt_version: str,
         ai_call_id: str | None,
         needs_review: bool,
         failed_attempts: int | None = None,
     ) -> None:
-        """Put the spelling on the location its name joins, unless a human owns it."""
-        existing = session.scalar(
-            select(LocationSpelling.source).where(LocationSpelling.raw_address == raw)
-        )
-        if existing == "human":
-            return
+        """Put the spelling on the location its name joins, unless a human owns it.
+
+        `names_person` is about the raw text and hides its entries. `name_names_person` is
+        about the clean name and hides the place. Neither is cleared here. A spelling that
+        names a person is marked for review."""
+        existing = session.execute(
+            select(LocationSpelling.source, LocationSpelling.names_person).where(
+                LocationSpelling.raw_address == raw
+            )
+        ).first()
+        if existing is not None:
+            if existing.source == "human":
+                return
+            names_person = names_person or existing.names_person
         if kind == "intersection":
             # Only an intersection is a crossing: "Wright and Sons, Main St" is a place.
             name = self._crossing_text(session, name)
@@ -478,7 +488,7 @@ class Locations:
             session,
             name,
             set_by=set_by,
-            names_person=names_person,
+            names_person=name_names_person,
             kind=kind,
             street=street,
             geocode_query=geocode_query,
@@ -496,7 +506,10 @@ class Locations:
                 "source": source,
                 "prompt_version": prompt_version,
                 "ai_call_id": ai_call_id,
-                "needs_review": needs_review or disagrees(location, kind, street),
+                "names_person": names_person,
+                "needs_review": (
+                    needs_review or names_person or disagrees(location, kind, street)
+                ),
                 **attempts,
             },
         )
@@ -633,6 +646,7 @@ def names_in_use(
             Location.kind == "place",
             Location.names_person.is_(False),
             Location.names_person_set_by != PERSON,
+            LocationSpelling.names_person.is_(False),
             LocationSpelling.needs_review.is_(False),
             LocationSpelling.source != "human",
             or_(

@@ -24,9 +24,10 @@ depends_on = None
 
 _HELD = "(l.privacy_hold AND l.privacy_released_at IS NULL)"
 
-# One row per location. A flagged one publishes only the name of its street's location, the
-# one keyed as the street, and has no name when there is none to use. Only a location with
-# a spelling is published or used to name a street.
+# One row per location. A flagged one, whose own name names a person, publishes only the
+# name of its street's location, the one keyed as the street, and has no name when there is
+# none to use. Only a location with a spelling that names no one is published or used to
+# name a street.
 _PUBLIC_LOCATIONS = f"""
 CREATE VIEW public_locations AS
 SELECT
@@ -61,12 +62,17 @@ LEFT JOIN locations street_location
    AND NOT street_location.names_person
    AND NOT (street_location.privacy_hold AND street_location.privacy_released_at IS NULL)
    AND EXISTS (
-       SELECT 1 FROM location_spellings used WHERE used.location_id = street_location.id
+       SELECT 1 FROM location_spellings used
+       WHERE used.location_id = street_location.id AND NOT used.names_person
    )
-WHERE EXISTS (SELECT 1 FROM location_spellings s WHERE s.location_id = l.id)
+WHERE EXISTS (
+    SELECT 1 FROM location_spellings s
+    WHERE s.location_id = l.id AND NOT s.names_person
+)
 """
 
-# A raw text with no location joins nothing, so it publishes no name and no pin.
+# A raw text with no location, or one that names a person, joins nothing, so its entries
+# publish no name and no pin.
 _PUBLIC_LOG_ENTRIES = """
 CREATE VIEW public_log_entries AS
 SELECT
@@ -92,7 +98,7 @@ FROM log_entries le
 LEFT JOIN incident_type_categories itc
     ON itc.raw_incident_type = le.incident_type
 LEFT JOIN location_spellings spelling
-    ON spelling.raw_address = le.location
+    ON spelling.raw_address = le.location AND NOT spelling.names_person
 LEFT JOIN public_locations pl
     ON pl.location_id = spelling.location_id
 """
@@ -276,6 +282,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("raw_address", sa.Text(), nullable=False, unique=True),
         sa.Column("location_id", sa.Integer(), sa.ForeignKey("locations.id")),
+        _flag("names_person"),
         *_provenance(),
         *_timestamps(),
         sa.CheckConstraint(

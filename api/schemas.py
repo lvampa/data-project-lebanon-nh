@@ -51,6 +51,7 @@ class AddressRecord(BaseModel):
     source: str | None
     needs_review: bool
     names_person: bool
+    spelling_names_person: bool
     lat: float | None
     lng: float | None
     is_normalized: bool
@@ -58,9 +59,13 @@ class AddressRecord(BaseModel):
 
 class AddressUpdate(BaseModel):
     normalized_address: str
-    # Whether the new name names a person or describes one. It has no default: a hand fix
-    # publishes its own name and pin only when the person has said it names no one.
+    # Whether the new name names a person or describes one, which hides the place
+    # everywhere. It has no default: a hand fix publishes its own name and pin only when the
+    # person has said it names no one.
     names_person: StrictBool
+    # Whether this raw text names a person, which hides its own entries. Left out, the
+    # spelling keeps what it has: only a person who says false clears it.
+    spelling_names_person: StrictBool | None = None
     kind: LocationKind | None = None
     notes: str | None = None
     geocode: bool = True

@@ -14,7 +14,8 @@ from urllib.parse import urlparse
 from bootstrap import bootstrap
 from postgres import open_session
 from postgres.models.location import Location, LocationSpelling
-from sqlalchemy import select
+from postgres.models.log_entry import LogEntry
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from scripts.normalize.prompts import (
@@ -139,11 +140,11 @@ def exported_strings(export: Path) -> str:
 
 
 def check_person_text(export: Path, session: Session) -> list[str]:
-    """No flagged location's text appears in the export.
+    """No flagged text appears in the export.
 
-    The raw text of any spelling of a flagged location is never published, so it must not
-    appear at all. The location's name may appear only when it is a plain address or street,
-    or when a person has released its hold.
+    The raw text of a spelling that names a person, or of any spelling of a flagged place,
+    must not appear at all. A flagged place's name may appear only when it is a plain
+    address or street, or when a person has released its hold.
 
     A text under 8 characters is not scanned, since a short street name would match half the
     export. That makes this check not fail-closed for short texts.
@@ -156,9 +157,10 @@ def check_person_text(export: Path, session: Session) -> list[str]:
             Location.street,
             Location.privacy_hold,
             Location.privacy_released_at,
+            Location.names_person,
         )
         .join(Location, Location.id == LocationSpelling.location_id)
-        .where(Location.names_person.is_(True))
+        .where(or_(Location.names_person, LocationSpelling.names_person))
     ).all()
 
     def scannable(text: str, street: str | None) -> str | None:
@@ -167,14 +169,54 @@ def check_person_text(export: Path, session: Session) -> list[str]:
         return None
 
     texts: set[str | None] = set()
-    for raw, name, street, hold, released_at in rows:
+    for raw, name, street, hold, released_at, place_flagged in rows:
         texts.add(scannable(raw, street))
         released = hold and released_at is not None
-        if not released and not is_plain_address(name.casefold(), streets):
+        if (
+            place_flagged
+            and not released
+            and not is_plain_address(name.casefold(), streets)
+        ):
             texts.add(scannable(name, street))
     exported = exported_strings(export)
     found = sum(1 for text in texts if text and text in exported)
     return [f"{found} flagged person locations appear in the export"] if found else []
+
+
+def check_flagged_entries(export: Path, session: Session) -> list[str]:
+    """No entry whose location text names a person has a public location.
+
+    Asked of the database, through the view the export reads, and of the files: such an
+    entry is on no place card, and has no location in the incidents list.
+    """
+    flagged = (
+        select(LogEntry.case_number)
+        .join(LocationSpelling, LocationSpelling.raw_address == LogEntry.location)
+        .where(LocationSpelling.names_person)
+    )
+    located = session.scalar(
+        text(
+            "SELECT count(*) FROM public_log_entries p"
+            " JOIN log_entries le ON le.id = p.id"
+            " JOIN location_spellings s ON s.raw_address = le.location"
+            " WHERE s.names_person"
+            " AND (p.location IS NOT NULL OR p.location_id IS NOT NULL)"
+        )
+    )
+    cases = set(session.scalars(flagged))
+    on_cards = {
+        call["case_number"]
+        for path in (export / "places").glob("*.json")
+        for call in json.loads(path.read_text()).get("calls", [])
+    }
+    incidents = json.loads((export / "incidents.json").read_text())
+    in_list = {row["case_number"] for row in incidents if row.get("location")}
+    problems = []
+    if located:
+        problems.append(f"{located} entries that name a person have a public location")
+    if shown := len(cases & (on_cards | in_list)):
+        problems.append(f"{shown} entries that name a person are shown at a location")
+    return problems
 
 
 def check_links(export: Path) -> list[str]:
@@ -234,6 +276,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open_session() as session:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
+            problems += check_flagged_entries(args.export, session)
     for problem in problems:
         print(f"check-export: {problem}", file=sys.stderr)
     if problems:

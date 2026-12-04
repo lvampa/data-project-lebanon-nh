@@ -42,10 +42,10 @@ def add_address(session, **columns) -> AddressNormalization:
 # --- a value that is still waiting ---
 
 
-def test_a_raw_incident_type_can_wait_with_no_category_and_no_source(db_session):
+def test_a_raw_incident_type_can_wait_with_no_name_and_no_source(db_session):
     row = add_category(db_session)
 
-    assert (row.category, row.normalized_type, row.source) == (None, None, None)
+    assert (row.normalized_type, row.source) == (None, None)
     assert (row.needs_review, row.failed_attempts) == (False, 0)
     assert (row.prompt_version, row.ai_call_id) == (None, None)
 

@@ -28,8 +28,7 @@ export interface AddressRecord {
 export interface CategoryRecord {
   raw_incident_type: string
   count: number
-  category: string | null
-  subcategory: string | null
+  normalized_type: string | null
   is_categorized: boolean
 }
 

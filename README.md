@@ -29,7 +29,7 @@ uv run normalize
 uv run geocode
 ```
 
-The first command gives incident types a category and a plain name, and gives locations a clean address and a kind.
+The first command gives incident types a plain name, and gives locations a clean address and a kind.
 The second puts the normalized locations on the map.
 Run the VGSI scrape first, because the location step builds its street list from the parcel table, and makes no location AI calls while that table is empty.
 

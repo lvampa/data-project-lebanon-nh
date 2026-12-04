@@ -60,6 +60,7 @@ There is no Elasticsearch and no dbt.
 
 - **Rows:** `incident_type_categories` and `address_normalizations`, one row per distinct raw value.
   Each carries `source` (`rule`, `ai` or `human`), `prompt_version`, `ai_call_id` and `needs_review`.
+  An incident type gets a plain name only. The published category of a call comes from `call_category()` in the database.
   Addresses also carry a kind (`address`, `intersection`, `place`, `highway`), a place code, a street, a geocode query, coordinates and how they were found.
 - **Workflow, not an agent:** code loads the batch, fixed rules settle exact matches, and the model sees only the leftovers.
   The model has no tools and no database, and returns JSON against a schema.
@@ -170,7 +171,7 @@ Every item echoes the raw value and says whether the model is unsure.
 Code rejects an item whose `raw` was never sent.
 
 ```
-incident types   {"items": [{"raw": str, "unsure": bool, "category": IncidentCategory, "normalized_type": str}]}
+incident types   {"items": [{"raw": str, "unsure": bool, "normalized_type": str}]}
 locations        {"items": [{"raw": str, "unsure": bool, "kind": "address" | "intersection" | "place" | "highway",
                              "normalized_address": str, "geocode_query": str, "street": str}]}
 ```

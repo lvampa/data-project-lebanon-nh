@@ -1,12 +1,8 @@
 from datetime import date, datetime
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-# The five incident categories. scripts/models/incident_category.py holds the same list
-# for the AI side; a test keeps the two equal.
-Category = Literal["Fire", "EMS", "Police", "Traffic", "Administrative"]
-CATEGORIES: tuple[str, ...] = get_args(Category)
 LocationKind = Literal["address", "intersection", "place", "highway"]
 Source = Literal["rule", "ai", "human"]
 
@@ -85,25 +81,21 @@ class AddressResult(BaseModel):
 class CategoryRecord(BaseModel):
     raw_incident_type: str
     count: int
-    category: str | None
     normalized_type: str | None
-    # Mirrors normalized_type, so the current admin screen keeps showing a value.
-    # Remove it when the admin screen is rebuilt.
-    subcategory: str | None
     source: str | None
     needs_review: bool
     is_categorized: bool
 
 
 class CategoryUpdate(BaseModel):
-    category: Category
-    normalized_type: str | None = None
+    model_config = {"str_strip_whitespace": True}
+
+    normalized_type: str = Field(min_length=1)
 
 
 class CategoryResult(BaseModel):
     raw_incident_type: str
-    category: str
-    normalized_type: str | None
+    normalized_type: str
 
 
 class LlcPrincipal(BaseModel):

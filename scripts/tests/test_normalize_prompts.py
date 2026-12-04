@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from scripts.models.incident_category import INCIDENT_CATEGORIES
 from scripts.normalize.abbreviations import (
     DISPATCH_ABBREVIATIONS,
     contains_abbreviation,
@@ -26,14 +25,6 @@ def test_each_field_has_its_own_prompt_version():
     assert LOCATION_PROMPT_VERSION.startswith("location-")
 
 
-def test_the_incident_type_schema_allows_only_the_five_categories():
-    schema = IncidentTypeAnswer.model_json_schema()
-
-    assert set(
-        schema["$defs"]["IncidentTypeItem"]["properties"]["category"]["enum"]
-    ) == set(INCIDENT_CATEGORIES)
-
-
 def test_the_location_schema_names_the_four_kinds():
     schema = LocationAnswer.model_json_schema()
 
@@ -47,7 +38,7 @@ def test_the_location_schema_names_the_four_kinds():
 
 def test_the_schemas_require_every_field_so_the_model_cannot_skip_unsure():
     item = IncidentTypeAnswer.model_json_schema()["$defs"]["IncidentTypeItem"]
-    assert set(item["required"]) == {"raw", "category", "normalized_type", "unsure"}
+    assert set(item["required"]) == {"raw", "normalized_type", "unsure"}
     place = LocationAnswer.model_json_schema()["$defs"]["LocationItem"]
     assert set(place["required"]) == {
         "raw",
@@ -67,8 +58,7 @@ def test_the_incident_type_prompt_carries_the_values_and_the_names_in_use():
 
     assert json.dumps(["MV COMPLAINT", "BOL/ATL"]) in prompt
     assert json.dumps(["Noise complaint"]) in prompt
-    for category in INCIDENT_CATEGORIES:
-        assert category in prompt
+    assert "category" not in prompt
 
 
 def test_the_location_prompt_carries_the_values_and_the_whole_street_list():

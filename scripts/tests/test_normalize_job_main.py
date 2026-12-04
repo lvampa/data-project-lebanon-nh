@@ -31,7 +31,6 @@ def answer(raw: str) -> dict[str, object]:
         "items": [
             {
                 "raw": raw,
-                "category": "Police",
                 "normalized_type": "Noise complaint",
                 "unsure": False,
             }
@@ -80,7 +79,6 @@ def test_one_failed_call_among_good_ones_still_exits_zero(db_session, ai_calls):
                 "items": [
                     {
                         "raw": raw,
-                        "category": "Police",
                         "normalized_type": "Noise",
                         "unsure": False,
                     }

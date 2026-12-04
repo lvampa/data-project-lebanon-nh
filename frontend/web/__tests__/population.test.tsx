@@ -78,7 +78,10 @@ describe('the population page', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: "Lebanon's population" }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Source: U\.S\. Census Bureau/)).toBeInTheDocument()
+    const source = screen.getByText(/Source: U\.S\. Census Bureau/)
+    const foldOut = source.closest('details')!
+    expect(foldOut).not.toHaveAttribute('open')
+    expect(foldOut.querySelector('summary')).toHaveTextContent('About these numbers')
   })
 
   it('starts at 2020, and says how to use the slider', () => {

@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { AboutTheseNumbers } from '@project/ui/components/site/about-these-numbers'
 import { Slider } from '@project/ui/components/ui/slider'
 import { CountChart } from '@/components/population/count-chart'
 import { GrowthChart } from '@/components/population/growth-chart'
@@ -55,12 +56,14 @@ export function PopulationView({ population }: { population: Population }) {
         <CountChart values={lebanon} years={population.years} since={since} />
         <GrowthChart population={population} since={since} />
 
-        <p className="max-w-prose text-sm text-muted-foreground">
-          2010 to 2019 are the Census Bureau&apos;s intercensal estimates, revised to agree with the
-          2020 Census. 2020 to 2025 are its vintage 2025 estimates. Together they make one series,
-          so growth can be measured from any year. Source: U.S. Census Bureau, Population Estimates
-          Program.
-        </p>
+        <AboutTheseNumbers>
+          <p className="mt-2">
+            2010 to 2019 are the Census Bureau&apos;s intercensal estimates, revised to agree with
+            the 2020 Census. 2020 to 2025 are its vintage 2025 estimates. Together they make one
+            series, so growth can be measured from any year. Source: U.S. Census Bureau, Population
+            Estimates Program.
+          </p>
+        </AboutTheseNumbers>
       </section>
     </div>
   )

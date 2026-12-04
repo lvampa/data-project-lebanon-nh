@@ -57,17 +57,9 @@ without_r2_credentials() {
   env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_PROFILE "$@"
 }
 
-# Hold flagged locations that are not clearly safe, so the export leaves them out. It only
-# adds holds, and prints counts.
-echo "→ Holding unsafe person locations..."
-without_r2_credentials uv run --frozen privacy-holds mark
-
-echo "→ Exporting the report data..."
-without_r2_credentials bash scripts/generate_report.sh
-
-# Nothing is uploaded unless every check passes. The checks print counts, never the text.
-echo "→ Checking the export..."
-without_r2_credentials uv run --frozen check-export data/export
+# The holds, the export and its checks run under one lock, which normalize takes too. A
+# location normalize changed between them could be published unheld and pass the check.
+without_r2_credentials uv run --frozen with-lock normalize -- bash scripts/export-checked.sh
 
 if $dry_run; then
   echo "✓ Dry run, not uploading."

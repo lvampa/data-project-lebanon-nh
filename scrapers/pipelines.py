@@ -1,9 +1,8 @@
-from typing import Any, Self, cast
+from typing import Any, cast
 
 import logfire
 from ingest import ingest_pdf_url
 from ingest.pdf_urls import kept_for_reprocess, mark_error
-from ingest.police_log import EntryText, archive_entry_texts
 from items import PoliceLogPdfItem, UrlRecordItem
 from items.budget import BudgetDocumentItem
 from items.city_staff import CityStaffItem
@@ -12,15 +11,12 @@ from models.budget_document import BudgetDocumentRecord
 from models.city_staff import CityStaffRecord
 from models.officer import OfficerRecord
 from models.url_record import UrlRecord
-from mongo.archive import RawArchive, archive_collection
-from mongo.client import get_db
 from postgres import open_session
 from postgres.models.budget_document import BudgetDocument
 from postgres.models.city_staff import CityStaff
 from postgres.models.officer import Officer
 from postgres.models.pdf_url import PdfUrl
 from scrapy import Item
-from scrapy.crawler import Crawler
 from sqlalchemy import CursorResult
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -59,20 +55,6 @@ class UrlRecordPipeline:
 
 
 class PoliceLogPipeline:
-    def __init__(
-        self, entry_texts: RawArchive | None = None, spider_name: str = "process_urls"
-    ) -> None:
-        # None while the raw archive is off.
-        self._entry_texts = entry_texts
-        self._spider_name = spider_name
-
-    @classmethod
-    def from_crawler(cls, crawler: Crawler) -> Self:
-        if not crawler.settings.getbool("RAW_ARCHIVE_ENABLED"):
-            return cls(spider_name=crawler.spidercls.name)
-        archive = RawArchive(archive_collection(get_db()))
-        return cls(archive, spider_name=crawler.spidercls.name)
-
     def open_spider(self) -> None:
         self._session = open_session()
 
@@ -111,14 +93,7 @@ class PoliceLogPipeline:
             self._session.commit()
             raise
 
-        # After the commit and outside the error handling: the archive is a side
-        # copy, and its own failures are logged and counted, never raised.
-        self._archive_entry_texts(counts.entry_texts)
         return item
-
-    def _archive_entry_texts(self, texts: tuple[EntryText, ...]) -> None:
-        if self._entry_texts is not None:
-            archive_entry_texts(self._entry_texts, texts, self._spider_name)
 
     def close_spider(self) -> None:
         self._session.close()

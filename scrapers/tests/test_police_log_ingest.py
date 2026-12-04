@@ -342,16 +342,3 @@ def test_error_url_is_completed_once_it_stores_an_entry(db_session):
 )
 def test_stored_counts_every_entry_that_is_in_the_table(counts, stored):
     assert counts.stored == stored
-
-
-def test_each_entrys_raw_text_is_returned_for_the_archive_not_stored(db_session):
-    url = add_url(db_session)
-
-    counts = ingest_log_text(db_session, url, log_text(HARASSMENT))
-
-    [text] = counts.entry_texts
-    assert text.case_number == "26-13339"
-    assert text.raw_text.startswith("26-13339")
-    assert text.raw_reason_action == "Telephone Harassment Incident Report Taken"
-    assert (text.source_url, text.parser_version) == (url.canonical_url, PARSER_VERSION)
-    assert not hasattr(LogEntry, "raw_text")

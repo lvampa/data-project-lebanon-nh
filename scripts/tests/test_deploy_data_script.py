@@ -107,3 +107,33 @@ def test_an_unknown_argument_is_refused():
     result = run("--nope")
     assert result.returncode == 1
     assert "unknown argument" in result.stderr
+
+
+def stub(folder: Path, name: str, body: str) -> None:
+    path = folder / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+
+
+def test_the_holds_export_and_checks_run_under_the_normalize_lock(tmp_path):
+    stub(tmp_path, "uv", 'echo "uv $*"')
+
+    result = run("--dry-run", PATH=f"{tmp_path}:{os.environ['PATH']}")
+
+    assert result.returncode == 0
+    assert [line for line in result.stdout.splitlines() if line.startswith("uv ")] == [
+        "uv run --frozen with-lock normalize -- bash scripts/export-checked.sh"
+    ]
+
+
+def test_the_locked_script_holds_then_exports_then_checks():
+    script = (REPO_ROOT / "scripts/export-checked.sh").read_text()
+    commands = [
+        line for line in script.splitlines() if line.startswith(("uv ", "bash "))
+    ]
+
+    assert commands == [
+        "uv run --frozen privacy-holds mark",
+        "bash scripts/generate_report.sh",
+        "uv run --frozen check-export data/export",
+    ]

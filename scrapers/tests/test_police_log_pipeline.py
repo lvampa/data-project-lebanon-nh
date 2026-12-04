@@ -1,21 +1,11 @@
-import gzip
-import json
 from datetime import UTC, date, datetime
-from types import SimpleNamespace
-from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
 from items import PoliceLogPdfItem, UrlRecordItem
-from mongo.archive import RawArchive
-from parsers.police_log import PARSER_VERSION
 from pipelines import PoliceLogPipeline
 from postgres.models.log_entry import LogEntry
 from postgres.models.pdf_url import PdfUrl
-from pymongo.errors import OperationFailure
-from scrapy.crawler import Crawler
-from scrapy.settings import Settings
-from spiders.process_url_records import ProcessUrlsSpider
 from sqlalchemy import select
 
 HEADER = """\
@@ -185,88 +175,14 @@ def test_pdf_with_no_entries_becomes_a_parse_error(db_session):
     assert (url.state, url.error_kind) == ("error", "parse")
 
 
-# --- entry texts in the raw archive ---
+# --- entry texts ---
 
 
-def archiving_pipeline(collection) -> PoliceLogPipeline:
-    pipeline = PoliceLogPipeline(RawArchive(collection))
-    pipeline.open_spider()
-    return pipeline
-
-
-def entry_texts(raw_sources) -> list[dict]:
-    return list(
-        raw_sources.find({"source": "police_log_entry_text"}).sort("source_key", 1)
-    )
-
-
-def test_each_entry_text_is_archived_after_the_commit(db_session, raw_sources):
-    url_id = add_claimed_url(db_session)
-
-    archiving_pipeline(raw_sources).process_item(make_pdf(url_id, "26-1001", "26-1002"))
-
-    versions = entry_texts(raw_sources)
-    assert [v["source_key"] for v in versions] == ["26-1001", "26-1002"]
-    body = json.loads(gzip.decompress(versions[0]["body_gzip"]))
-    assert body == {
-        "raw_text": entry_text("26-1001").strip(),
-        "raw_reason_action": "Noise Complaint Log Information",
-        "source_url": "https://example.com/a.pdf",
-        "parser_version": PARSER_VERSION,
-    }
-    assert versions[0]["spider"] == "process_urls"
-
-
-def test_the_same_parse_again_only_moves_the_seen_count(db_session, raw_sources):
-    url_id = add_claimed_url(db_session)
-    pipeline = archiving_pipeline(raw_sources)
-
-    pipeline.process_item(make_pdf(url_id, "26-1001"))
-    pipeline.process_item(make_pdf(url_id, "26-1001"))
-
-    [version] = entry_texts(raw_sources)
-    assert version["seen_count"] == 2
-
-
-def test_a_parser_bump_stores_a_new_entry_text_version(
-    db_session, raw_sources, monkeypatch
-):
-    url_id = add_claimed_url(db_session)
-    pipeline = archiving_pipeline(raw_sources)
-    pipeline.process_item(make_pdf(url_id, "26-1001"))
-
-    monkeypatch.setattr("ingest.police_log.PARSER_VERSION", PARSER_VERSION + 1)
-    pipeline.process_item(make_pdf(url_id, "26-1001"))
-
-    assert len(entry_texts(raw_sources)) == 2
-
-
-class FailingCollection:
-    """A collection whose writes fail, as on a full disk."""
-
-    def bulk_write(self, operations, ordered: bool):
-        raise OperationFailure("disk full")
-
-
-def test_a_failed_entry_text_write_keeps_the_entries(db_session):
-    url_id = add_claimed_url(db_session)
-
-    archiving_pipeline(FailingCollection()).process_item(make_pdf(url_id, "26-1001"))
+def test_the_pipeline_writes_no_entry_text_to_mongo(db_session, raw_sources):
+    open_pipeline().process_item(make_pdf(add_claimed_url(db_session), "26-1001"))
 
     assert stored_case_numbers(db_session) == ["26-1001"]
-    assert stored_url(db_session, url_id).state == "complete"
-
-
-def test_no_entry_texts_are_archived_while_the_archive_is_off(db_session, raw_sources):
-    crawler = SimpleNamespace(
-        settings=Settings({"RAW_ARCHIVE_ENABLED": False}), spidercls=ProcessUrlsSpider
-    )
-    pipeline = PoliceLogPipeline.from_crawler(cast(Crawler, crawler))
-    pipeline.open_spider()
-
-    pipeline.process_item(make_pdf(add_claimed_url(db_session), "26-1001"))
-
-    assert entry_texts(raw_sources) == []
+    assert raw_sources.count_documents({}) == 0
 
 
 def test_an_item_for_a_missing_url_row_raises_and_stores_nothing(db_session):

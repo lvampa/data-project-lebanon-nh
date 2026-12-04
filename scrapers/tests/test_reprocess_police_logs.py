@@ -17,7 +17,6 @@ from pymongo.errors import ServerSelectionTimeoutError
 from sqlalchemy import select
 
 PDF_SOURCE = "police_log_pdf"
-ENTRY_TEXT_SOURCE = "police_log_entry_text"
 
 HEADER = """\
 For Date: {date}  -  Monday
@@ -307,22 +306,13 @@ def test_it_does_not_change_or_delete_any_normalization(db_session, archive):
     assert normalizations() == before
 
 
-def test_each_entrys_raw_text_is_written_to_the_archive_and_a_rerun_adds_none(
-    db_session, archive, raw_sources
-):
+def test_a_reprocess_adds_nothing_to_the_archive(db_session, archive, raw_sources):
     add_url(db_session, URL_A, day=date(2026, 5, 11))
     archive_pdf(archive, URL_A, log_text(HARASSMENT, PATROL))
 
     reprocess(archive, None, None)
-    first = raw_sources.count_documents({"source": ENTRY_TEXT_SOURCE})
-    reprocess(archive, None, None)
 
-    assert first == 2
-    assert raw_sources.count_documents({"source": ENTRY_TEXT_SOURCE}) == 2
-    [version] = raw_sources.find(
-        {"source": ENTRY_TEXT_SOURCE, "source_key": "26-13340"}
-    )
-    assert version["seen_count"] == 2
+    assert [v["source"] for v in raw_sources.find()] == [PDF_SOURCE]
 
 
 def test_one_records_failure_does_not_stop_the_others(db_session, archive, monkeypatch):

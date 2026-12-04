@@ -12,6 +12,7 @@ from postgres.models.property import Property
 from postgres_testing.location_rows import add_row, the_row
 from sqlalchemy import select, text
 
+from scripts import privacy_holds
 from scripts.normalize import job
 from scripts.normalize.backends import (
     AiBackendUnavailable,
@@ -1537,3 +1538,22 @@ def test_a_redo_that_renames_a_pinned_spelling_keeps_it_and_can_only_add_a_flag(
     assert (row.name, row.lat, row.spelling_names_person) == ("Sample Spot", 43.6, True)
     assert row.names_person is False
     assert row.needs_review is True
+
+
+@pytest.mark.parametrize(
+    "name", ["Marlow's House", "Pelletier Ford", "Harriet Dow School"]
+)
+def test_a_business_or_institution_named_after_someone_is_published(
+    db_session, call_log, name
+):
+    add_locations(db_session, "ZZ RAW")
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ RAW", normalized_address=name, kind="place"),
+    )
+
+    published = db_session.execute(text("SELECT location FROM public_log_entries"))
+    assert published.scalars().all() == [name]
+    assert privacy_holds.mark(db_session) == (0, 0)

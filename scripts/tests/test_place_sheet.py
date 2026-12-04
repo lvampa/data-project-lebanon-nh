@@ -418,7 +418,7 @@ def test_keep_writes_only_the_pins_a_person_or_research_placed(db_session, tmp_p
     add_pinned(db_session, "C", "Looked Up Spot", "nominatim")
     path = tmp_path / "pins.csv"
 
-    assert place_sheet.keep_pins(db_session, path) == 2
+    assert place_sheet.keep_hand_work(db_session, path) == (2, 0)
 
     assert [r["name"] for r in read(path)] == ["Found Spot", "Hand Spot"]
 
@@ -427,10 +427,12 @@ def test_restore_puts_every_kept_pin_back_after_a_reset(db_session, tmp_path):
     add_pinned(db_session, "A", "Hand Spot", "manual", names_person=True)
     add_pinned(db_session, "B", "=CMD Spot", "research", geocode_source_url=PAGE)
     path = tmp_path / "pins.csv"
-    place_sheet.keep_pins(db_session, path)
+    place_sheet.keep_hand_work(db_session, path)
     wipe(db_session)
 
-    assert place_sheet.restore_pins(db_session, path) == (2, 2)
+    assert place_sheet.restore_hand_work(db_session, path) == place_sheet.Restored(
+        2, 2, 0, 0
+    )
 
     restored = {row.name: row for row in db_session.scalars(select(Location)).all()}
     hand, found = restored["Hand Spot"], restored["=CMD Spot"]
@@ -445,12 +447,12 @@ def test_restore_puts_every_kept_pin_back_after_a_reset(db_session, tmp_path):
 def test_restore_can_set_a_flag_but_never_clear_one(db_session, tmp_path):
     add_pinned(db_session, "A", "Hand Spot", "manual", source="human")
     path = tmp_path / "pins.csv"
-    place_sheet.keep_pins(db_session, path)
+    place_sheet.keep_hand_work(db_session, path)
     location = db_session.scalars(select(Location)).one()
     location.names_person = True
     db_session.commit()
 
-    place_sheet.restore_pins(db_session, path)
+    place_sheet.restore_hand_work(db_session, path)
 
     db_session.expire_all()
     assert (location.names_person, location.names_person_set_by) == (True, "person")
@@ -459,10 +461,79 @@ def test_restore_can_set_a_flag_but_never_clear_one(db_session, tmp_path):
 def test_restore_fails_when_two_pins_land_on_one_place(db_session, tmp_path, capsys):
     add_pinned(db_session, "A", "Hand Spot", "manual")
     path = tmp_path / "pins.csv"
-    place_sheet.keep_pins(db_session, path)
+    place_sheet.keep_hand_work(db_session, path)
     [row] = read(path)
     with path.open("a", newline="") as handle:
         csv.DictWriter(handle, fieldnames=list(row)).writerow({**row, "lat": "43.6"})
 
     assert place_sheet.main(["restore", str(path)]) == 1
     assert "2 pins in the file, 1 on their places." in capsys.readouterr().out
+
+
+def test_a_persons_not_a_person_decision_survives_a_reset(db_session, tmp_path):
+    add_place(
+        db_session,
+        "ZZ RAW",
+        "Marlow's House",
+        source="human",
+        geocoded_via="nominatim",
+        coordinate_precision="exact",
+    )
+    add_row(db_session, "ZZ OTHER", name="Marlow's House", source="ai")
+    path = tmp_path / "kept.csv"
+    assert place_sheet.keep_hand_work(db_session, path) == (0, 1)
+    wipe(db_session)
+
+    done = place_sheet.restore_hand_work(db_session, path)
+
+    assert (done.decisions, done.decisions_carried, done.complete) == (1, 1, True)
+    row = row_for(db_session, "ZZ RAW")
+    assert (row.source, row.spelling_names_person, row.names_person) == (
+        "human",
+        False,
+        False,
+    )
+    assert (row.lat, row.names_person_set_by) == (STREET_POINT[0], "person")
+
+
+def test_a_restored_decision_replaces_a_flag_an_answer_gave_that_text(
+    db_session, tmp_path
+):
+    add_place(db_session, "ZZ RAW", "Marlow's House", source="human")
+    path = tmp_path / "kept.csv"
+    place_sheet.keep_hand_work(db_session, path)
+    wipe(db_session)
+    add_row(db_session, "ZZ RAW", name="Marlow's House", spelling_names_person=True)
+
+    assert place_sheet.restore_hand_work(db_session, path).complete
+
+    row = row_for(db_session, "ZZ RAW")
+    assert (row.source, row.spelling_names_person) == ("human", False)
+
+
+def test_a_kept_flag_that_is_not_a_persons_can_only_be_set(db_session, tmp_path):
+    add_place(db_session, "ZZ RAW", "Zz Unknown", source="human")
+    path = tmp_path / "kept.csv"
+    place_sheet.keep_hand_work(db_session, path)
+    [row] = read(path)
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(
+            {
+                **row,
+                "source": "ai",
+                "spelling_names_person": "True",
+                "needs_review": "True",
+            }
+        )
+    wipe(db_session)
+
+    assert place_sheet.restore_hand_work(db_session, path).complete
+
+    kept = row_for(db_session, "ZZ RAW")
+    assert (kept.source, kept.spelling_names_person, kept.needs_review) == (
+        "ai",
+        True,
+        True,
+    )

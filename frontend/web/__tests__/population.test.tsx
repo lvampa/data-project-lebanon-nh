@@ -15,9 +15,10 @@ vi.mock('recharts', async (importOriginal) => ({
 }))
 
 import { GrowthChart } from '@/components/population/growth-chart'
+import { CountChart } from '@/components/population/count-chart'
 import { PopulationView } from '@/components/population/population-view'
 import { getElectionsData } from '@/lib/elections'
-import { growthSince, niceStep, popFor, signed } from '@/lib/population/population'
+import { growthSince, niceStep, popFor, signed, yearTicks } from '@/lib/population/population'
 
 const data = getElectionsData()
 const text = (container: HTMLElement) => container.textContent ?? ''
@@ -83,11 +84,9 @@ describe('the population page', () => {
   it('starts at 2020, and says how to use the slider', () => {
     render(<PopulationView population={data.population} />)
 
-    expect(screen.getByText('15,481')).toBeInTheDocument()
-    expect(screen.getByText(/up 8\.2%/)).toBeInTheDocument()
-    expect(screen.getByText(/Drag to pick a starting year/)).toHaveTextContent(
-      'growth from that year to 2025.',
-    )
+    expect(screen.getByRole('heading', { name: 'Residents, 2020 to 2025' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Growth since 2020, compared' })).toBeInTheDocument()
+    expect(screen.getByText('Drag to pick a starting year.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Since 2010' })).not.toBeInTheDocument()
   })
 
@@ -105,6 +104,59 @@ describe('the population page', () => {
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
 
     expect(screen.getByRole('heading', { name: 'Growth since 2018, compared' })).toBeInTheDocument()
-    expect(screen.getByText(/since 2018, a/)).toBeInTheDocument()
+  })
+})
+
+describe('the residents chart', () => {
+  const lebanon = popFor(data.population, 'Lebanon')
+  // The y labels are the only ones with a thousands comma, since years have none.
+  const ticks = (container: HTMLElement) =>
+    [...container.querySelectorAll('text')]
+      .map((t) => t.textContent ?? '')
+      .filter((t) => /^\d+,\d{3}$/.test(t))
+      .map((t) => Number(t.replace(',', '')))
+
+  it('shows one count for each year from the chosen one, on a scale fitted to them', () => {
+    const wide = render(<CountChart values={lebanon} years={data.population.years} since={2010} />)
+    expect(wide.container.querySelectorAll('.recharts-line-dot')).toHaveLength(16)
+    const widest = ticks(wide.container)
+    expect(widest.length).toBeGreaterThan(2)
+    wide.unmount()
+
+    const narrow = render(
+      <CountChart values={lebanon} years={data.population.years} since={2023} />,
+    )
+    expect(narrow.container.querySelectorAll('.recharts-line-dot')).toHaveLength(3)
+    expect(Math.min(...ticks(narrow.container))).toBeGreaterThan(Math.min(...widest))
+  })
+
+  it('labels the last year however many there are', () => {
+    expect(yearTicks([2020, 2021, 2022])).toEqual([2020, 2021, 2022])
+    expect(yearTicks(data.population.years).at(-1)).toBe(2025)
+  })
+})
+
+describe('the total population card', () => {
+  it('sits above the slider, shaded, with the latest estimate and no chart', () => {
+    render(<PopulationView population={data.population} />)
+
+    const card = screen.getByRole('group', { name: 'Total population' })
+    expect(card).toHaveTextContent(/^15,481U\.S\. Census Bureau estimate, 2025$/)
+    expect(card).toHaveClass('bg-accent')
+    expect(card.querySelector('svg')).toBeNull()
+    const slider = screen.getByRole('slider', { hidden: true })
+    expect(card.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the latest estimate when the slider moves', async () => {
+    const user = userEvent.setup()
+    render(<PopulationView population={data.population} />)
+    const card = screen.getByRole('group', { name: 'Total population' })
+
+    screen.getByRole('slider', { hidden: true }).focus()
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+
+    expect(screen.getByRole('heading', { name: 'Residents, 2018 to 2025' })).toBeInTheDocument()
+    expect(card).toHaveTextContent('15,481')
   })
 })

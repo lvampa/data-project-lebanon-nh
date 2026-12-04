@@ -2,7 +2,13 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, TipBox } from '@/components/elections/chart-parts'
-import { growthSince, niceStep, signed, type Population } from '@/lib/population/population'
+import {
+  growthSince,
+  niceStep,
+  signed,
+  yearTicks,
+  type Population,
+} from '@/lib/population/population'
 
 const COLORS: Record<string, string> = {
   Lebanon: 'var(--chart-1)',
@@ -30,8 +36,7 @@ export function GrowthChart({ population, since }: { population: Population; sin
   const high = Math.ceil(Math.max(...all) / step) * step
   const yTicks: number[] = []
   for (let v = low; v <= high + 1e-9; v += step) yTicks.push(Math.round(v * 1000) / 1000)
-  const every = years.length > 10 ? 3 : years.length > 6 ? 2 : 1
-  const xTicks = years.filter((_, k) => k % every === 0 || k === years.length - 1)
+  const xTicks = yearTicks(years)
   const rows = years.map((year, k) => {
     const row: Record<string, number> = { year }
     for (const s of series) row[s.name] = s.pct[k]

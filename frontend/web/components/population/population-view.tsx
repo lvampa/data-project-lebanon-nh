@@ -1,12 +1,13 @@
 'use client'
 import { useState } from 'react'
 import { Slider } from '@project/ui/components/ui/slider'
+import { CountChart } from '@/components/population/count-chart'
 import { GrowthChart } from '@/components/population/growth-chart'
 import { PopulationTile } from '@/components/population/population-tile'
 import { popFor, type Population } from '@/lib/population/population'
 
-// How Lebanon has grown since a year the reader picks. The start year drives the headline, the
-// sparkline and the growth chart.
+// Lebanon's population today, and from a starting year the reader picks. The slider drives both
+// charts, and not the total above it.
 export function PopulationView({ population }: { population: Population }) {
   const first = population.years[0]
   const last = population.years.at(-1)! - 1
@@ -19,11 +20,9 @@ export function PopulationView({ population }: { population: Population }) {
       <header>
         <p className="eyebrow">Population</p>
         <h1 className="mt-1.5 text-display-2">Lebanon&apos;s population</h1>
-        <p className="mt-2 max-w-prose text-muted-foreground">
-          Residents each year since {first}, and Lebanon&apos;s growth beside the county, the state
-          and two neighboring places.
-        </p>
       </header>
+
+      <PopulationTile total={lebanon.at(-1)!} year={population.years.at(-1)!} />
 
       <section aria-label="Growth since a chosen year" className="flex flex-col gap-4">
         <div className="rounded-xl border border-border bg-card px-4.5 py-3.5">
@@ -33,10 +32,7 @@ export function PopulationView({ population }: { population: Population }) {
               {since}
             </output>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Drag to pick a starting year. The number and chart show growth from that year to{' '}
-            {population.years.at(-1)}.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Drag to pick a starting year.</p>
           <Slider
             aria-labelledby="since-label"
             className="my-3"
@@ -56,7 +52,7 @@ export function PopulationView({ population }: { population: Population }) {
           </div>
         </div>
 
-        <PopulationTile values={lebanon} years={population.years} since={since} />
+        <CountChart values={lebanon} years={population.years} since={since} />
         <GrowthChart population={population} since={since} />
 
         <p className="max-w-prose text-sm text-muted-foreground">

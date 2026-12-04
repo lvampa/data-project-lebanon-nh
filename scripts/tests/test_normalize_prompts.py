@@ -187,3 +187,13 @@ def test_an_empty_known_places_list_is_sent_as_an_empty_list():
     prompt = location_prompt(["X"], streets=STREETS, known_places=[])
 
     assert "already in use near these locations (JSON): []" in prompt
+
+
+def test_the_location_prompt_draws_the_line_at_a_private_individual():
+    prompt = " ".join(location_prompt(["X"], streets=STREETS, known_places=[]).split())
+
+    assert "means a private individual, such as a resident or a caller" in prompt
+    assert "A business or institution named after someone is a place" in prompt
+    for place in ("Pelletier Ford", "Harriet Dow School", "Marlow's House"):
+        assert place in prompt
+    assert "J Doe Residence" in prompt

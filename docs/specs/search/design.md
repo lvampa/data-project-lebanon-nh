@@ -2,14 +2,14 @@
 
 **Status:** Draft
 **Created:** 2026-06-10
-**Updated:** 2026-11-14
+**Updated:** 2026-12-03
 
 ## Overview
 
 This is planned and not built.
 `/api/search` was removed with Elasticsearch, so the admin search page gets a 404 until this version lands.
 
-The planned design is one FastAPI endpoint, `GET /api/search?q=&limit=`, that normalizes the query against `address_normalizations`, runs one Postgres query per entity type, and returns the results grouped by type.
+The planned design is one FastAPI endpoint, `GET /api/search?q=&limit=`, that normalizes the query against `location_spellings`, runs one Postgres query per entity type, and returns the results grouped by type.
 Every query would use one shared word matching, which incident search would use too: whole words by full text, one-edit typos for longer words, and partial identifiers.
 The admin page already calls the endpoint and renders the groups, so the response shape does not change.
 
@@ -20,7 +20,7 @@ That version was removed.
 
 ```
 GET /api/search ──> api/services/search.py ──> SEARCH_TYPES (nine entries)
-   1. normalize the query against address_normalizations
+   1. normalize the query against location_spellings
    2. per type: select + word matching (api/services/text_search.py) in a savepoint
    3. build results from the row's columns, minus the type's hidden fields
 ```
@@ -33,7 +33,7 @@ GET /api/search ──> api/services/search.py ──> SEARCH_TYPES (nine entrie
 - **Registry:** `SEARCH_TYPES` holds one `SearchType` per entity: properties, incidents, planning meetings, planning documents, city staff, officers, LLCs, budget line items and budget capital projects.
   Each names its select, its short, long, identifier and ranking fields, its order, and the fields it hides (`owner_address`, `raw_text`).
   A tenth type is one more entry.
-- **Address normalization:** the uppercased query is looked up in `address_normalizations.raw_address`; if found, the normalized address is searched and returned as `normalized_query`.
+- **Address normalization:** the uppercased query is looked up in `location_spellings.raw_address`; if found, the location's name is searched and returned as `normalized_query`.
 - **One type failing** (for example a table that was dropped) returns an empty list for that type, logs it, and the other types still return.
 - **Long text:** `planning_documents` gets a stored generated tsvector column, so nothing is recomputed per query.
   A GIN index is added only if the timing test shows Postgres using it.

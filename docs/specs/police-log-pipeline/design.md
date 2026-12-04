@@ -19,8 +19,8 @@ Normalized values sit in two lookup tables, keyed by the raw value, so each dist
                  process_urls: claim, download, extract text ─► archive middleware ─► MongoDB raw_sources (PDF bytes)
 2 parse      PoliceLogPdfItem ─► ingest_pdf_url() ─► log_entries (raw parsed values)
              reprocess: archived PDF ─► pypdf ─► ingest_pdf_url()       (no download)
-3 normalize  uv run normalize ─► rule pass, then AI for the leftovers ─► incident_type_categories, address_normalizations
-  and        uv run geocode ─► Nominatim ─► coordinates on address_normalizations
+3 normalize  uv run normalize ─► rule pass, then AI for the leftovers ─► incident_type_categories, location_spellings, locations
+  and        uv run geocode ─► Nominatim ─► coordinates on locations
   geocode    admin API edits ─► same tables, source = human (no job overwrites them)
 4 export     report-gen ─► JSON in data/export ─► check-export ─► aws s3 sync to R2 (scripts/deploy-data.sh)
 ```
@@ -58,22 +58,22 @@ There is no Elasticsearch and no dbt.
 
 ## Stage 3: normalize and geocode
 
-- **Rows:** `incident_type_categories` and `address_normalizations`, one row per distinct raw value.
-  Each carries `source` (`rule`, `ai` or `human`), `prompt_version`, `ai_call_id` and `needs_review`.
-  An incident type gets a plain name only. The published category of a call comes from `call_category()` in the database.
-  Addresses also carry a kind (`address`, `intersection`, `place`, `highway`), a place code, a street, a geocode query, coordinates and how they were found.
+- **Rows:** `incident_type_categories`, one row per distinct raw type, and `location_spellings`, one per distinct raw location text, each pointing at a row in `locations`.
+  A raw value carries `source` (`rule`, `ai` or `human`), `prompt_version`, `ai_call_id` and `needs_review`.
+  A location carries the name, kind, street, geocode query, pin and privacy state.
+  `docs/specs/location-split/design.md` has the join rules.
 - **Workflow, not an agent:** code loads the batch, fixed rules settle exact matches, and the model sees only the leftovers.
   The model has no tools and no database, and returns JSON against a schema.
   Code validates it with Pydantic, checks it in `checks.py`, and writes it.
   A write never overwrites a `human` row.
-- **Grouping:** values are grouped by a key (incident types by case and spacing, addresses by the canonical form from `shared/locations`).
+- **Grouping:** values are grouped by a key (incident types by case and spacing, location texts by the canonical form from `shared/locations`).
   A new spelling whose key already has a normalization copies it with no AI call.
 - **Rule pass for addresses:** a house number on a street from the street list, two listed streets joined by `and`, `&` or `/`, or a known place code is settled with `source = 'rule'`.
   The street list is built each run from parcel locations.
   Anything else goes to AI.
 - **One spelling per crossing:** an intersection is stored with its two streets in alphabetical order, ignoring case, so "Poverty Ln and Mechanic St" and "Mechanic St and Poverty Ln" are one text and share a pin.
   Each street keeps its own spelling.
-  A new spelling of a crossing that is already stored takes the stored text, a `human` row's first and then the lowest id, so "Lahaye" and "LaHaye" do not make two pins.
+  A new spelling of a crossing that is already stored takes the stored text, a person's first and then the lowest id, so "Lahaye" and "LaHaye" do not make two pins.
   This applies only to the `intersection` kind, since "Wright and Sons, Main St" is a place, and the geocode query for a crossing is rebuilt from the stored text.
   `RULES_VERSION` is 3 because a rule row for a crossing now reads in this order.
 - **AI backend:** one interface, `AiBackend`.
@@ -88,11 +88,10 @@ There is no Elasticsearch and no dbt.
   A login or usage-limit error stops the run.
   The job prints a summary, and it takes the `normalize` lock so two runs never spend the same AI calls.
   The geocode job takes its own `geocode` lock, so two runs never double the Nominatim rate.
-- **Geocode job:** it takes `ai` and `rule` addresses with a normalized address and no coordinates, and never a `human` row.
-  Before calling Nominatim it reuses coordinates from another row with the same place code, kind and street, or the same normalized address and kind.
+- **Geocode job:** it takes locations with no coordinates that an `ai` or `rule` spelling sits on, and never one a person owns.
+  Before calling Nominatim it reuses coordinates from another location of the same kind and street that shares a place code, read from the log entries.
   A place code can name an area (code `E` covers a dozen streets), so a code alone is not enough, and a row with no street never takes a code's pin.
-  `--retry-approximate` joins rows by a shared place code under the same rule.
-  A hand-placed donor is used too, so two spellings of one address never land on different spots; the copy keeps its `source`, and `geocoded_via` says how the pin was found.
+  `--retry-approximate` joins locations by a shared place code under the same rule.
   Otherwise it tries the geocode query, then the newest OpenStreetMap snapshot, then the street alone (an `approximate` result).
   An intersection takes only a point, from the geocoder or the snapshot; a street point is a miss for one, since the middle of a street is not where it crosses another.
   From the snapshot, a house address is matched by number and street, and an intersection by a node its two roads share, both with no AI.
@@ -100,13 +99,13 @@ There is no Elasticsearch and no dbt.
   The AI never gives coordinates, an out-of-range answer is a failed call, and the job makes at most 100 such calls a run.
   A match sets `geocoded_via = 'osm'`, `osm_ref` and precision `exact`.
   `--no-llm` skips the AI step.
-  `--retry-approximate` looks again, from the snapshot only, at every `ai` or `rule` row on a street point, a group at a time (rows with one normalized address and kind, joined by a shared place code), and skips a group with a `human` row.
-  A miss changes nothing but the mark below, and a row is re-read under a lock before it is written.
-  `--retry-missed` does the same, from the snapshot only, for `ai` and `rule` rows that are unplaced: no point after three attempts, which a bare highway that had no road is given at once.
+  `--retry-approximate` looks again, from the snapshot only, at every location on a street point, a group at a time (those joined by a shared place code), and skips a group that shares a code with a person's location.
+  A miss changes nothing but the mark below, and a location is re-read under a lock before it is written.
+  `--retry-missed` does the same, from the snapshot only, for unplaced locations: no point after three attempts, which a bare highway that had no road is given at once.
   A hit places the group and resets its attempts.
   A miss changes nothing but the mark below.
   Both retries record in `snapshot_checked` what a row was looked up with, on a miss as well as a hit: the snapshot, the place-match prompt version, and the row's kind, street and normalized address.
-  A group whose rows all carry the mark they would get now is skipped, so a run reaches the places never asked.
+  A group whose locations all carry the mark they would get now is skipped, so a run reaches the places never asked.
   A change to any of the five, from normalize or a script, is a new question, so nothing clears the mark.
   A miss is marked only when the lookup really answered no: not when there was no AI for a place with candidates, the call cap was reached, the backend stopped or a call failed.
   The retry summary's "skipped as already checked" count is the groups it did not look at for that reason, so a run that places nothing and skips many is done, not broken.
@@ -136,25 +135,26 @@ There is no Elasticsearch and no dbt.
   A point on a road is halfway along its longest way, measured in meters over the part inside the city, since Overpass returns whole ways and Interstate 89 runs out of town. It is approximate, and a way wholly out of town has no point.
 - **Placing by hand in bulk:** `uv run place-sheet export` writes a CSV of the places and house addresses still on a street point, busiest first, with the calls the map counts for them (every call but road traffic), a link to OpenStreetMap, and empty `lat` and `lng` columns.
   `uv run place-sheet import` reads it back under the `geocode` lock.
-  A filled row sets every `ai` or `rule` row for that address, if it still sits on the sheet's point, to `source = 'human'`, `geocoded_via = 'manual'` and precision `exact`, the same fields the admin API writes for typed coordinates.
-  It keeps the row's `names_person`, except that an AI answer from before the prompt asked about names is flagged.
+  A filled row moves that location, if it still sits on the sheet's point and no person owns it, to `geocoded_via = 'manual'` and precision `exact`.
+  It leaves the privacy flag as it is.
+  `place-sheet keep` and `restore` carry hand-placed and researched pins across a reset of the location tables.
   A blank row is skipped, and a bad number or a point outside Lebanon is rejected with its line number.
   The sheet has an optional `source_url` column.
-  A filled row with a `source_url`, which must be an http or https link, is written as `geocoded_via = 'research'` instead: precision `exact`, `geocode_source_url` set, `osm_ref` cleared, and `source` left as `ai` or `rule`, since a person did not check the spot.
-  A research pin is exact, so `--retry-approximate` skips it and no lookup replaces it, and another spelling of the address copies it with its link.
+  A filled row with a `source_url`, which must be an http or https link, is written as `geocoded_via = 'research'` instead: precision `exact`, `geocode_source_url` set and `osm_ref` cleared.
+  A research pin is exact, so `--retry-approximate` skips it and no lookup replaces it.
   A person's correction through the admin API clears `geocode_source_url` and `osm_ref` along with the old pin.
   In both CSV files, text that starts with =, +, - or @ is quoted, and the import undoes the quote.
 - **Admin API:** `api/services/categories.py` and `addresses.py` list rows and let the operator correct them.
   A correction sets `source = 'human'` and clears the review mark; typed coordinates get `geocoded_via = 'manual'`.
-  A location correction has to state `names_person`.
-  The location list can be narrowed to unplaced rows with `unplaced=true`.
+  A location correction has to state `names_person`, and moves the raw text to the location of the name typed.
+  The location list can be narrowed to unplaced locations with `unplaced=true`.
   Deleting a row hands the value back to AI.
 - **Locations package:** `shared/locations` holds the canonical address rules (pure, versioned by `RULES_VERSION`) and the Nominatim client.
 
 ## Stage 4: export and deploy
 
 `report-gen` reads Postgres and writes the static JSON the frontend builds from; see the report generator spec.
-The map joins `log_entries` to `address_normalizations` on the raw location.
+The map joins `log_entries` to its location through `location_spellings`.
 The export ships unfiltered: exact addresses, officer names and the row cap as they are.
 
 ## Retention and what is not built
@@ -178,7 +178,8 @@ Code rejects an item whose `raw` was never sent.
 ```
 incident types   {"items": [{"raw": str, "unsure": bool, "normalized_type": str}]}
 locations        {"items": [{"raw": str, "unsure": bool, "kind": "address" | "intersection" | "place" | "highway",
-                             "normalized_address": str, "geocode_query": str, "street": str}]}
+                             "normalized_address": str, "geocode_query": str, "street": str,
+                             "names_person": bool, "name_names_person": bool}]}
 ```
 
 `street` is a street from the street list, or an empty string when none fits.

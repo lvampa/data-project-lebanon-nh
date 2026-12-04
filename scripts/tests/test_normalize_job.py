@@ -5,12 +5,12 @@ from datetime import date, datetime
 
 import pytest
 from mongo.ai_calls import AiCallLog
-from postgres.models.address_normalization import AddressNormalization
 from postgres.models.crawl_run import CrawlRun
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
 from postgres.models.property import Property
-from sqlalchemy import select
+from postgres_testing.location_rows import add_row, the_row
+from sqlalchemy import select, text
 
 from scripts.normalize import job
 from scripts.normalize.backends import (
@@ -80,21 +80,8 @@ def type_row(session, raw: str) -> IncidentTypeCategory | None:
     )
 
 
-def address_row(session, raw: str) -> AddressNormalization | None:
-    session.expire_all()
-    return session.scalar(
-        select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-    )
-
-
 def the_type(session, raw: str) -> IncidentTypeCategory:
     row = type_row(session, raw)
-    assert row is not None, raw
-    return row
-
-
-def the_address(session, raw: str) -> AddressNormalization:
-    row = address_row(session, raw)
     assert row is not None, raw
     return row
 
@@ -109,10 +96,13 @@ def add_type_row(session, raw: str, **columns) -> None:
 
 
 def add_address_row(session, raw: str, **columns) -> None:
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **columns)
-    )
-    session.commit()
+    """A spelling and its location. A place code is what the log printed, so it goes on
+    an entry."""
+    if code := columns.pop("place_code", None):
+        add_entry(session, f"code-{raw}", location=raw, place_code=code)
+    if "normalized_address" in columns:
+        columns["name"] = columns.pop("normalized_address")
+    add_row(session, raw, **columns)
 
 
 # --- scripted answers ---
@@ -139,6 +129,7 @@ def location_item(raw: str, **overrides: object) -> dict[str, object]:
         "geocode_query": "Hannaford, Market St, Lebanon, NH",
         "street": "MARKET ST",
         "names_person": False,
+        "name_names_person": False,
         "unsure": False,
         **overrides,
     }
@@ -577,13 +568,13 @@ def test_an_address_on_a_listed_street_is_settled_by_a_rule_and_never_sent(
 
     result = run(backend, call_log, fields=("location",))
 
-    row = the_address(db_session, "12 MAIN STREET")
+    row = the_row(db_session, "12 MAIN STREET")
     assert (row.kind, row.source, row.prompt_version) == (
         "address",
         "rule",
         rules_prompt_version(),
     )
-    assert row.normalized_address == "12 Main St"
+    assert row.name == "12 Main St"
     assert row.geocode_query == "12 Main St, Lebanon, NH"
     assert backend.calls == []
     assert result.summary("location").waiting == 0
@@ -600,9 +591,9 @@ def test_a_leftover_goes_to_the_ai_with_the_street_list_in_the_prompt(
 
     assert json.dumps(["MAIN ST", "MARKET ST"]) in backend.calls[0].prompt
     assert sent_values(backend) == ["HANNAFORDS - MARKET ST"]
-    row = the_address(db_session, "HANNAFORDS - MARKET ST")
+    row = the_row(db_session, "HANNAFORDS - MARKET ST")
     assert (row.kind, row.source, row.street) == ("place", "ai", "MARKET ST")
-    assert row.normalized_address == "Hannaford, Market St"
+    assert row.name == "Hannaford, Market St"
     assert row.geocode_query == "Hannaford, Market St, Lebanon, NH"
     assert row.prompt_version == location_prompt_version(["MAIN ST", "MARKET ST"])
     assert row.needs_review is False
@@ -631,7 +622,7 @@ def test_a_street_the_ai_names_that_is_not_listed_gets_a_review_mark(
 
     run(backend, call_log, fields=("location",))
 
-    assert the_address(db_session, "RT 4").needs_review is True
+    assert the_row(db_session, "RT 4").needs_review is True
 
 
 def test_spellings_with_the_same_canonical_form_are_sent_once(db_session, call_log):
@@ -643,7 +634,7 @@ def test_spellings_with_the_same_canonical_form_are_sent_once(db_session, call_l
 
     assert sent_values(backend) == ["SOMEWHERE ROAD"]
     for raw in ("SOMEWHERE ROAD", "Somewhere Rd", "somewhere  road"):
-        assert the_address(db_session, raw).source == "ai"
+        assert the_row(db_session, raw).source == "ai"
 
 
 def test_with_no_street_list_there_are_no_location_ai_calls(db_session, call_log):
@@ -676,8 +667,8 @@ def test_with_no_street_list_a_known_place_code_still_settles_a_location(
 
     run(backend, call_log, fields=("location",))
 
-    row = the_address(db_session, "HANNAFORDS MARKET - MARKET STREET")
-    assert (row.kind, row.source, row.normalized_address) == (
+    row = the_row(db_session, "HANNAFORDS MARKET - MARKET STREET")
+    assert (row.kind, row.source, row.name) == (
         "place",
         "rule",
         "Hannaford, Market St",
@@ -723,8 +714,8 @@ def test_a_human_location_is_never_touched(db_session, call_log):
     run(backend, call_log, fields=("location",))
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "12 MAIN ST")
-    assert (row.normalized_address, row.source) == ("Mine", "human")
+    row = the_row(db_session, "12 MAIN ST")
+    assert (row.name, row.source) == ("Mine", "human")
 
 
 def test_a_second_run_sends_no_location_again(db_session, call_log):
@@ -774,7 +765,7 @@ def test_a_new_street_changes_the_version_so_redo_asks_again(db_session, call_lo
 
     run(again, call_log, fields=("location",), redo=True)
 
-    assert the_address(db_session, "SOMEWHERE").normalized_address == "Somewhere Rd"
+    assert the_row(db_session, "SOMEWHERE").name == "Somewhere Rd"
 
 
 PLACE = {"kind": "place", "source": "ai", "street": "MARKET ST"}
@@ -946,13 +937,13 @@ def test_a_merged_answer_renames_the_row_and_clears_its_geocoded_pin(
 
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "EXAMPLE MARKET AISLE 12 - MARKET ST")
-    assert row.normalized_address == "Example Market"
+    row = the_row(db_session, "EXAMPLE MARKET AISLE 12 - MARKET ST")
+    assert row.name == "Example Market"
     assert (row.lat, row.lng, row.geocoded_via) == (None, None, None)
 
 
 @pytest.mark.parametrize("via", ["manual", "research"])
-def test_a_person_placed_pin_keeps_its_name_and_pin_but_follows_the_flag(
+def test_a_person_placed_pin_keeps_its_name_and_pin_but_the_spelling_is_flagged(
     db_session, call_log, via
 ):
     add_parcels(db_session, "9 Market St")
@@ -980,10 +971,10 @@ def test_a_person_placed_pin_keeps_its_name_and_pin_but_follows_the_flag(
 
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "EXAMPLE MARKET AISLE 12 - MARKET ST")
-    assert row.normalized_address == "Example Market, Aisle 12"
+    row = the_row(db_session, "EXAMPLE MARKET AISLE 12 - MARKET ST")
+    assert row.name == "Example Market, Aisle 12"
     assert (row.lat, row.lng, row.geocoded_via) == (43.6, -72.2, via)
-    assert row.names_person is True
+    assert (row.spelling_names_person, row.names_person) == (True, False)
     assert row.prompt_version == location_prompt_version(["MARKET ST"])
     assert row.needs_review is True
 
@@ -999,7 +990,7 @@ def test_rule_rows_use_the_display_helper_for_their_address(
 
     run(FakeBackend(replies=[]), call_log, fields=("location",))
 
-    assert the_address(db_session, "12 MAIN ST").normalized_address == "12 Main St"
+    assert the_row(db_session, "12 MAIN ST").name == "12 Main St"
 
 
 def test_redo_asks_the_ai_again_for_a_place_row_and_does_not_copy_its_own_old_value(
@@ -1024,9 +1015,9 @@ def test_redo_asks_the_ai_again_for_a_place_row_and_does_not_copy_its_own_old_va
 
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "HANNAFORDS PLAZA")
+    row = the_row(db_session, "HANNAFORDS PLAZA")
     assert len(backend.calls) == 1
-    assert (row.normalized_address, row.source) == ("Hannaford Plaza", "ai")
+    assert (row.name, row.source) == ("Hannaford Plaza", "ai")
     assert row.ai_call_id is not None
 
 
@@ -1058,8 +1049,8 @@ def test_an_address_that_changes_clears_its_coordinates_so_it_is_placed_again(
 
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "HANNAFORDS PLAZA")
-    assert row.normalized_address == "Hannaford Plaza"
+    row = the_row(db_session, "HANNAFORDS PLAZA")
+    assert row.name == "Hannaford Plaza"
     assert (row.lat, row.lng, row.geocoded_via, row.coordinate_precision) == (
         None,
         None,
@@ -1090,7 +1081,7 @@ def test_an_address_that_stays_the_same_keeps_its_coordinates(db_session, call_l
 
     run(backend, call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "HANNAFORDS PLAZA")
+    row = the_row(db_session, "HANNAFORDS PLAZA")
     assert (row.lat, row.lng, row.geocoded_via) == (43.65, -72.26, "nominatim")
 
 
@@ -1128,14 +1119,16 @@ def test_a_stored_answer_resets_the_failed_attempts(db_session, call_log):
 # --- the names_person flag ---
 
 
-def test_the_flag_the_ai_gives_is_stored_with_the_location(db_session, call_log):
+def test_a_flag_on_the_raw_text_is_stored_on_the_spelling_and_marked_for_review(
+    db_session, call_log
+):
     add_parcels(db_session, "7 Main St")
     add_locations(db_session, "F AND 2 YO CHILD - EXAMPLE ST")
     backend = FakeBackend(
         replies=[
             location_answer(
                 "F AND 2 YO CHILD - EXAMPLE ST",
-                normalized_address="F and 2 Yo Child, Example St",
+                normalized_address="Example St",
                 names_person=True,
             )
         ]
@@ -1143,7 +1136,33 @@ def test_the_flag_the_ai_gives_is_stored_with_the_location(db_session, call_log)
 
     run(backend, call_log, fields=("location",))
 
-    assert the_address(db_session, "F AND 2 YO CHILD - EXAMPLE ST").names_person
+    row = the_row(db_session, "F AND 2 YO CHILD - EXAMPLE ST")
+    assert (row.spelling_names_person, row.needs_review) == (True, True)
+    assert row.names_person is False
+
+
+def test_a_flag_on_the_name_flags_the_place_and_the_spelling(db_session, call_log):
+    add_parcels(db_session, "7 Main St")
+    add_locations(db_session, "J DOE HOUSE")
+    backend = FakeBackend(
+        replies=[
+            location_answer(
+                "J DOE HOUSE",
+                normalized_address="J Doe House",
+                names_person=False,
+                name_names_person=True,
+            )
+        ]
+    )
+
+    run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "J DOE HOUSE")
+    assert (row.names_person, row.spelling_names_person, row.needs_review) == (
+        True,
+        True,
+        True,
+    )
 
 
 def test_a_location_the_ai_clears_is_stored_unflagged(db_session, call_log):
@@ -1153,7 +1172,7 @@ def test_a_location_the_ai_clears_is_stored_unflagged(db_session, call_log):
 
     run(backend, call_log, fields=("location",))
 
-    assert the_address(db_session, "CARTER COMMUNITY BUILDING").names_person is False
+    assert the_row(db_session, "CARTER COMMUNITY BUILDING").names_person is False
 
 
 def test_spellings_that_share_an_answer_share_its_flag(db_session, call_log):
@@ -1165,8 +1184,8 @@ def test_spellings_that_share_an_answer_share_its_flag(db_session, call_log):
 
     run(backend, call_log, fields=("location",))
 
-    assert the_address(db_session, "SOMEWHERE ROAD").names_person
-    assert the_address(db_session, "Somewhere Rd").names_person
+    assert the_row(db_session, "SOMEWHERE ROAD").spelling_names_person
+    assert the_row(db_session, "Somewhere Rd").spelling_names_person
 
 
 def test_a_location_settled_by_a_rule_is_never_flagged(db_session, call_log):
@@ -1184,7 +1203,7 @@ def test_a_location_settled_by_a_rule_is_never_flagged(db_session, call_log):
 
     run(FakeBackend(replies=[]), call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "12 MAIN STREET")
+    row = the_row(db_session, "12 MAIN STREET")
     assert (row.source, row.names_person) == ("rule", False)
 
 
@@ -1203,8 +1222,8 @@ def test_a_redo_leaves_a_human_row_and_its_flag_alone(db_session, call_log):
 
     run(FakeBackend(replies=[]), call_log, fields=("location",), redo=True)
 
-    row = the_address(db_session, "HAND PLACED")
-    assert (row.source, row.normalized_address, row.names_person) == (
+    row = the_row(db_session, "HAND PLACED")
+    assert (row.source, row.name, row.names_person) == (
         "human",
         "Hand Placed, Main St",
         False,
@@ -1231,8 +1250,8 @@ def test_an_intersection_is_stored_with_its_streets_in_order(db_session, call_lo
 
     run(backend, call_log, fields=("location",))
 
-    row = the_address(db_session, "POVERTY LN + MECHANIC ST")
-    assert row.normalized_address == "Mechanic St and Poverty Ln"
+    row = the_row(db_session, "POVERTY LN + MECHANIC ST")
+    assert row.name == "Mechanic St and Poverty Ln"
     assert row.geocode_query == "Mechanic St and Poverty Ln, Lebanon, NH"
 
 
@@ -1260,8 +1279,8 @@ def test_a_new_spelling_of_a_stored_crossing_takes_its_text(db_session, call_log
     run(backend, call_log, fields=("location",))
 
     # The case of the crossing's existing text, so two spellings never make two pins.
-    row = the_address(db_session, "POVERTY LN + MECHANIC ST")
-    assert row.normalized_address == "Mechanic St and Poverty LN"
+    row = the_row(db_session, "POVERTY LN + MECHANIC ST")
+    assert row.name == "Mechanic St and Poverty LN"
 
 
 def test_two_spellings_answered_in_one_run_agree(db_session, call_log):
@@ -1290,10 +1309,7 @@ def test_two_spellings_answered_in_one_run_agree(db_session, call_log):
 
     run(backend, call_log, fields=("location",))
 
-    assert (
-        the_address(db_session, "A + B").normalized_address
-        == the_address(db_session, "B + A").normalized_address
-    )
+    assert the_row(db_session, "A + B").name == the_row(db_session, "B + A").name
 
 
 def test_a_human_rows_spelling_is_the_one_a_new_spelling_takes(db_session, call_log):
@@ -1326,7 +1342,7 @@ def test_a_human_rows_spelling_is_the_one_a_new_spelling_takes(db_session, call_
 
     run(backend, call_log, fields=("location",))
 
-    assert the_address(db_session, "NEW").normalized_address == "Main St and LaHaye St"
+    assert the_row(db_session, "NEW").name == "Main St and LaHaye St"
 
 
 def test_a_place_with_and_in_its_name_is_left_alone(db_session, call_log):
@@ -1345,8 +1361,8 @@ def test_a_place_with_and_in_its_name_is_left_alone(db_session, call_log):
 
     run(backend, call_log, fields=("location",))
 
-    row = the_address(db_session, "WRIGHT AND SONS - MAIN ST")
-    assert row.normalized_address == "Wright and Sons, Main St"
+    row = the_row(db_session, "WRIGHT AND SONS - MAIN ST")
+    assert row.name == "Wright and Sons, Main St"
     assert row.geocode_query == "Wright and Sons, Main St, Lebanon, NH"
 
 
@@ -1363,5 +1379,161 @@ def test_a_crossing_settled_by_a_rule_reuses_the_stored_spelling(db_session, cal
 
     run(FakeBackend(replies=[]), call_log, fields=("location",))
 
-    row = the_address(db_session, "MAIN ST & ELM ST")
-    assert (row.source, row.normalized_address) == ("rule", "Elm St and MAIN St")
+    row = the_row(db_session, "MAIN ST & ELM ST")
+    assert (row.source, row.name) == ("rule", "Elm St and MAIN St")
+
+
+# --- joining a location ---
+
+
+def run_locations(session, call_log, *items, **options):
+    add_parcels(session, "1 Main St")
+    backend = FakeBackend(replies=[{"items": list(items)}])
+    run(backend, call_log, fields=("location",), **options)
+
+
+@pytest.mark.parametrize(
+    "name", ["Sample St", "Sample Market, Sample St"], ids=["street", "named_place"]
+)
+def test_one_flagged_spelling_hides_only_its_own_entries(db_session, call_log, name):
+    add_locations(db_session, "ZZ PERSON AT SAMPLE", "ZZ SAMPLE")
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item(
+            "ZZ PERSON AT SAMPLE", normalized_address=name, names_person=True
+        ),
+        location_item("ZZ SAMPLE", normalized_address=name.upper()),
+    )
+
+    flagged = the_row(db_session, "ZZ PERSON AT SAMPLE")
+    clean = the_row(db_session, "ZZ SAMPLE")
+    assert flagged.location_id == clean.location_id
+    assert clean.names_person is False
+    public = db_session.execute(
+        text(
+            "SELECT le.location, p.location, p.location_id IS NULL"
+            " FROM public_log_entries p JOIN log_entries le ON le.id = p.id"
+            " ORDER BY le.location"
+        )
+    ).all()
+    assert [tuple(row) for row in public] == [
+        ("ZZ PERSON AT SAMPLE", None, True),
+        ("ZZ SAMPLE", flagged.name, False),
+    ]
+
+
+def test_a_later_answer_cannot_clear_a_spellings_flag(db_session, call_log):
+    add_locations(db_session, "ZZ OLD")
+    add_address_row(
+        db_session,
+        "ZZ OLD",
+        normalized_address="Sample Spot",
+        kind="place",
+        source="ai",
+        prompt_version="location-0",
+        spelling_names_person=True,
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ OLD", normalized_address="Sample Spot"),
+        redo=True,
+    )
+
+    row = the_row(db_session, "ZZ OLD")
+    assert (row.spelling_names_person, row.needs_review) == (True, True)
+
+
+def test_an_answer_cannot_clear_the_flag_of_a_location_it_joins(db_session, call_log):
+    add_locations(db_session, "ZZ NEW")
+    add_address_row(
+        db_session,
+        "ZZ OLD",
+        normalized_address="Sample Spot",
+        kind="place",
+        names_person=True,
+        names_person_set_by="person",
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ NEW", normalized_address="Sample Spot", names_person=False),
+    )
+
+    row = the_row(db_session, "ZZ NEW")
+    assert (row.names_person, row.names_person_set_by) == (True, "person")
+
+
+def test_an_answer_raises_the_flag_a_person_cleared_and_the_location_stays_theirs(
+    db_session, call_log
+):
+    add_locations(db_session, "ZZ NEW")
+    add_address_row(
+        db_session,
+        "ZZ OLD",
+        normalized_address="Sample Spot",
+        kind="place",
+        names_person_set_by="person",
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item(
+            "ZZ NEW", normalized_address="Sample Spot", name_names_person=True
+        ),
+    )
+
+    row = the_row(db_session, "ZZ NEW")
+    assert (row.names_person, row.names_person_set_by) == (True, "person")
+
+
+def test_an_answer_that_disagrees_on_kind_marks_the_spelling_and_changes_nothing(
+    db_session, call_log
+):
+    add_locations(db_session, "ZZ NEW")
+    add_address_row(
+        db_session, "ZZ OLD", normalized_address="Sample Spot", kind="place"
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ NEW", normalized_address="Sample Spot", kind="address"),
+    )
+
+    row = the_row(db_session, "ZZ NEW")
+    assert (row.kind, row.needs_review) == ("place", True)
+
+
+def test_a_redo_that_renames_a_pinned_spelling_keeps_it_and_can_only_add_a_flag(
+    db_session, call_log
+):
+    add_locations(db_session, "ZZ OLD")
+    add_address_row(
+        db_session,
+        "ZZ OLD",
+        normalized_address="Sample Spot",
+        kind="place",
+        source="ai",
+        prompt_version="location-0",
+        geocoded_via="research",
+        lat=43.6,
+        lng=-72.2,
+    )
+
+    run_locations(
+        db_session,
+        call_log,
+        location_item("ZZ OLD", normalized_address="Other Spot", names_person=True),
+        redo=True,
+    )
+
+    row = the_row(db_session, "ZZ OLD")
+    assert (row.name, row.lat, row.spelling_names_person) == ("Sample Spot", 43.6, True)
+    assert row.names_person is False
+    assert row.needs_review is True

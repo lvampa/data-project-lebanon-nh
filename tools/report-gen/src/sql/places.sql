@@ -1,9 +1,10 @@
--- One row per pin, with its report card as JSON. Calls are grouped by the place's
--- normalized address and coordinates, so two spellings of one place make one pin.
--- It reads the public views only. A location the views flag has no pin and no name of its
+-- One row per pin, with its report card as JSON. Calls are grouped by location, so every
+-- spelling of one place makes one pin.
+-- It reads the public views only. An entry whose own location text names a person has no
+-- location there, so it is on no pin. A location the views flag has no pin and no name of its
 -- own: its calls count on its street's pin, and are left out when the street has none.
--- A road is decided in this order: a ", " in the name means a place; else any spelling
--- the AI called an intersection or highway means a road; else a leading house number
+-- A road is decided in this order: a ", " in the name means a place; else a location of
+-- the kind intersection or highway is a road; else a leading house number
 -- means a place; else a bare name is a road. "12 Main St" and "Lebanon Ford, Miracle
 -- Mile" are places. The kind comes after the comma because the AI is inconsistent, and
 -- before the digit because "1st St and Main" and "89 North" start with one.
@@ -27,6 +28,7 @@ entries AS (
         le.arrived_at,
         le.cleared_at,
         le.officer,
+        pl.location_id,
         pl.normalized_address,
         pl.kind AS address_kind,
         pl.coordinate_precision,
@@ -37,7 +39,7 @@ entries AS (
         le.category
     FROM public_log_entries le
     JOIN public_locations pl
-        ON le.raw_location = pl.raw_address
+        ON le.location_id = pl.location_id
     WHERE le.parse_error = false
       AND COALESCE(le.reported_at, le.log_date::timestamp)::date >= $1
       -- A flagged location has no pin, and stays until its street's pin takes it in.
@@ -48,10 +50,11 @@ own AS (
 ),
 groups AS (
     SELECT
+        location_id,
         normalized_address,
         lat,
         lng,
-        -- The most common public spelling of the place, the first in sort order on a tie.
+        -- The public name, which every entry of a location shares.
         MODE() WITHIN GROUP (ORDER BY location) AS raw_address,
         CASE
             WHEN normalized_address IS NULL
@@ -61,7 +64,6 @@ groups AS (
             WHEN normalized_address ~ '^\d' THEN 'place'
             ELSE 'road'
         END AS kind,
-        -- A pin is approximate when any spelling of it sits on its street's point.
         CASE
             WHEN bool_or(coordinate_precision = 'approximate') THEN 'approximate'
             ELSE 'exact'
@@ -69,7 +71,7 @@ groups AS (
         MODE() WITHIN GROUP (ORDER BY street) AS street,
         bool_or(address_kind IN ('intersection', 'highway')) AS junction
     FROM own
-    GROUP BY normalized_address, lat, lng
+    GROUP BY location_id, normalized_address, lat, lng
 ),
 slugs AS (
     SELECT
@@ -96,15 +98,12 @@ pins AS (
             ELSE slug || '--' || row_number() OVER w
         END AS id
     FROM slugs
-    WINDOW w AS (PARTITION BY slug ORDER BY lat, lng, normalized_address)
+    WINDOW w AS (PARTITION BY slug ORDER BY lat, lng, normalized_address, location_id)
 ),
 own_tagged AS (
     SELECT own.*, pins.id AS own_pin_id, pins.kind AS own_kind
     FROM own
-    JOIN pins
-        ON own.normalized_address IS NOT DISTINCT FROM pins.normalized_address
-       AND own.lat = pins.lat
-       AND own.lng = pins.lng
+    JOIN pins ON pins.location_id = own.location_id
 ),
 own_counted AS (
     -- Each pin's own entries, before anything is folded, so which pin is a street's never

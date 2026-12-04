@@ -1,17 +1,20 @@
 """The export checks, on small folders and the real test database."""
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row
+from sqlalchemy import text
 
 from scripts import privacy_holds
 from scripts.check_export import (
     check_coverage,
     check_elections,
     check_files,
+    check_flagged_entries,
     check_links,
     check_person_text,
     check_prompt_versions,
@@ -71,10 +74,12 @@ def export(tmp_path: Path) -> Path:
 
 
 def add_location(session, raw: str, **columns) -> None:
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **columns)
-    )
-    session.commit()
+    """A spelling of `raw`, on a location when it has a normalized address."""
+    if name := columns.pop("normalized_address", None):
+        columns["name"] = name
+    elif columns.keys() - {"source", "prompt_version"}:
+        columns["name"] = f"Unnamed {raw}"
+    add_row(session, raw, **columns)
 
 
 def test_a_complete_export_passes_the_file_checks(export):
@@ -114,17 +119,6 @@ def test_a_flagged_person_location_in_the_export_fails_without_printing_it(
     assert PLACE not in " ".join(problems)
 
 
-def test_a_normalized_text_an_unflagged_location_also_produces_is_still_a_leak(
-    export, db_session
-):
-    add_location(db_session, "RAW ONE", normalized_address=PLACE, names_person=True)
-    add_location(db_session, "RAW TWO", normalized_address=PLACE, names_person=False)
-    write(export, "incidents.json", [{"location": PLACE}])
-    assert check_person_text(export, db_session) == [
-        "1 flagged person locations appear in the export"
-    ]
-
-
 def test_a_plain_address_may_appear_even_when_a_flagged_row_has_it(export, db_session):
     add_location(
         db_session,
@@ -143,23 +137,24 @@ def test_a_text_whose_rows_were_all_handled_may_appear(export, db_session):
         normalized_address=PLACE,
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
     write(export, "incidents.json", [{"location": PLACE}])
     assert check_person_text(export, db_session) == []
 
 
-def test_a_text_with_one_row_not_handled_still_fails(export, db_session):
+def test_every_spelling_of_a_flagged_location_is_scanned(export, db_session):
     add_location(
         db_session,
         "RAW ONE",
         normalized_address=PLACE,
         names_person=True,
         privacy_hold=True,
-        privacy_handled_at=NOW,
+        privacy_released_at=NOW,
     )
-    add_location(db_session, "RAW TWO", normalized_address=PLACE, names_person=False)
-    write(export, "incidents.json", [{"location": PLACE}])
+    add_location(db_session, "ZZ OTHER SPELLING", normalized_address=PLACE)
+    write(export, "incidents.json", [{"location": "ZZ Other Spelling"}])
+
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
     ]
@@ -371,3 +366,83 @@ def test_a_missing_elections_file_is_named(export):
     (export / "elections.json").unlink()
 
     assert check_files(export) == ["elections.json is missing"]
+
+
+# --- entries whose own text names a person ---
+
+
+def add_flagged_entry(session, case: str) -> None:
+    add_location(
+        session,
+        "ZZ PERSON TEXT",
+        normalized_address="12 Placeholder Lane",
+        spelling_names_person=True,
+    )
+    session.add(
+        LogEntry(
+            case_number=case,
+            source_url="https://example.com/a.pdf",
+            log_date=date(2026, 6, 1),
+            location="ZZ PERSON TEXT",
+            created_at=NOW,
+            updated_at=NOW,
+        )
+    )
+    session.commit()
+
+
+def test_a_flagged_spellings_entry_with_no_location_passes(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    write(export, "incidents.json", [{"case_number": "26-1", "location": None}])
+    write(export, "places/main-st.json", {"calls": [{"case_number": "26-2"}]})
+
+    assert check_flagged_entries(export, db_session) == []
+
+
+@pytest.mark.parametrize(
+    ("file", "content"),
+    [
+        ("incidents.json", [{"case_number": "26-1", "location": "Main St"}]),
+        ("places/main-st.json", {"calls": [{"case_number": "26-1"}]}),
+    ],
+    ids=["incidents", "place_card"],
+)
+def test_a_flagged_spellings_entry_shown_at_a_location_fails_with_a_count(
+    export, db_session, file, content
+):
+    add_flagged_entry(db_session, "26-1")
+    write(export, file, content)
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 entries that name a person are shown at a location"
+    ]
+
+
+def test_a_view_that_gave_a_flagged_entry_a_location_fails(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    # The view as it was before the rule, so the check does not trust the export alone.
+    db_session.execute(
+        text(
+            "CREATE OR REPLACE VIEW public_log_entries AS"
+            " SELECT le.id, le.case_number, le.source_url, le.log_date, le.reported_at,"
+            " le.call_source, ''::text AS category, ''::text AS incident_type,"
+            " false AS is_traffic, le.disposition, le.officer, le.reference_number,"
+            " le.dispatched_at, le.arrived_at, le.cleared_at, le.parse_error,"
+            " s.location_id, 'Main St'::text AS location"
+            " FROM log_entries le"
+            " JOIN location_spellings s ON s.raw_address = le.location"
+        )
+    )
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 entries that name a person have a public location"
+    ]
+
+
+def test_a_flagged_spellings_raw_text_is_scanned(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    write(export, "incidents.json", [{"location": "zz person text"}])
+
+    assert check_person_text(export, db_session) == [
+        "1 flagged person locations appear in the export"
+    ]

@@ -1,12 +1,14 @@
 """The admin API for both normalized fields, against the real test database."""
 
 from datetime import date, datetime
+from unittest.mock import ANY, patch
 
 import pytest
 from fastapi.testclient import TestClient
-from postgres.models.address_normalization import AddressNormalization
+from locations.geocode import GeocodeResult, GeocodeUnavailable
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres_testing.location_rows import add_row, find_row, the_row
 from sqlalchemy import select, text
 
 from api.tests.conftest import ADMIN_TOKEN
@@ -45,10 +47,12 @@ def add_category(session, raw: str, **columns) -> None:
 
 
 def add_address(session, raw: str, **columns) -> None:
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **columns)
-    )
-    session.commit()
+    if "normalized_address" in columns:
+        columns["name"] = columns.pop("normalized_address")
+    elif columns.keys() - {"source", "needs_review", "failed_attempts"}:
+        # Columns of a location need one to sit on.
+        columns["name"] = raw
+    add_row(session, raw, **columns)
 
 
 def category_row(session, raw: str) -> IncidentTypeCategory | None:
@@ -64,19 +68,6 @@ def the_category(session, raw: str) -> IncidentTypeCategory:
     row = category_row(session, raw)
     assert row is not None, f"no category row for {raw!r}"
     return row
-
-
-def the_address(session, raw: str) -> AddressNormalization:
-    row = address_row(session, raw)
-    assert row is not None, f"no address row for {raw!r}"
-    return row
-
-
-def address_row(session, raw: str) -> AddressNormalization | None:
-    session.expire_all()
-    return session.scalar(
-        select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-    )
 
 
 def raws(response, key: str) -> list[str]:
@@ -331,7 +322,7 @@ def test_an_address_patch_sets_human_clears_the_mark_and_keeps_manual_coordinate
     )
 
     assert response.status_code == 200
-    row = the_address(db_session, "12 MAIN ST")
+    row = the_row(db_session, "12 MAIN ST")
     assert (row.source, row.needs_review, row.kind) == ("human", False, "address")
     assert (row.lat, row.lng, row.geocoded_via) == (43.70, -72.10, "manual")
 
@@ -348,7 +339,7 @@ def test_an_address_kind_outside_the_four_is_a_422(db_session, real_client):
     )
 
     assert response.status_code == 422
-    assert address_row(db_session, "12 MAIN ST") is None
+    assert find_row(db_session, "12 MAIN ST") is None
 
 
 def test_an_address_with_a_slash_and_an_apostrophe_round_trips(db_session, real_client):
@@ -367,14 +358,14 @@ def test_an_address_with_a_slash_and_an_apostrophe_round_trips(db_session, real_
     assert saved.status_code == 200
     assert raws(real_client.get("/api/addresses"), "raw_address") == [raw]
     assert real_client.delete(f"/api/addresses/{raw}").status_code == 204
-    assert address_row(db_session, raw) is None
+    assert find_row(db_session, raw) is None
 
 
 def test_an_address_delete_hands_the_value_back(db_session, real_client):
     add_address(db_session, "12 MAIN ST", source="human", failed_attempts=1)
 
     assert real_client.delete("/api/addresses/12 MAIN ST").status_code == 204
-    assert address_row(db_session, "12 MAIN ST") is None
+    assert find_row(db_session, "12 MAIN ST") is None
     assert real_client.delete("/api/addresses/12 MAIN ST").status_code == 404
 
 
@@ -397,7 +388,11 @@ def test_patch_and_delete_need_the_admin_token(app, db_connection):
 def published(session, raw: str):
     return (
         session.execute(
-            text("SELECT * FROM public_locations WHERE raw_address = :raw"),
+            text(
+                "SELECT pl.* FROM location_spellings s"
+                " JOIN public_locations pl ON pl.location_id = s.location_id"
+                " WHERE s.raw_address = :raw"
+            ),
             {"raw": raw},
         )
         .mappings()
@@ -421,7 +416,7 @@ def test_a_hand_fix_that_does_not_state_the_flag_is_a_422_and_saves_nothing(
     response = fix_by_hand(real_client, **body)
 
     assert response.status_code == 422
-    assert address_row(db_session, "SPOT") is None
+    assert find_row(db_session, "SPOT") is None
 
 
 def test_a_hand_fix_cleared_of_naming_a_person_publishes_its_name_and_pin(
@@ -453,7 +448,13 @@ def test_a_hand_fix_that_names_a_person_publishes_neither_name_nor_pin(
 
 
 def test_a_hand_fix_does_not_release_a_held_location(db_session, real_client):
-    add_address(db_session, "SPOT", source="ai", privacy_hold=True)
+    add_address(
+        db_session,
+        "SPOT",
+        normalized_address="Sample Spot",
+        source="ai",
+        privacy_hold=True,
+    )
 
     fix_by_hand(real_client, names_person=False)
 
@@ -476,3 +477,153 @@ def test_the_address_list_shows_the_flag_and_filters_unplaced_locations(
     assert raws(unplaced, "raw_address") == ["GAVE UP"]
     assert unplaced.json()["items"][0]["names_person"] is True
     assert sorted(raws(others, "raw_address")) == ["NO ROW", "PLACED", "WAITING"]
+
+
+# --- naming a location ---
+
+
+def name_it(client, raw: str, **body):
+    return client.patch(
+        f"/api/addresses/{raw}",
+        json={"normalized_address": "Sample Spot", "names_person": False, **body},
+    )
+
+
+def test_naming_two_raw_texts_alike_puts_them_on_one_location(db_session, real_client):
+    first = name_it(real_client, "SPOT", geocode=False)
+    second = name_it(real_client, "SPOT AGAIN", geocode=False)
+
+    assert (first.json()["spellings"], second.json()["spellings"]) == (1, 2)
+    assert (
+        the_row(db_session, "SPOT").location_id
+        == the_row(db_session, "SPOT AGAIN").location_id
+    )
+
+
+def test_naming_a_raw_text_moves_it_and_leaves_its_old_location(
+    db_session, real_client
+):
+    add_address(db_session, "SPOT", normalized_address="Old Spot", source="ai")
+
+    name_it(real_client, "SPOT", geocode=False)
+
+    assert the_row(db_session, "SPOT").name == "Sample Spot"
+    names = db_session.execute(text("SELECT name FROM locations ORDER BY name"))
+    assert names.scalars().all() == ["Old Spot", "Sample Spot"]
+
+
+def test_a_flag_change_reaches_every_spelling(db_session, real_client):
+    name_it(real_client, "SPOT", geocode=False)
+    name_it(real_client, "SPOT AGAIN", geocode=False, names_person=True)
+
+    assert the_row(db_session, "SPOT").names_person is True
+
+
+@pytest.mark.parametrize(
+    ("found", "expected"),
+    [
+        (GeocodeResult(43.7, -72.3, "approximate"), (43.7, "nominatim")),
+        (None, (None, None)),
+        (GeocodeUnavailable("429"), (None, None)),
+    ],
+    ids=["hit", "miss", "unavailable"],
+)
+def test_a_new_location_is_looked_up(db_session, real_client, found, expected):
+    with patch("api.services.addresses.geocode") as lookup:
+        if isinstance(found, Exception):
+            lookup.side_effect = found
+        else:
+            lookup.return_value = found
+        response = name_it(real_client, "SPOT")
+
+    assert response.status_code == 200
+    lookup.assert_called_once_with("Sample Spot, Lebanon, NH, USA", contact=ANY)
+    row = the_row(db_session, "SPOT")
+    assert (row.lat, row.geocoded_via) == expected
+
+
+def test_a_lookup_never_replaces_a_pin_the_location_has(db_session, real_client):
+    add_address(
+        db_session,
+        "SPOT",
+        normalized_address="Sample Spot",
+        lat=43.6,
+        lng=-72.2,
+        geocoded_via="research",
+    )
+    with patch("api.services.addresses.geocode") as lookup:
+        name_it(real_client, "SPOT AGAIN")
+
+    lookup.assert_not_called()
+    assert the_row(db_session, "SPOT AGAIN").lat == 43.6
+
+
+def test_typed_coordinates_replace_the_pin_and_its_references(db_session, real_client):
+    add_address(
+        db_session,
+        "SPOT",
+        normalized_address="Sample Spot",
+        lat=43.6,
+        lng=-72.2,
+        geocoded_via="osm",
+        osm_ref="way/1",
+        geocode_source_url="https://example.com/p",
+    )
+    with patch("api.services.addresses.geocode") as lookup:
+        name_it(real_client, "SPOT", lat=43.7, lng=-72.3)
+
+    lookup.assert_not_called()
+    row = the_row(db_session, "SPOT")
+    assert (row.lat, row.geocoded_via, row.coordinate_precision) == (
+        43.7,
+        "manual",
+        "exact",
+    )
+    assert (row.osm_ref, row.geocode_source_url) == (None, None)
+
+
+def test_a_delete_hands_the_text_back_and_keeps_the_location(db_session, real_client):
+    name_it(real_client, "SPOT", geocode=False)
+
+    assert real_client.delete("/api/addresses/SPOT").status_code == 204
+
+    count = db_session.execute(text("SELECT count(*) FROM locations"))
+    assert count.scalar_one() == 1
+
+
+@pytest.mark.parametrize(
+    ("body", "flagged"),
+    [({}, True), ({"spelling_names_person": False}, False)],
+    ids=["left_out_keeps_it", "a_person_clears_it"],
+)
+def test_only_a_person_who_says_so_clears_a_spellings_flag(
+    db_session, real_client, body, flagged
+):
+    add_address(
+        db_session,
+        "SPOT",
+        normalized_address="Sample Spot",
+        source="ai",
+        needs_review=True,
+        spelling_names_person=True,
+    )
+
+    name_it(real_client, "SPOT", geocode=False, **body)
+
+    row = the_row(db_session, "SPOT")
+    assert (row.spelling_names_person, row.names_person, row.needs_review) == (
+        flagged,
+        False,
+        False,
+    )
+
+
+def test_the_address_list_shows_both_flags(db_session, real_client):
+    add_entry(db_session, "1", location="SPOT")
+    add_address(
+        db_session, "SPOT", normalized_address="Sample Spot", spelling_names_person=True
+    )
+
+    [item] = real_client.get("/api/addresses").json()["items"]
+
+    assert (item["names_person"], item["spelling_names_person"]) == (False, True)

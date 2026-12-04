@@ -47,6 +47,7 @@ def test_the_schemas_require_every_field_so_the_model_cannot_skip_unsure():
         "geocode_query",
         "street",
         "names_person",
+        "name_names_person",
         "unsure",
     }
 
@@ -153,9 +154,9 @@ def test_the_location_prompt_asks_for_the_names_person_flag():
     assert "Carter Community Building" in prompt
 
 
-def test_the_location_prompt_version_is_3_so_a_redo_asks_again():
-    assert LOCATION_PROMPT_VERSION == "location-3"
-    assert location_prompt_version(STREETS).startswith("location-3+")
+def test_the_location_prompt_version_is_4_so_a_redo_asks_again():
+    assert LOCATION_PROMPT_VERSION == "location-4"
+    assert location_prompt_version(STREETS).startswith("location-4+")
 
 
 def test_the_location_prompt_folds_a_part_of_a_place_into_the_place():

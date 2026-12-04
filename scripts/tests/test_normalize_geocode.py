@@ -1,6 +1,6 @@
 """The geocode job, with a scripted geocoder: no request ever leaves the machine."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from locations.geocode import (
@@ -10,8 +10,10 @@ from locations.geocode import (
     Precision,
 )
 from postgres.lock import GEOCODE, advisory_lock
-from postgres.models.address_normalization import AddressNormalization
-from sqlalchemy import select, update
+from postgres.models.location import Location
+from postgres.models.log_entry import LogEntry
+from postgres_testing import location_rows
+from sqlalchemy import text, update
 
 from scripts.normalize import geocode as geocode_job
 
@@ -52,7 +54,9 @@ def hit(
     return GeocodeResult(lat, lng, precision, name=name, ref=ref)
 
 
-def add_row(session, raw: str, **columns) -> None:
+def add_row(session, raw: str, **columns):
+    """A spelling and the location it is on. A place code is what the log printed, so it
+    goes on an entry."""
     values = {
         "normalized_address": raw.title(),
         "geocode_query": f"{raw}, Lebanon, NH",
@@ -60,19 +64,30 @@ def add_row(session, raw: str, **columns) -> None:
         "source": "ai",
         **columns,
     }
-    session.add(
-        AddressNormalization(raw_address=raw, created_at=NOW, updated_at=NOW, **values)
-    )
+    values["name"] = values.pop("normalized_address")
+    if code := values.pop("place_code", None):
+        session.add(code_entry(raw, code))
+    location_rows.add_row(session, raw, **values)
+    row = the_row(session, raw)
+    # Closes the savepoint the read opened, so a job run inside the test nests cleanly.
     session.commit()
-
-
-def the_row(session, raw: str) -> AddressNormalization:
-    session.expire_all()
-    row = session.scalar(
-        select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-    )
-    assert row is not None, raw
     return row
+
+
+def code_entry(raw: str, code: str) -> LogEntry:
+    return LogEntry(
+        case_number=f"code-{raw}",
+        source_url="https://example.com/a.pdf",
+        log_date=date(2026, 6, 1),
+        location=raw,
+        place_code=code,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def the_row(session, raw: str):
+    return location_rows.the_row(session, raw)
 
 
 # --- placing a row ---
@@ -518,9 +533,14 @@ def test_a_row_an_admin_makes_human_after_the_job_loaded_it_is_not_overwritten(
         def __call__(self, query: str) -> GeocodeResult | None:
             if query.startswith("FIRST"):
                 db_session.execute(
-                    update(AddressNormalization)
-                    .where(AddressNormalization.raw_address == "SECOND")
-                    .values(source="human", lat=1.0, lng=2.0, geocoded_via="manual")
+                    update(Location)
+                    .where(Location.key == "SECOND")
+                    .values(
+                        names_person_set_by="person",
+                        lat=1.0,
+                        lng=2.0,
+                        geocoded_via="manual",
+                    )
                 )
                 db_session.commit()
             return super().__call__(query)
@@ -697,56 +717,36 @@ def test_a_place_does_not_inherit_the_coordinates_of_an_address(db_session):
     assert counts.reused == 0
 
 
-def test_an_intersection_does_not_copy_a_street_point_from_another_spelling(db_session):
+def test_an_intersection_does_not_copy_a_street_point_that_shares_its_code(db_session):
+    shared = {"kind": "intersection", "street": "MAIN ST", "place_code": "X"}
     add_row(
         db_session,
         "MAIN ST + HANOVER ST",
         normalized_address="Main St and Hanover St",
-        kind="intersection",
         lat=43.6001,
         lng=-72.2001,
         geocoded_via="nominatim",
         coordinate_precision="approximate",
+        **shared,
     )
     add_row(
         db_session,
-        "MAIN ST & HANOVER ST",
-        normalized_address="Main St and Hanover St",
-        kind="intersection",
+        "MAIN ST & ELM ST",
+        normalized_address="Elm St and Main St",
+        **shared,
     )
 
     counts = geocode_job.run(FakeGeocoder())
 
-    assert the_row(db_session, "MAIN ST & HANOVER ST").lat is None
+    assert the_row(db_session, "MAIN ST & ELM ST").lat is None
     assert counts.reused == 0
 
 
 # --- a second spelling of an address that is already placed ---
 
 
-def test_a_second_spelling_of_a_placed_address_is_reused_with_no_request(db_session):
-    add_row(
-        db_session,
-        "12 MAIN ST",
-        normalized_address="12 Main St",
-        lat=43.6001,
-        lng=-72.2001,
-        geocoded_via="nominatim",
-        coordinate_precision="exact",
-    )
-    add_row(db_session, "12 MAIN STREET", normalized_address="12 Main St")
-    geocoder = FakeGeocoder()
-
-    counts = geocode_job.run(geocoder)
-
-    row = the_row(db_session, "12 MAIN STREET")
-    assert (row.lat, row.lng) == (43.6001, -72.2001)
-    assert (row.geocoded_via, row.coordinate_precision) == ("nominatim", "exact")
-    assert geocoder.queries == []
-    assert (counts.reused, counts.requests) == (1, 0)
-
-
-def test_a_donor_of_another_kind_is_not_used_for_the_same_address(db_session):
+def test_a_donor_of_another_kind_is_not_used_though_it_shares_a_code(db_session):
+    shared = {"street": "MAIN ST", "place_code": "X"}
     add_row(
         db_session,
         "HANNAFORDS",
@@ -756,8 +756,9 @@ def test_a_donor_of_another_kind_is_not_used_for_the_same_address(db_session):
         lng=-72.2001,
         geocoded_via="nominatim",
         coordinate_precision="exact",
+        **shared,
     )
-    add_row(db_session, "HANNAFORDS ST", normalized_address="Hannafords")
+    add_row(db_session, "HANNAFORDS ST", **shared)
     geocoder = FakeGeocoder({"HANNAFORDS ST, Lebanon, NH": hit()})
 
     counts = geocode_job.run(geocoder)
@@ -766,46 +767,22 @@ def test_a_donor_of_another_kind_is_not_used_for_the_same_address(db_session):
     assert (counts.reused, counts.requests) == (0, 1)
 
 
-def test_a_hand_placed_pin_is_copied_to_another_spelling_and_the_source_stays(
-    db_session,
-):
+def test_a_persons_location_is_not_filled_from_a_donor_with_its_code(db_session):
+    shared = {"street": "MAIN ST", "place_code": "X"}
     add_row(
         db_session,
         "12 MAIN ST",
-        normalized_address="12 Main St",
-        source="human",
-        lat=43.6001,
-        lng=-72.2001,
-        geocoded_via="manual",
-    )
-    add_row(db_session, "12 MAIN STREET", normalized_address="12 Main St")
-    geocoder = FakeGeocoder()
-
-    counts = geocode_job.run(geocoder)
-
-    row = the_row(db_session, "12 MAIN STREET")
-    assert (row.lat, row.lng) == (43.6001, -72.2001)
-    assert (row.geocoded_via, row.source) == ("manual", "ai")
-    assert (counts.reused, counts.requests) == (1, 0)
-
-
-def test_a_human_row_is_not_filled_from_a_donor_with_the_same_address(db_session):
-    add_row(
-        db_session,
-        "12 MAIN ST",
-        normalized_address="12 Main St",
         lat=43.6001,
         lng=-72.2001,
         geocoded_via="nominatim",
         coordinate_precision="exact",
+        **shared,
     )
-    add_row(
-        db_session, "12 MAIN STREET", normalized_address="12 Main St", source="human"
-    )
+    add_row(db_session, "14 MAIN ST", source="human", **shared)
 
     counts = geocode_job.run(FakeGeocoder())
 
-    assert the_row(db_session, "12 MAIN STREET").lat is None
+    assert the_row(db_session, "14 MAIN ST").lat is None
     assert counts.reused == 0
 
 
@@ -875,32 +852,46 @@ def test_a_highway_that_names_a_point_still_copies_an_exact_pin(db_session):
 
 
 def test_a_bare_highway_still_copies_an_approximate_pin(db_session):
+    shared = {"kind": "highway", "street": "I-89", "place_code": "L I89"}
     add_row(
         db_session,
         "I-89",
         normalized_address="I-89",
-        kind="highway",
-        street="I-89",
-        place_code="L I89",
         lat=STREET_POINT[0],
         lng=STREET_POINT[1],
         geocoded_via="osm",
         coordinate_precision="approximate",
+        **shared,
     )
-    add_row(
-        db_session,
-        "INTERSTATE 89",
-        normalized_address="I-89",
-        kind="highway",
-        street="I-89",
-        place_code="L I89",
-    )
+    add_row(db_session, "INTERSTATE 89", normalized_address="Interstate 89", **shared)
 
     counts = geocode_job.run(FakeGeocoder())
 
     row = the_row(db_session, "INTERSTATE 89")
     assert (row.lat, row.lng) == STREET_POINT
     assert counts.reused == 1
+
+
+def test_a_location_with_two_spellings_is_looked_up_once(db_session):
+    add_row(db_session, "12 MAIN ST", normalized_address="12 Main St")
+    add_row(db_session, "12 MAIN STREET", normalized_address="12 Main St")
+    geocoder = FakeGeocoder({"12 MAIN STREET, Lebanon, NH": hit()})
+
+    counts = geocode_job.run(geocoder)
+
+    assert len(geocoder.queries) == 1
+    assert (counts.placed, counts.reused) == (1, 0)
+
+
+def test_a_location_nothing_is_spelled_as_is_not_looked_up(db_session):
+    add_row(db_session, "GONE")
+    db_session.execute(text("DELETE FROM location_spellings"))
+    db_session.commit()
+    geocoder = FakeGeocoder()
+
+    geocode_job.run(geocoder)
+
+    assert geocoder.queries == []
 
 
 def test_a_review_mark_from_normalize_does_not_stop_a_highway_being_tried(db_session):

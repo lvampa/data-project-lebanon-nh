@@ -13,8 +13,9 @@ from urllib.parse import urlparse
 
 from bootstrap import bootstrap
 from postgres import open_session
-from postgres.models.address_normalization import AddressNormalization
-from sqlalchemy import select
+from postgres.models.location import Location, LocationSpelling
+from postgres.models.log_entry import LogEntry
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from scripts.normalize.prompts import (
@@ -139,11 +140,11 @@ def exported_strings(export: Path) -> str:
 
 
 def check_person_text(export: Path, session: Session) -> list[str]:
-    """No flagged location's text appears in the export.
+    """No flagged text appears in the export.
 
-    A flagged row's raw text is never published, so it must not appear at all. Its
-    normalized text may appear only when it is a plain address or street, or when every row
-    with that text has been handled by a person. A held row is checked like any other.
+    The raw text of a spelling that names a person, or of any spelling of a flagged place,
+    must not appear at all. A flagged place's name may appear only when it is a plain
+    address or street, or when a person has released its hold.
 
     A text under 8 characters is not scanned, since a short street name would match half the
     export. That makes this check not fail-closed for short texts.
@@ -151,36 +152,71 @@ def check_person_text(export: Path, session: Session) -> list[str]:
     streets = street_set(session)
     rows = session.execute(
         select(
-            AddressNormalization.raw_address,
-            AddressNormalization.normalized_address,
-            AddressNormalization.street,
-            AddressNormalization.names_person,
-            AddressNormalization.privacy_hold,
-            AddressNormalization.privacy_handled_at,
+            LocationSpelling.raw_address,
+            Location.name,
+            Location.street,
+            Location.privacy_hold,
+            Location.privacy_released_at,
+            Location.names_person,
         )
+        .join(Location, Location.id == LocationSpelling.location_id)
+        .where(or_(Location.names_person, LocationSpelling.names_person))
     ).all()
-    unhandled = {
-        normalized.casefold()
-        for _, normalized, _, _, hold, handled_at in rows
-        if normalized and not (hold and handled_at is not None)
-    }
 
-    def scannable(text: str | None, street: str | None) -> str | None:
-        if text and len(text) >= MIN_PERSON_TEXT and text != street:
+    def scannable(text: str, street: str | None) -> str | None:
+        if len(text) >= MIN_PERSON_TEXT and text != street:
             return text.casefold()
         return None
 
     texts: set[str | None] = set()
-    for raw, normalized, street, flagged, _, _ in rows:
-        if not flagged:
-            continue
+    for raw, name, street, hold, released_at, place_flagged in rows:
         texts.add(scannable(raw, street))
-        folded = normalized.casefold() if normalized else ""
-        if folded in unhandled and not is_plain_address(folded, streets):
-            texts.add(scannable(normalized, street))
+        released = hold and released_at is not None
+        if (
+            place_flagged
+            and not released
+            and not is_plain_address(name.casefold(), streets)
+        ):
+            texts.add(scannable(name, street))
     exported = exported_strings(export)
     found = sum(1 for text in texts if text and text in exported)
     return [f"{found} flagged person locations appear in the export"] if found else []
+
+
+def check_flagged_entries(export: Path, session: Session) -> list[str]:
+    """No entry whose location text names a person has a public location.
+
+    Asked of the database, through the view the export reads, and of the files: such an
+    entry is on no place card, and has no location in the incidents list.
+    """
+    flagged = (
+        select(LogEntry.case_number)
+        .join(LocationSpelling, LocationSpelling.raw_address == LogEntry.location)
+        .where(LocationSpelling.names_person)
+    )
+    located = session.scalar(
+        text(
+            "SELECT count(*) FROM public_log_entries p"
+            " JOIN log_entries le ON le.id = p.id"
+            " JOIN location_spellings s ON s.raw_address = le.location"
+            " WHERE s.names_person"
+            " AND (p.location IS NOT NULL OR p.location_id IS NOT NULL)"
+        )
+    )
+    cases = set(session.scalars(flagged))
+    on_cards = {
+        call["case_number"]
+        for path in (export / "places").glob("*.json")
+        for call in json.loads(path.read_text()).get("calls", [])
+    }
+    incidents = json.loads((export / "incidents.json").read_text())
+    in_list = {row["case_number"] for row in incidents if row.get("location")}
+    problems = []
+    if located:
+        problems.append(f"{located} entries that name a person have a public location")
+    if shown := len(cases & (on_cards | in_list)):
+        problems.append(f"{shown} entries that name a person are shown at a location")
+    return problems
 
 
 def check_links(export: Path) -> list[str]:
@@ -208,13 +244,13 @@ def check_links(export: Path) -> list[str]:
 def check_prompt_versions(session: Session) -> list[str]:
     """No AI location is on a prompt older than the first one that flags a person.
 
-    Rule rows store their own version, so only AI rows are counted. A version that cannot be
+    Rule spellings store their own version, so only AI ones are counted. A version that cannot be
     read counts as old.
     """
     versions = session.scalars(
-        select(AddressNormalization.prompt_version).where(
-            AddressNormalization.source == "ai",
-            AddressNormalization.normalized_address.is_not(None),
+        select(LocationSpelling.prompt_version).where(
+            LocationSpelling.source == "ai",
+            LocationSpelling.location_id.is_not(None),
         )
     ).all()
     numbers = [location_prompt_number(version) for version in versions]
@@ -240,6 +276,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open_session() as session:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
+            problems += check_flagged_entries(args.export, session)
     for problem in problems:
         print(f"check-export: {problem}", file=sys.stderr)
     if problems:

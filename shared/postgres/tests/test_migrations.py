@@ -5,6 +5,9 @@ from postgres_testing.plugin import ALEMBIC_INI
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+# The last revision with the old location table.
+BEFORE_THE_SPLIT = "d3f8a6b1c940"
+
 
 @pytest.fixture
 def alembic_config(db_connection):
@@ -29,8 +32,8 @@ def test_migrations_run_up_and_down_and_match_models(alembic_config):
         " VALUES ('X LLC', 'bogus', now())",
         "INSERT INTO budget_documents (fiscal_year, document_type, source_url, scraped_at)"
         " VALUES (2026, 'bogus', 'https://example.com', now())",
-        "INSERT INTO address_normalizations (raw_address, geocoded_via, created_at, updated_at)"
-        " VALUES ('1 MAIN ST', 'bogus', now(), now())",
+        "INSERT INTO locations (key, name, names_person_set_by, geocoded_via, created_at,"
+        " updated_at) VALUES ('1 MAIN ST', '1 Main St', 'ai', 'bogus', now(), now())",
         "INSERT INTO planning_documents (civicclerk_file_id, civicclerk_event_id, scraped_at)"
         " VALUES (1, 999, now())",
         "INSERT INTO pdf_urls (canonical_url, state, created_at)"
@@ -52,7 +55,7 @@ def test_constraints_reject_invalid_rows(db_connection, statement):
 def test_the_osm_migration_resets_osm_pins_on_the_way_down(
     alembic_config, db_connection
 ):
-    command.upgrade(alembic_config, "head")
+    command.downgrade(alembic_config, BEFORE_THE_SPLIT)
     db_connection.execute(
         text(
             "INSERT INTO address_normalizations (raw_address, lat, lng, geocoded_via,"
@@ -98,7 +101,7 @@ def test_the_names_person_migration_defaults_existing_rows_to_false(
         )
     )
 
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_THE_SPLIT)
 
     flag = db_connection.execute(
         text("SELECT names_person FROM address_normalizations WHERE raw_address = 'A'")

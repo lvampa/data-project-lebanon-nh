@@ -8,10 +8,10 @@ from unittest.mock import patch
 import pytest
 from locations.geocode import GeocodeResult
 from locations.osm import Candidate, Snapshot, snapshot_from_replies
-from postgres.models.address_normalization import AddressNormalization
+from postgres.models.location import Location
 from postgres.models.log_entry import LogEntry
+from postgres_testing import location_rows
 from pymongo.errors import PyMongoError
-from sqlalchemy import select
 
 from scripts.normalize import geocode as geocode_job
 from scripts.normalize.backends import (
@@ -106,7 +106,9 @@ class Picks:
         return None if answer is None else candidates[answer]
 
 
-def add_row(session, raw: str, **columns) -> AddressNormalization:
+def add_row(session, raw: str, **columns):
+    """A spelling and the location it is on. A place code is what the log printed, so it
+    goes on an entry."""
     values = {
         "normalized_address": raw.title(),
         "geocode_query": f"{raw}, Lebanon, NH",
@@ -114,19 +116,30 @@ def add_row(session, raw: str, **columns) -> AddressNormalization:
         "source": "ai",
         **columns,
     }
-    row = AddressNormalization(
-        raw_address=raw, created_at=NOW, updated_at=NOW, **values
-    )
-    session.add(row)
+    values["name"] = values.pop("normalized_address")
+    if code := values.pop("place_code", None):
+        session.add(code_entry(raw, code))
+    location_rows.add_row(session, raw, **values)
+    row = the_row(session, raw)
+    # Closes the savepoint the read opened, so a job run inside the test nests cleanly.
     session.commit()
     return row
 
 
-def the_row(session, raw: str) -> AddressNormalization:
-    session.expire_all()
-    return session.scalars(
-        select(AddressNormalization).where(AddressNormalization.raw_address == raw)
-    ).one()
+def code_entry(raw: str, code: str) -> LogEntry:
+    return LogEntry(
+        case_number=f"code-{raw}",
+        source_url="https://example.com/a.pdf",
+        log_date=date(2026, 6, 1),
+        location=raw,
+        place_code=code,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def the_row(session, raw: str):
+    return location_rows.the_row(session, raw)
 
 
 def approximate(**columns) -> dict:
@@ -389,47 +402,49 @@ def test_a_miss_in_the_retry_changes_nothing(db_session):
     assert (row.needs_review, counts.groups_kept) == (False, 1)
 
 
-def test_one_lookup_places_every_spelling_in_a_group(db_session):
-    for raw in ("8 COMMERCE AVE", "8 COMMERCE AV"):
-        add_row(
-            db_session,
-            raw,
-            normalized_address="8 Commerce Ave",
-            street="COMMERCE AVE",
-            **approximate(),
-        )
+def commerce_pair(session, **columns):
+    """Two locations on one street that share a place code, so a retry takes them as one
+    group. The snapshot can place only the first by its number."""
+    shared = {"street": "COMMERCE AVE", "place_code": "C", **columns}
+    add_row(session, "8 COMMERCE AVE", normalized_address="8 Commerce Ave", **shared)
+    add_row(session, "LOADING DOCK", normalized_address="Loading Dock", **shared)
+
+
+def test_one_lookup_places_every_location_in_a_group(db_session):
+    commerce_pair(db_session, **approximate())
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT))
 
     assert the_row(db_session, "8 COMMERCE AVE").osm_ref == "way/10"
-    assert the_row(db_session, "8 COMMERCE AV").osm_ref == "way/10"
+    assert the_row(db_session, "LOADING DOCK").osm_ref == "way/10"
     assert (counts.placed, counts.groups_retried) == (2, 1)
 
 
-def test_a_group_with_a_human_row_is_left_alone(db_session):
+def test_a_group_that_shares_a_code_with_a_persons_location_is_left_alone(db_session):
+    shared = {"street": "COMMERCE AVE", "place_code": "C"}
     add_row(
         db_session,
         "8 COMMERCE AVE",
         normalized_address="8 Commerce Ave",
-        street="COMMERCE AVE",
+        **shared,
         **approximate(),
     )
     add_row(
         db_session,
-        "8 COMMERCE AV",
-        normalized_address="8 Commerce Ave",
-        street="COMMERCE AVE",
+        "LOADING DOCK",
+        normalized_address="Loading Dock",
         source="human",
         lat=43.6,
         lng=-72.2,
         coordinate_precision="exact",
         geocoded_via="manual",
+        **shared,
     )
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT))
 
     assert the_row(db_session, "8 COMMERCE AVE").lat == STREET_POINT[0]
-    human = the_row(db_session, "8 COMMERCE AV")
+    human = the_row(db_session, "LOADING DOCK")
     assert (human.lat, human.geocoded_via, human.source) == (43.6, "manual", "human")
     assert counts.groups_kept == 1
 
@@ -478,13 +493,7 @@ def test_an_exact_row_is_not_retried(db_session):
 
 
 def placed_item(name: str = "Shop") -> Placed:
-    match = OsmLocator(SNAPSHOT).locate(
-        AddressNormalization(
-            raw_address="8 COMMERCE AVE",
-            normalized_address="8 Commerce Ave",
-            kind="address",
-        )
-    )
+    match = OsmLocator(SNAPSHOT).locate(Location(name="8 Commerce Ave", kind="address"))
     assert match is not None
     return Placed("8 COMMERCE AVE", name, match, 43.65, -72.25, "approximate")
 
@@ -801,16 +810,17 @@ def test_an_approximate_answer_is_kept_when_the_snapshot_has_nothing(db_session)
     assert counts.requests == 1
 
 
-def test_the_retry_tries_each_row_of_a_group_until_one_matches(db_session):
-    # The first row has no street, so the snapshot cannot place it. The second can.
-    place_row(db_session, "QUARRY NO STREET", street=None, **approximate())
-    place_row(db_session, "QUARRY WITH STREET", **approximate())
+def test_the_retry_tries_each_location_of_a_group_until_one_matches(db_session):
+    # The snapshot has nothing like the first name. It can place the second.
+    shared = {"place_code": "Q", **approximate()}
+    place_row(db_session, "NOWHERE", "Zzyzx", **shared)
+    place_row(db_session, "QUARRY", **shared)
     picks = Picks(0)
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT, picks))
 
-    assert the_row(db_session, "QUARRY NO STREET").osm_ref == "node/11"
-    assert the_row(db_session, "QUARRY WITH STREET").osm_ref == "node/11"
+    assert the_row(db_session, "NOWHERE").osm_ref == "node/11"
+    assert the_row(db_session, "QUARRY").osm_ref == "node/11"
     assert (counts.placed, counts.groups_kept) == (2, 0)
 
 
@@ -1107,7 +1117,7 @@ ROUTE_120_POINT = (43.65, -72.25)
 I_89_POINT = (43.64, -72.25)
 
 
-def highway_row(session, raw: str, normalized: str, **columns) -> AddressNormalization:
+def highway_row(session, raw: str, normalized: str, **columns):
     return add_row(
         session,
         raw,
@@ -1271,36 +1281,30 @@ def test_a_miss_in_the_missed_retry_changes_nothing(db_session):
     assert counts.groups_kept == 1
 
 
-def test_the_missed_retry_places_every_spelling_of_the_group(db_session):
-    for raw in ("8 COMMERCE AVE", "8 COMMERCE AV"):
-        add_row(
-            db_session,
-            raw,
-            normalized_address="8 Commerce Ave",
-            street="COMMERCE AVE",
-            **missed(),
-        )
+def test_the_missed_retry_places_every_location_of_the_group(db_session):
+    commerce_pair(db_session, **missed())
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT), missed=True)
 
     assert counts.placed == 2
-    assert the_row(db_session, "8 COMMERCE AV").lat == 43.6501
+    assert the_row(db_session, "LOADING DOCK").lat == 43.6501
 
 
-def test_a_human_row_blocks_a_missed_group(db_session):
+def test_a_persons_location_blocks_a_missed_group_that_shares_its_code(db_session):
+    shared = {"street": "COMMERCE AVE", "place_code": "C"}
     add_row(
         db_session,
         "8 COMMERCE AVE",
         normalized_address="8 Commerce Ave",
-        street="COMMERCE AVE",
+        **shared,
         **missed(),
     )
     add_row(
         db_session,
-        "8 COMMERCE AV",
-        normalized_address="8 Commerce Ave",
-        street="COMMERCE AVE",
+        "LOADING DOCK",
+        normalized_address="Loading Dock",
         source="human",
+        **shared,
     )
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT), missed=True)
@@ -1607,9 +1611,7 @@ def test_with_no_street_the_street_part_of_the_address_is_what_was_asked_for(
 
 
 def test_with_no_street_and_no_address_there_is_nothing_to_compare():
-    row = AddressNormalization(
-        raw_address="M", normalized_address=None, street=None, kind="place"
-    )
+    row = Location(name="", street=None, kind="place")
 
     assert geocode_job._requested_streets(row, street_alone=False) == []
     assert not geocode_job._is_the_road_asked_for(row, road_answer("Hanover Street"))
@@ -1687,15 +1689,15 @@ def waiting_place(session, raw="QUARRY HILL TOWN HOUSES", **columns):
 
 
 def mark_checked(session, raw: str, fetched_at: str) -> None:
-    """Record that the row was looked up against a snapshot, as a retry does."""
-    row = the_row(session, raw)
-    row.snapshot_checked = geocode_job._lookup_mark(fetched_at, row)
+    """Record that the location was looked up against a snapshot, as a retry does."""
+    location = session.get(Location, the_row(session, raw).location_id)
+    location.snapshot_checked = geocode_job._lookup_mark(fetched_at, location)
     session.commit()
 
 
 def checked_with(session, raw: str, fetched_at: str) -> bool:
-    row = the_row(session, raw)
-    return row.snapshot_checked == geocode_job._lookup_mark(fetched_at, row)
+    location = session.get(Location, the_row(session, raw).location_id)
+    return location.snapshot_checked == geocode_job._lookup_mark(fetched_at, location)
 
 
 def snapshot_named(fetched_at: str):
@@ -1754,21 +1756,14 @@ def test_a_skipped_group_lets_the_run_reach_the_ones_never_asked(db_session):
     assert [call[0] for call in picks.calls] == ["Quarry Hill Marketing"]
 
 
-def test_a_group_with_one_unchecked_row_is_still_tried(db_session):
-    for raw in ("8 COMMERCE AVE", "8 COMMERCE AV"):
-        add_row(
-            db_session,
-            raw,
-            normalized_address="8 Commerce Ave",
-            street="COMMERCE AVE",
-            **approximate(),
-        )
+def test_a_group_with_one_unchecked_location_is_still_tried(db_session):
+    commerce_pair(db_session, **approximate())
     mark_checked(db_session, "8 COMMERCE AVE", "2026-11-20")
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT))
 
     assert counts.placed == 2
-    assert checked_with(db_session, "8 COMMERCE AV", "2026-11-20")
+    assert checked_with(db_session, "LOADING DOCK", "2026-11-20")
 
 
 def test_a_miss_with_no_ai_to_ask_is_not_recorded(db_session):
@@ -1848,15 +1843,16 @@ def test_plain_geocode_ignores_the_stamp(db_session):
     [
         {"kind": "address"},
         {"street": "DARTMOUTH AVE"},
-        {"normalized_address": "Quarry Hill Town Houses 2, Mount Support Rd"},
+        {"name": "Quarry Hill Town Houses 2, Mount Support Rd"},
     ],
 )
 def test_a_row_whose_kind_street_or_address_changed_is_asked_again(db_session, change):
     waiting_place(db_session)
     mark_checked(db_session, "QUARRY HILL TOWN HOUSES", "2026-11-20")
     row = the_row(db_session, "QUARRY HILL TOWN HOUSES")
+    location = db_session.get(Location, row.location_id)
     for column, value in change.items():
-        setattr(row, column, value)
+        setattr(location, column, value)
     db_session.commit()
 
     counts = geocode_job.run_retry(OsmLocator(SNAPSHOT))

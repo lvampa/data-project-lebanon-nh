@@ -2,14 +2,12 @@
 
     uv run geocode [--retry-approximate | --retry-missed] [--no-llm]
 
-It takes `ai` and `rule` rows that have a normalized address and no coordinates, and
-never a `human` row. It reuses the coordinates of a place code another row already
-has, or the coordinates of another spelling of the same address. Otherwise it asks the
-geocoder for the row's query, then looks the row up in the newest OpenStreetMap
-snapshot (`uv run osm-snapshot`), then asks the geocoder for its street alone, and
-drops a result outside the city. An intersection takes only a point, never a street's.
-A row that misses three times is left unplaced. The job never sets the review mark, which
-belongs to the name answer.
+It takes locations with no coordinates that an `ai` or `rule` spelling sits on, and never
+one a person owns. It reuses the coordinates of another location on the same street that
+shares a place code. Otherwise it asks the geocoder for the location's query, then looks
+it up in the newest OpenStreetMap snapshot (`uv run osm-snapshot`), then asks the
+geocoder for its street alone, and drops a result outside the city. An intersection takes
+only a point, never a street's. A location that misses three times is left unplaced.
 It stops after 600 requests, and leaves the rest for the next run.
 
 From the snapshot, a house address is matched by number and street, an intersection by
@@ -18,18 +16,19 @@ features near its street, or none. `--no-llm` leaves the last step out, and the 
 called at most 100 times a run. Every placement from the snapshot goes in a file in
 tmp/, with the old coordinates beside the new ones.
 
-`--retry-approximate` looks again, from the snapshot only, at every row that sits on a
-street point, a group of rows at a time. A miss changes nothing, and a group with a
-`human` row in it is left alone.
+`--retry-approximate` looks again, from the snapshot only, at every location that sits on
+a street point, with those that share a place code taken together. A miss changes nothing,
+and a group that shares a code with a person's location is left alone.
 
-`--retry-missed` does the same for unplaced rows: three misses, or a bare highway that had
-no road. A hit places the row and resets its attempts. A miss changes nothing.
+`--retry-missed` does the same for unplaced locations: three misses, or a bare highway
+that had no road. A hit places the location and resets its attempts. A miss changes
+nothing.
 
 A bare highway, one that names no exit and no cross street, gets an approximate point on
 the road the snapshot matches by name or by route number, and is left unplaced only when
 none matches.
 
-A row whose lookup times out, cannot connect or gets a 5xx is skipped and not charged
+A location whose lookup times out, cannot connect or gets a 5xx is skipped and not charged
 an attempt, so the next run tries it again. A 403 or 429 stops the run at once, and so
 do 5 skipped rows in a row. The exit code stays 0 when rows were only skipped, and the
 summary says how many.
@@ -38,7 +37,7 @@ summary says how many.
 import argparse
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -57,15 +56,13 @@ from locations.osm import Candidate, Match, Snapshot, names_the_road
 from mongo.ai_calls import AiCallLog, ai_calls_collection
 from mongo.client import get_db
 from postgres import get_engine, open_session
+from postgres.location_store import PERSON
 from postgres.lock import GEOCODE, advisory_lock
-from postgres.models.address_normalization import (
-    MAX_GEOCODE_ATTEMPTS,
-    AddressNormalization,
-)
+from postgres.models.location import MAX_GEOCODE_ATTEMPTS, Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
 from pydantic import ValidationError
 from pymongo.errors import PyMongoError
-from sqlalchemy import ColumnElement, func, or_, select, tuple_
+from sqlalchemy import ColumnElement, and_, exists, func, select
 from sqlalchemy.orm import Session
 
 from scripts.normalize.backends import AiBackend, AiBackendUnavailable, backend_from_env
@@ -140,7 +137,7 @@ def run(
         rows = _rows_to_place(session)
         logfire.info("geocode: {waiting} rows waiting", waiting=len(rows))
         last_reported = 0
-        with_coordinates: list[str] = []
+        with_coordinates: list[int] = []
         failures_in_a_row = 0
         for row in rows:
             if counts.requests >= max_requests:
@@ -172,7 +169,7 @@ def run(
                 failures_in_a_row = 0
             session.commit()
             if row.lat is not None:
-                with_coordinates.append(row.raw_address)
+                with_coordinates.append(row.id)
             if counts.requests - last_reported >= PROGRESS_EVERY:
                 last_reported = counts.requests
                 logfire.info(
@@ -195,12 +192,13 @@ def run(
     return counts
 
 
-def _entries_at(session: Session, raw_addresses: list[str]) -> int:
+def _entries_at(session: Session, location_ids: list[int]) -> int:
     return (
         session.scalar(
             select(func.count())
             .select_from(LogEntry)
-            .where(LogEntry.location.in_(raw_addresses))
+            .join(LocationSpelling, LocationSpelling.raw_address == LogEntry.location)
+            .where(LocationSpelling.location_id.in_(location_ids))
         )
         or 0
     )
@@ -212,37 +210,56 @@ def _stop(counts: GeocodeCounts, exc: GeocodeUnavailable) -> None:
     logfire.error("geocoder unavailable; stopping the run", error=str(exc))
 
 
-def _rows_to_place(session: Session) -> list[AddressNormalization]:
+def _the_jobs() -> ColumnElement[bool]:
+    """A location the job may place: no person owns it, and a rule or AI spelling is on
+    it, so a location nothing points at is not looked up."""
+    return and_(
+        Location.names_person_set_by != PERSON,
+        exists().where(
+            LocationSpelling.location_id == Location.id,
+            LocationSpelling.source.in_(("ai", "rule")),
+        ),
+    )
+
+
+def _rows_to_place(session: Session) -> list[Location]:
     return list(
         session.scalars(
-            select(AddressNormalization)
+            select(Location)
             .where(
-                AddressNormalization.source.in_(("ai", "rule")),
-                AddressNormalization.normalized_address.is_not(None),
-                AddressNormalization.lat.is_(None),
-                AddressNormalization.geocode_attempts < MAX_ATTEMPTS,
+                _the_jobs(),
+                Location.lat.is_(None),
+                Location.geocode_attempts < MAX_ATTEMPTS,
             )
-            .order_by(AddressNormalization.id)
+            .order_by(Location.id)
         )
     )
 
 
-def _still_ours_to_place(session: Session, row: AddressNormalization) -> bool:
-    """Re-read the row under a lock. A lookup can take minutes, and the admin may have
-    edited the row since it was loaded. The lock holds the admin's save until we commit."""
+def _still_the_jobs(session: Session, row: Location) -> bool:
+    """Re-read the location under a lock, and ask again whether it is the job's. A lookup
+    can take minutes, and the admin may have edited it since it was loaded. The lock holds
+    the admin's save until we commit."""
     session.refresh(row, with_for_update=True)
-    return row.source in ("ai", "rule") and row.lat is None
+    still = session.scalar(
+        select(Location.id).where(Location.id == row.id, _the_jobs())
+    )
+    return still is not None
+
+
+def _still_ours_to_place(session: Session, row: Location) -> bool:
+    return _still_the_jobs(session, row) and row.lat is None
 
 
 def _place(
     session: Session,
-    row: AddressNormalization,
+    row: Location,
     geocoder: Geocoder,
     counts: GeocodeCounts,
     max_requests: int,
     locator: OsmLocator | None,
 ) -> None:
-    if _reuse_place_code(session, row) or _reuse_same_address(session, row):
+    if _reuse_place_code(session, row):
         counts.reused += 1
         return
     if _is_bare_highway(row):
@@ -270,11 +287,11 @@ def _place(
     counts.placed += 1
 
 
-def _apply(row: AddressNormalization, found: Placement, counts: GeocodeCounts) -> None:
+def _apply(row: Location, found: Placement, counts: GeocodeCounts) -> None:
     if found.match is not None:
         counts.from_snapshot.append(
             Placed(
-                row.raw_address,
+                row.name,
                 _log_name(row),
                 found.match,
                 row.lat,
@@ -289,26 +306,22 @@ def _apply(row: AddressNormalization, found: Placement, counts: GeocodeCounts) -
     row.geocode_source_url = None
 
 
-def _log_name(row: AddressNormalization) -> str:
-    return (row.normalized_address or row.raw_address).split(", ")[0]
+def _log_name(row: Location) -> str:
+    return row.name.split(", ")[0]
 
 
-def _reuse_place_code(session: Session, row: AddressNormalization) -> bool:
-    """A place code another row has already placed supplies its coordinates, when that row
+def _reuse_place_code(session: Session, row: Location) -> bool:
+    """Another placed location that shares a place code supplies its coordinates, when it
     is of the same kind on the same street.
 
     Some dispatch codes name an area, not a place: code `E` covers a dozen streets. Two
-    places with one code are the same place only on one street. A row with no street gives
-    no way to tell an area from a place, so it is not given a code's pin.
+    locations with one code are the same place only on one street. A location with no
+    street gives no way to tell an area from a place, so it is not given a code's pin.
     """
-    if not row.place_code or not row.street:
+    codes = _codes_by_location(session, [row.id]).get(row.id)
+    if not codes or not row.street:
         return False
-    donor = _placed_donor(
-        session,
-        row,
-        AddressNormalization.place_code == row.place_code,
-        AddressNormalization.street == row.street,
-    )
+    donor = _placed_donor(session, row, codes)
     if donor is None:
         return False
     _copy_pin(row, donor)
@@ -316,43 +329,57 @@ def _reuse_place_code(session: Session, row: AddressNormalization) -> bool:
     return True
 
 
-def _reuse_same_address(session: Session, row: AddressNormalization) -> bool:
-    """Another spelling of the same normalized address has a pin, so skip the lookup."""
-    donor = _placed_donor(
-        session,
-        row,
-        AddressNormalization.normalized_address == row.normalized_address,
+def _codes_by_location(
+    session: Session, location_ids: Sequence[int]
+) -> dict[int, set[str]]:
+    """The place codes the log printed on the entries of each location's spellings."""
+    rows = session.execute(
+        select(LocationSpelling.location_id, LogEntry.place_code)
+        .join(LogEntry, LogEntry.location == LocationSpelling.raw_address)
+        .where(
+            LocationSpelling.location_id.in_(location_ids),
+            LogEntry.place_code.is_not(None),
+        )
+        .distinct()
+    ).all()
+    codes: dict[int, set[str]] = defaultdict(set)
+    for location_id, code in rows:
+        # The filters leave no NULL in either, which the column types cannot say.
+        if location_id is not None and code is not None:
+            codes[location_id].add(code)
+    return codes
+
+
+def _on_a_code(codes: set[str]) -> ColumnElement[bool]:
+    return Location.id.in_(
+        select(LocationSpelling.location_id)
+        .join(LogEntry, LogEntry.location == LocationSpelling.raw_address)
+        .where(
+            LogEntry.place_code.in_(codes), LocationSpelling.location_id.is_not(None)
+        )
     )
-    if donor is None:
-        return False
-    _copy_pin(row, donor)
-    # A hand-placed pin is the best one for the address, so it is copied too.
-    # `geocoded_via` says how the coordinates were found; `source` still says who owns the row.
-    row.geocoded_via = donor.geocoded_via
-    return True
 
 
-def _placed_donor(
-    session: Session, row: AddressNormalization, *same: ColumnElement[bool]
-) -> AddressNormalization | None:
+def _placed_donor(session: Session, row: Location, codes: set[str]) -> Location | None:
+    same = [Location.street == row.street, _on_a_code(codes)]
     if _takes_only_a_point(row):
-        # A donor on a street point lends nothing to a row that is not on the street.
-        same = (*same, AddressNormalization.coordinate_precision == "exact")
+        # A donor on a street point lends nothing to a location not on the street.
+        same.append(Location.coordinate_precision == "exact")
     return session.scalars(
-        select(AddressNormalization)
+        select(Location)
         .where(
             *same,
-            AddressNormalization.id != row.id,
+            Location.id != row.id,
             # A place must not inherit an address's pin, which is unrounded.
-            AddressNormalization.kind == row.kind,
-            AddressNormalization.lat.is_not(None),
+            Location.kind == row.kind,
+            Location.lat.is_not(None),
         )
-        .order_by(AddressNormalization.id)
+        .order_by(Location.id)
         .limit(1)
     ).first()
 
 
-def _copy_pin(row: AddressNormalization, donor: AddressNormalization) -> None:
+def _copy_pin(row: Location, donor: Location) -> None:
     row.lat, row.lng = donor.lat, donor.lng
     row.coordinate_precision = donor.coordinate_precision
     row.osm_ref = donor.osm_ref
@@ -360,7 +387,7 @@ def _copy_pin(row: AddressNormalization, donor: AddressNormalization) -> None:
 
 
 def _look_up(
-    row: AddressNormalization,
+    row: Location,
     geocoder: Geocoder,
     counts: GeocodeCounts,
     max_requests: int,
@@ -371,7 +398,7 @@ def _look_up(
     miss. A query that finds only an approximate point is tried against the snapshot too,
     and keeps that point when the snapshot has nothing. An intersection takes only a
     point, so for one a street point is a miss and its street is never tried."""
-    query = row.geocode_query or f"{row.normalized_address}, Lebanon, NH"
+    query = row.geocode_query or f"{row.name}, Lebanon, NH"
     counts.requests += 1
     found = geocoder(query)
     nominatim = found if found and in_city_bounds(found.lat, found.lng) else None
@@ -410,7 +437,7 @@ def _look_up(
 
 
 def _is_the_road_asked_for(
-    row: AddressNormalization, result: GeocodeResult, *, street_alone: bool = False
+    row: Location, result: GeocodeResult, *, street_alone: bool = False
 ) -> bool:
     """Whether an approximate answer is the street the row is on, by its name or its route
     number. The street alone is asked for by `row.street`. The row's own query also stands
@@ -422,9 +449,9 @@ def _is_the_road_asked_for(
     )
 
 
-def _requested_streets(row: AddressNormalization, *, street_alone: bool) -> list[str]:
+def _requested_streets(row: Location, *, street_alone: bool) -> list[str]:
     streets = [row.street] if row.street else []
-    normalized = row.normalized_address or ""
+    normalized = row.name
     if not street_alone and row.kind == "highway" and normalized:
         streets.append(normalized)
     if not streets and not street_alone and normalized:
@@ -438,20 +465,20 @@ def _from_match(match: Match) -> Placement:
     return Placement(match.lat, match.lng, match.precision, "osm", match.osm_ref, match)
 
 
-def _is_bare_highway(row: AddressNormalization) -> bool:
-    return row.kind == "highway" and not names_a_point(row.normalized_address or "")
+def _is_bare_highway(row: Location) -> bool:
+    return row.kind == "highway" and not names_a_point(row.name)
 
 
-def _takes_only_a_point(row: AddressNormalization) -> bool:
+def _takes_only_a_point(row: Location) -> bool:
     """An intersection, or a highway that names a point, is placed at its point or not at
     all, so a street point is never a pin for it, whether looked up or copied from a donor."""
     return row.kind == "intersection" or _is_point_highway(row)
 
 
-def _is_point_highway(row: AddressNormalization) -> bool:
+def _is_point_highway(row: Location) -> bool:
     """A highway that names an exit, a mile marker, a rest area or a road it crosses takes
     only an exact point."""
-    return row.kind == "highway" and names_a_point(row.normalized_address or "")
+    return row.kind == "highway" and names_a_point(row.name)
 
 
 def names_a_point(normalized_address: str) -> bool:
@@ -483,7 +510,7 @@ def run_retry(locator: OsmLocator, *, missed: bool = False) -> GeocodeCounts:
                 counts.groups_skipped += 1
                 continue
             counts.groups_retried += 1
-            if _has_human_row(session, group):
+            if _shares_a_code_with_a_persons(session, group):
                 counts.groups_kept += 1
                 continue
             rows = _still_waiting(session, group, missed=missed)
@@ -516,7 +543,7 @@ def run_retry(locator: OsmLocator, *, missed: bool = False) -> GeocodeCounts:
     return counts
 
 
-def _lookup_mark(snapshot_id: str, row: AddressNormalization) -> str:
+def _lookup_mark(snapshot_id: str, row: Location) -> str:
     """Everything a lookup of this row reads, so a change to any of it is a new question."""
     return "|".join(
         (
@@ -524,17 +551,17 @@ def _lookup_mark(snapshot_id: str, row: AddressNormalization) -> str:
             PLACE_MATCH_PROMPT_VERSION,
             row.kind or "",
             row.street or "",
-            row.normalized_address or "",
+            row.name,
         )
     )
 
 
-def _first_match(locator: OsmLocator, rows: list[AddressNormalization]) -> Match | None:
+def _first_match(locator: OsmLocator, rows: list[Location]) -> Match | None:
     """The first row of a group the snapshot can place. Rows that would be looked up the
     same way, as spellings of one address are, are tried once."""
     tried: set[tuple[str | None, str | None, str | None]] = set()
     for row in rows:
-        key = (row.normalized_address, row.kind, row.street)
+        key = (row.name, row.kind, row.street)
         if key in tried:
             continue
         tried.add(key)
@@ -543,7 +570,7 @@ def _first_match(locator: OsmLocator, rows: list[AddressNormalization]) -> Match
     return None
 
 
-def _snapshot_match(locator: OsmLocator, row: AddressNormalization) -> Match | None:
+def _snapshot_match(locator: OsmLocator, row: Location) -> Match | None:
     """What the snapshot gives for a row. A bare highway gets a point on its road, and a
     highway that names an exit or a cross street gets that point."""
     if row.kind == "highway" and _is_bare_highway(row):
@@ -551,55 +578,58 @@ def _snapshot_match(locator: OsmLocator, row: AddressNormalization) -> Match | N
     return locator.locate(row)
 
 
-def _approximate_groups(session: Session) -> list[list[AddressNormalization]]:
+def _approximate_groups(session: Session) -> list[list[Location]]:
     return _grouped(
+        session,
         list(
             session.scalars(
-                select(AddressNormalization)
+                select(Location)
                 .where(
-                    AddressNormalization.source.in_(("ai", "rule")),
-                    AddressNormalization.normalized_address.is_not(None),
-                    AddressNormalization.coordinate_precision == "approximate",
+                    _the_jobs(),
+                    Location.coordinate_precision == "approximate",
                     # A highway is pinned when it is first looked up, never retried here.
-                    AddressNormalization.kind.in_(("address", "place", "intersection")),
+                    Location.kind.in_(("address", "place", "intersection")),
                 )
-                .order_by(AddressNormalization.id)
+                .order_by(Location.id)
             )
-        )
+        ),
     )
 
 
-def _missed_groups(session: Session) -> list[list[AddressNormalization]]:
-    """The unplaced rows: three misses, or a bare highway with no road at the time."""
+def _missed_groups(session: Session) -> list[list[Location]]:
+    """The unplaced locations: three misses, or a bare highway with no road at the time."""
     return _grouped(
+        session,
         list(
             session.scalars(
-                select(AddressNormalization)
+                select(Location)
                 .where(
-                    AddressNormalization.source.in_(("ai", "rule")),
-                    AddressNormalization.normalized_address.is_not(None),
-                    AddressNormalization.lat.is_(None),
-                    AddressNormalization.geocode_attempts >= MAX_ATTEMPTS,
-                    AddressNormalization.kind.in_(
-                        ("address", "place", "intersection", "highway")
-                    ),
+                    _the_jobs(),
+                    Location.lat.is_(None),
+                    Location.geocode_attempts >= MAX_ATTEMPTS,
+                    Location.kind.in_(("address", "place", "intersection", "highway")),
                 )
-                .order_by(AddressNormalization.id)
+                .order_by(Location.id)
             )
-        )
+        ),
     )
 
 
-def _grouped(rows: list[AddressNormalization]) -> list[list[AddressNormalization]]:
-    # Rows are joined through the keys they share, so a place code links two addresses. A
-    # code joins rows of one kind on one street only, like `_reuse_place_code`: a code can
-    # name an area, and a row with no street is joined by its address alone.
-    owner: dict[tuple[str, str], int] = {}
-    groups: dict[int, list[AddressNormalization]] = {}
+def _code_keys(row: Location, codes: set[str]) -> list[tuple[str, str, str]]:
+    """What a shared place code joins locations on: one kind on one street, like
+    `_reuse_place_code`, since a code can name an area."""
+    if not row.street:
+        return []
+    return [(code, row.kind or "", row.street) for code in sorted(codes)]
+
+
+def _grouped(session: Session, rows: list[Location]) -> list[list[Location]]:
+    """The locations that share a place code, directly or through another."""
+    codes = _codes_by_location(session, [row.id for row in rows])
+    owner: dict[tuple[str, str, str], int] = {}
+    groups: dict[int, list[Location]] = {}
     for row in rows:
-        keys = [("address", f"{row.normalized_address}|{row.kind}")]
-        if row.place_code and row.street:
-            keys.append(("code", f"{row.place_code}|{row.kind}|{row.street}"))
+        keys = _code_keys(row, codes.get(row.id, set()))
         joined = {owner[key] for key in keys if key in owner}
         target = min(joined) if joined else row.id
         merged = groups.setdefault(target, [])
@@ -614,44 +644,30 @@ def _grouped(rows: list[AddressNormalization]) -> list[list[AddressNormalization
     return list(groups.values())
 
 
-def _has_human_row(session: Session, group: list[AddressNormalization]) -> bool:
-    pairs = {(row.normalized_address, row.kind) for row in group}
-    codes = {
-        (row.place_code, row.kind, row.street)
-        for row in group
-        if row.place_code and row.street
-    }
-    same_address = tuple_(
-        AddressNormalization.normalized_address, AddressNormalization.kind
-    ).in_(pairs)
-    clauses = [same_address]
-    if codes:
-        clauses.append(
-            tuple_(
-                AddressNormalization.place_code,
-                AddressNormalization.kind,
-                AddressNormalization.street,
-            ).in_(codes)
+def _shares_a_code_with_a_persons(session: Session, group: list[Location]) -> bool:
+    codes = _codes_by_location(session, [row.id for row in group])
+    wanted = {key for row in group for key in _code_keys(row, codes.get(row.id, set()))}
+    if not wanted:
+        return False
+    persons = session.scalars(
+        select(Location).where(
+            Location.names_person_set_by == PERSON,
+            _on_a_code({code for code, _, _ in wanted}),
         )
-    return (
-        session.scalar(
-            select(AddressNormalization.id)
-            .where(AddressNormalization.source == "human", or_(*clauses))
-            .limit(1)
-        )
-        is not None
+    ).all()
+    theirs = _codes_by_location(session, [row.id for row in persons])
+    return any(
+        wanted & set(_code_keys(row, theirs.get(row.id, set()))) for row in persons
     )
 
 
 def _still_waiting(
-    session: Session, group: list[AddressNormalization], *, missed: bool
-) -> list[AddressNormalization]:
-    """Re-read each row under a lock, like `_still_ours_to_place`: the admin may have
-    corrected one since the group was loaded."""
+    session: Session, group: list[Location], *, missed: bool
+) -> list[Location]:
+    """Re-read each location under a lock, like `_still_ours_to_place`."""
     kept = []
     for row in group:
-        session.refresh(row, with_for_update=True)
-        if row.source not in ("ai", "rule"):
+        if not _still_the_jobs(session, row):
             continue
         if missed:
             waiting = row.lat is None and row.geocode_attempts >= MAX_ATTEMPTS
@@ -761,17 +777,16 @@ def coverage_by_kind(session: Session) -> list[Coverage]:
     with no location, or one the job has not normalized, counts under "not normalized"."""
     rows = session.execute(
         select(
-            func.coalesce(AddressNormalization.kind, NOT_NORMALIZED),
+            func.coalesce(Location.kind, NOT_NORMALIZED),
             func.count(),
-            func.count(AddressNormalization.lat),
+            func.count(Location.lat),
         )
         .select_from(LogEntry)
-        .outerjoin(
-            AddressNormalization, AddressNormalization.raw_address == LogEntry.location
-        )
+        .outerjoin(LocationSpelling, LocationSpelling.raw_address == LogEntry.location)
+        .outerjoin(Location, Location.id == LocationSpelling.location_id)
         .where(LogEntry.parse_error.is_(False))
-        .group_by(func.coalesce(AddressNormalization.kind, NOT_NORMALIZED))
-        .order_by(func.coalesce(AddressNormalization.kind, NOT_NORMALIZED))
+        .group_by(func.coalesce(Location.kind, NOT_NORMALIZED))
+        .order_by(func.coalesce(Location.kind, NOT_NORMALIZED))
     ).all()
     return [Coverage(kind, entries, pinned) for kind, entries, pinned in rows]
 

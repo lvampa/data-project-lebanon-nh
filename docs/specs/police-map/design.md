@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-11-19
-**Updated:** 2026-11-19
+**Updated:** 2026-12-03
 
 ## What it is
 
@@ -16,7 +16,7 @@ It adds no commentary and no trend.
 ## Data flow
 
 ```
-log_entries + address_normalizations
+log_entries + location_spellings + locations, read through the public views
   └─ report-gen (places.sql, one query, filtered to log_date >= --since)
        addresses.json         one row per pin, for the map and the rank
        places/<id>.json       one report card per pin

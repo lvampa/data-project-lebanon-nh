@@ -2,7 +2,7 @@
 
 **Status:** Done
 **Created:** 2026-06-10
-**Updated:** 2026-12-01
+**Updated:** 2026-12-03
 
 ## Overview
 
@@ -27,7 +27,7 @@ Each query runs and its file is written before the next starts.
 
 - `stats.json`: total valid incidents, the top 20 incident types, and counts by weekday, with `generated_at` and `since` stamps.
 - `incidents.json`: the newest 2,000 valid log entries, ones with no reported time last.
-- `addresses.json`: valid log entries joined to `address_normalizations` on `location = raw_address`, with coordinates, for the map.
+- `addresses.json`: valid log entries joined to their location through the public views, one row per pin, for the map.
 - `staff.json`: `city_staff` by department, division and name.
 - `properties.json`: `properties` by assessed total, highest first.
 

@@ -88,6 +88,39 @@ describe('summarizeRace', () => {
   })
 })
 
+describe('the clerk results', () => {
+  const elections = getElectionsData().elections
+  const races = elections.flatMap((e) => e.races ?? [])
+
+  it('has races and questions for the twelve city elections, and no others', () => {
+    const published = elections.filter((e) => e.races || e.questions)
+
+    expect(published).toHaveLength(12)
+    expect(new Set(published.map((e) => e.kind))).toEqual(new Set(['city']))
+    expect(races).toHaveLength(174)
+    expect(elections.flatMap((e) => e.questions ?? [])).toHaveLength(115)
+  })
+
+  it('renders every election without repeating a row key', () => {
+    const log = vi.spyOn(console, 'error')
+    for (const election of elections) {
+      render(<ElectionResults election={election} />).unmount()
+    }
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('does not call a race with only write-ins uncontested', () => {
+    const onlyWriteIns = races.filter((r) => r.candidates.every(([name]) => name === 'Write-in'))
+
+    expect(onlyWriteIns.length).toBeGreaterThan(0)
+    for (const race of onlyWriteIns) {
+      const { uncontested, margin, ordered } = summarizeRace(race)
+      expect([uncontested, margin, ordered.some((r) => r.won)]).toEqual([false, null, false])
+    }
+  })
+})
+
 describe('summarizeQuestion', () => {
   it('needs more than half for a majority, and at least the share for a larger one', () => {
     const even = { ...question, yes: [5, 0, 0], no: [5, 0, 0] } satisfies Question

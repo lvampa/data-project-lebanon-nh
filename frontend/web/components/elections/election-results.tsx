@@ -53,8 +53,9 @@ function VotesTable({ heading, rows }: { heading: string; rows: Row[] }) {
 
 function RaceCard({ race }: { race: Race }) {
   const { ordered, uncontested, margin } = summarizeRace(race)
-  const rows = ordered.map((row) => ({
-    key: row.name,
+  // A sheet can have a write-in row for each seat, so names repeat.
+  const rows = ordered.map((row, i) => ({
+    key: `${i}-${row.name}`,
     wards: row.wards,
     total: row.total,
     label: (

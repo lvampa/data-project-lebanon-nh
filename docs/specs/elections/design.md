@@ -21,8 +21,7 @@ Census population estimates ─┘
 ```
 
 Today the page reads a typed module, `web/lib/elections/data.ts`, shaped like the file the pipeline will write.
-The turnout counts, the population series and the ward outlines in it are real.
-City races and ballot questions are not in the module yet, so the page says an election's results are not published.
+The turnout counts, races, ballot questions, population series and ward outlines in it are real.
 State and federal races are not exported, and no party is.
 Swapping the module for a fetched file is one change in `web/lib/elections/index.ts`, which is the only place the page asks for data.
 

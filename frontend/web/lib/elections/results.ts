@@ -31,7 +31,8 @@ export function summarizeRace(race: Race) {
       named.slice(0, race.seats).some((winner) => winner.name === row.name) &&
       (!firstOut || row.total > firstOut.total),
   }))
-  const uncontested = named.length <= race.seats
+  // A race with only write-ins had nobody on the ballot, which is not the same as uncontested.
+  const uncontested = named.length > 0 && named.length <= race.seats
   // How far the last seat was won by: the last winner against the first loser.
   const margin = firstOut ? named[race.seats - 1].total - firstOut.total : null
   return { ordered, uncontested, margin }

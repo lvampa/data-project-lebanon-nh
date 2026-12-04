@@ -141,7 +141,7 @@ describe('the elections page', () => {
     expect(
       screen.getByRole('heading', { name: 'Registered voters and residents' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('How Lebanon has grown')).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider', { hidden: true })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /^Growth since/ })).not.toBeInTheDocument()
   })
 })

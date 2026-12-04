@@ -75,26 +75,20 @@ describe('the population page', () => {
     render(<PopulationView population={data.population} />)
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'How Lebanon has grown' }),
+      screen.getByRole('heading', { level: 1, name: "Lebanon's population" }),
     ).toBeInTheDocument()
     expect(screen.getByText(/Source: U\.S\. Census Bureau/)).toBeInTheDocument()
   })
 
-  it('starts at 2020, and a preset moves the headline, the sentence and the chart title', async () => {
-    const user = userEvent.setup()
+  it('starts at 2020, and says how to use the slider', () => {
     render(<PopulationView population={data.population} />)
+
     expect(screen.getByText('15,481')).toBeInTheDocument()
     expect(screen.getByText(/up 8\.2%/)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Since 2010' }))
-
-    expect(screen.getByText(/up 17\.7%/)).toBeInTheDocument()
-    expect(screen.getByText(/a gain of 2,327 residents/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Growth since 2010, compared' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Since 2010' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(screen.getByText(/Drag to pick a starting year/)).toHaveTextContent(
+      'growth from that year to 2025.',
     )
+    expect(screen.queryByRole('button', { name: 'Since 2010' })).not.toBeInTheDocument()
   })
 
   it('moves the start year with the keyboard on the slider', async () => {
@@ -111,5 +105,6 @@ describe('the population page', () => {
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
 
     expect(screen.getByRole('heading', { name: 'Growth since 2018, compared' })).toBeInTheDocument()
+    expect(screen.getByText(/since 2018, a/)).toBeInTheDocument()
   })
 })

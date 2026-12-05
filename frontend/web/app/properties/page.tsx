@@ -1,26 +1,17 @@
-'use client'
+import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { DATA_FILES } from '@/lib/data'
-import { DataStatus } from '@/components/data-status'
-import { useDataFile } from '@/components/use-data-file'
-import { PropertySearch } from '@/components/property-search'
-import { propertiesSchema } from '@project/ui/lib/schemas'
+import { PropertiesView } from '@/components/properties/properties-view'
+
+export const metadata: Metadata = {
+  title: 'Properties - Lebanon Data Project',
+  description:
+    'Every parcel in Lebanon: what it is, who owns it, what it is assessed at, and what the tax rate means for a bill.',
+}
 
 export default function PropertiesPage() {
-  const propertiesFile = useDataFile(DATA_FILES.properties, { schema: propertiesSchema })
-  if (propertiesFile.status !== 'ready') return <DataStatus states={[propertiesFile]} />
-
-  const properties = propertiesFile.data
-
   return (
-    <div>
-      <h1 className="text-display-2 mb-2">Properties</h1>
-      <p className="text-sm text-muted-foreground mb-4">
-        {properties.length.toLocaleString()} parcels · search by address or owner
-      </p>
-      <Suspense>
-        <PropertySearch properties={properties} />
-      </Suspense>
-    </div>
+    <Suspense>
+      <PropertiesView />
+    </Suspense>
   )
 }

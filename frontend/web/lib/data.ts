@@ -10,7 +10,9 @@ export const DATA_FILES = {
   activity: 'activity.json',
   addresses: 'addresses.json',
   incidents: 'incidents.json',
-  properties: 'properties.json',
+  propertiesIndex: 'properties/index.json',
+  propertiesSummary: 'properties/summary.json',
+  propertiesZones: 'properties/zones.json',
   staff: 'staff.json',
   stats: 'stats.json',
 } as const

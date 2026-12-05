@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@project/ui/components/ui/table'
 import { ChartCard, TipBox } from '@/components/elections/chart-parts'
-import { SampleBadge } from '@/components/properties/sample-badge'
+import { SampleBadge } from '@/components/sample-badge'
 import { money } from '@/lib/properties/format'
 import {
   SAMPLE_HOUSING_BY_SIZE,

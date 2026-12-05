@@ -1,0 +1,96 @@
+// SAMPLE DATA. Every name, date and number below is made up to show the layout of the officials
+// page. Replace this file with the `officials` block the export writes. The page labels it
+// "Sample data" until then.
+import type { OfficialsBlock } from './types'
+
+export const OFFICIALS_STUB: OfficialsBlock = {
+  stub: true,
+  as_of: '2026-12-05',
+  officials: [
+    {
+      body: 'City Council',
+      seat: 'Ward 1',
+      holder: 'Councilor A',
+      role: 'Mayor',
+      term_ends: '2027-03',
+      how: 'elected',
+      race: { date: '2025-03-11', office: 'Ward 1 Councilor', margin: null, uncontested: true },
+    },
+    {
+      body: 'City Council',
+      seat: 'Ward 2',
+      holder: 'Councilor B',
+      role: 'Assistant mayor',
+      term_ends: '2028-03',
+      how: 'elected',
+      race: { date: '2026-03-10', office: 'Ward 2 Councilor', margin: 158, uncontested: false },
+    },
+    {
+      body: 'City Council',
+      seat: 'Ward 3',
+      holder: null,
+      role: null,
+      term_ends: '2027-03',
+      how: 'vacant',
+      since: '2026-10',
+      race: null,
+    },
+    {
+      body: 'City Council',
+      seat: 'At-large',
+      holder: 'Councilor C',
+      role: null,
+      term_ends: '2028-03',
+      how: 'appointed',
+      since: '2026-11',
+      race: null,
+      note: 'Replaced a councilor who resigned in October 2026.',
+    },
+    {
+      body: 'City Council',
+      seat: 'At-large',
+      holder: null,
+      role: null,
+      term_ends: '2028-03',
+      how: 'write-in',
+      race: null,
+    },
+    {
+      body: 'School Board',
+      seat: 'Seat 1',
+      holder: 'Board Member A',
+      role: null,
+      term_ends: '2029-03',
+      how: 'elected',
+      race: { date: '2026-03-10', office: 'School Board', margin: 40, uncontested: false },
+    },
+    {
+      body: 'Library Board of Trustees',
+      seat: 'Trustee',
+      holder: 'Trustee A',
+      role: null,
+      term_ends: '2029-03',
+      how: 'elected',
+      race: {
+        date: '2026-03-10',
+        office: 'Library Board of Trustees',
+        margin: 40,
+        uncontested: false,
+      },
+    },
+    {
+      body: 'Ward officers',
+      seat: 'Ward 2 Moderator',
+      holder: 'Moderator A',
+      role: null,
+      term_ends: '2028-03',
+      how: 'elected',
+      race: {
+        date: '2026-03-10',
+        office: 'Ward 2 Ward Moderator',
+        margin: null,
+        uncontested: true,
+      },
+    },
+  ],
+}

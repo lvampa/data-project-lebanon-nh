@@ -19,6 +19,44 @@ export interface Question {
   threshold: number | null
   yes: WardVotes
   no: WardVotes
+  // What the sample ballots add. The export does not write these yet, so all are optional.
+  // Anything marked `stub` is placeholder data and the page labels it.
+  stub?: boolean
+  id?: string
+  body?: 'city' | 'school'
+  // A plain title and summary, written by AI. The page shows them only once `reviewed` is true.
+  title?: string
+  summary?: string
+  reviewed?: boolean
+  threshold_source?: 'ballot' | 'sheet'
+  effective?: string | null
+  // Only figures printed on the ballot.
+  cost?: { amount: number; funding: string; from_taxes: boolean } | null
+  recommendations?: { by: string; yes: number; no: number }[]
+  source?: { url: string; page: number | null }
+}
+
+// One seat on a body, as the planned `officials` block of elections.json writes it.
+export interface Official {
+  body: string
+  seat: string
+  // Null when nobody holds the seat, or a write-in won and the clerk did not publish the name.
+  holder: string | null
+  role: string | null
+  // YYYY-MM.
+  term_ends: string | null
+  how: 'elected' | 'appointed' | 'write-in' | 'vacant'
+  // YYYY-MM, for an appointment or a vacancy.
+  since?: string
+  race: { date: string; office: string; margin: number | null; uncontested: boolean } | null
+  note?: string
+}
+
+export interface OfficialsBlock {
+  stub: boolean
+  // YYYY-MM-DD.
+  as_of: string
+  officials: Official[]
 }
 
 // One ward's count at one election.

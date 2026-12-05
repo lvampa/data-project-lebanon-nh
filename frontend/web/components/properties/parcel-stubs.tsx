@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { SampleBadge } from '@/components/properties/sample-badge'
+import { SampleBadge } from '@/components/sample-badge'
 import { money } from '@/lib/properties/format'
 import type { ParcelDetail, ZonesFile } from '@/lib/properties/types'
 

@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { questionId, raceAnchors } from '@/lib/elections/questions'
+import { questionId, raceAnchors, uniqueIds } from '@/lib/elections/questions'
 import { summarizeQuestion, summarizeRace } from '@/lib/elections/results'
 import { count, electionName, percent } from '@/lib/elections/turnout'
 import type { Election, Question, Race, WardVotes } from '@/lib/elections/types'
@@ -103,7 +103,7 @@ function needed(threshold: number): string {
   return threshold === 0.5 ? 'a majority' : `${Math.round(threshold * 100)}% yes`
 }
 
-function QuestionCard({ question, date }: { question: Question; date: string }) {
+function QuestionCard({ question, id }: { question: Question; id: string }) {
   const { yes, no, share, passed } = summarizeQuestion(question)
   return (
     <article className={CARD}>
@@ -132,7 +132,7 @@ function QuestionCard({ question, date }: { question: Question; date: string }) 
         </p>
       )}
       <Link
-        href={`/elections/question?id=${encodeURIComponent(questionId(date, question))}`}
+        href={`/elections/question?id=${encodeURIComponent(id)}`}
         className="w-fit text-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
       >
         Details
@@ -145,6 +145,7 @@ function QuestionCard({ question, date }: { question: Question; date: string }) 
 export function ElectionResults({ election }: { election: Election }) {
   const races = election.races ?? []
   const questions = election.questions ?? []
+  const questionIds = uniqueIds(questions.map((q) => questionId(election.date, q)))
   const anchors = raceAnchors(
     election.date,
     races.map((race) => race.office),
@@ -172,7 +173,7 @@ export function ElectionResults({ election }: { election: Election }) {
       {questions.length > 0 && (
         <div className={GRID}>
           {questions.map((question, i) => (
-            <QuestionCard key={`${i}-${question.name}`} question={question} date={election.date} />
+            <QuestionCard key={`${i}-${question.name}`} question={question} id={questionIds[i]} />
           ))}
         </div>
       )}

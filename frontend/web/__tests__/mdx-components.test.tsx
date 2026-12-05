@@ -55,3 +55,14 @@ describe('mdx headings', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass('text-display-3')
   })
 })
+
+describe('mdx section headings', () => {
+  it('get an id from their text, so another page can link to the section', () => {
+    render(<H2>Police log</H2>)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Police log' })).toHaveAttribute(
+      'id',
+      'police-log',
+    )
+  })
+})

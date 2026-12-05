@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, TipBox } from '@/components/elections/chart-parts'
@@ -52,8 +53,11 @@ export function RegisteredChart({ elections, selectedId, onSelect }: Props) {
       notes={
         <p>
           March sheets give &ldquo;registered voters&rdquo; and state sheets give &ldquo;names on
-          checklist&rdquo;, so the counts can step between elections in the same year. Source: City
-          of Lebanon, City Clerk.
+          checklist&rdquo;, so the counts can step between elections in the same year. Source:{' '}
+          <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
+            City of Lebanon, City Clerk
+          </Link>
+          .
         </p>
       }
     >

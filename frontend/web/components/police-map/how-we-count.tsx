@@ -3,7 +3,13 @@ import { sinceLabel } from '@/lib/police-map/format'
 
 export function HowWeCount({ since }: { since: string }) {
   return (
-    <AboutTheseNumbers>
+    <AboutTheseNumbers
+      source={{
+        name: 'Lebanon Police Department, Daily Police Log',
+        href: 'https://www.lebanonnh.gov/232/Daily-Police-Log',
+      }}
+      aboutHref="/about#police-log"
+    >
       <p className="mt-2">
         Each entry in the city&apos;s daily police log is counted at the place it names. Entries
         include calls from the public and the patrols, checks and stops officers start themselves.

@@ -1,11 +1,18 @@
 import Link from 'next/link'
 import type { MDXComponents } from 'mdx/types'
+import type { ReactNode } from 'react'
 
 // Headings use the type scale, and the rest uses the body size. Colors are tokens, so a page
 // written in plain Markdown follows the brand without any classes of its own.
 const components: MDXComponents = {
   h1: ({ children }) => <h1 className="mb-6 text-pretty text-display-2">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-12 mb-3 text-pretty text-display-3">{children}</h2>,
+  // An id from the heading's text, so another page can link to a section: "Police log" is
+  // /about#police-log.
+  h2: ({ children }) => (
+    <h2 id={headingId(children)} className="mt-12 mb-3 scroll-mt-24 text-pretty text-display-3">
+      {children}
+    </h2>
+  ),
   h3: ({ children }) => <h3 className="mt-8 mb-2 text-pretty text-lg font-semibold">{children}</h3>,
   p: ({ children }) => <p className="mt-4 text-base leading-7">{children}</p>,
   ul: ({ children }) => <ul className="mt-4 list-disc space-y-2 pl-6 leading-7">{children}</ul>,
@@ -26,6 +33,14 @@ const components: MDXComponents = {
       </a>
     )
   },
+}
+
+export function headingId(children: ReactNode) {
+  if (typeof children !== 'string') return undefined
+  return children
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 }
 
 export function useMDXComponents(): MDXComponents {

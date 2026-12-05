@@ -56,12 +56,17 @@ export function PopulationView({ population }: { population: Population }) {
         <CountChart values={lebanon} years={population.years} since={since} />
         <GrowthChart population={population} since={since} />
 
-        <AboutTheseNumbers>
+        <AboutTheseNumbers
+          source={{
+            name: 'U.S. Census Bureau, Population Estimates Program',
+            href: 'https://www.census.gov/programs-surveys/popest.html',
+          }}
+          aboutHref="/about#population"
+        >
           <p className="mt-2">
             2010 to 2019 are the Census Bureau&apos;s intercensal estimates, revised to agree with
             the 2020 Census. 2020 to 2025 are its vintage 2025 estimates. Together they make one
-            series, so growth can be measured from any year. Source: U.S. Census Bureau, Population
-            Estimates Program.
+            series, so growth can be measured from any year.
           </p>
         </AboutTheseNumbers>
       </section>

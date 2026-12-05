@@ -78,7 +78,9 @@ describe('the population page', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: "Lebanon's population" }),
     ).toBeInTheDocument()
-    const source = screen.getByText(/Source: U\.S\. Census Bureau/)
+    const source = screen.getByRole('link', {
+      name: 'U.S. Census Bureau, Population Estimates Program',
+    })
     const foldOut = source.closest('details')!
     expect(foldOut).not.toHaveAttribute('open')
     expect(foldOut.querySelector('summary')).toHaveTextContent('About these numbers')

@@ -35,6 +35,10 @@ export const questionId = (date: string, question: Question): string =>
 
 export const raceAnchor = (date: string, office: string): string => `race-${date}-${slug(office)}`
 
+// The anchor of the nth race of an election that shares an office name. The first has none.
+export const raceAnchorAt = (date: string, office: string, position = 1): string =>
+  position > 1 ? `${raceAnchor(date, office)}-${position}` : raceAnchor(date, office)
+
 // The anchor of each race in an election. The clerk's sheets spell an office several ways, so
 // two races can slug the same.
 export const raceAnchors = (date: string, offices: string[]): string[] =>

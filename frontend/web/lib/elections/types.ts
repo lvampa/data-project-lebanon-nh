@@ -48,7 +48,15 @@ export interface Official {
   how: 'elected' | 'appointed' | 'write-in' | 'vacant'
   // YYYY-MM, for an appointment or a vacancy.
   since?: string
-  race: { date: string; office: string; margin: number | null; uncontested: boolean } | null
+  race: {
+    date: string
+    office: string
+    margin: number | null
+    uncontested: boolean
+    // Which race it is when the election has several with the same office name, counting from 1.
+    // Left out for the first.
+    position?: number
+  } | null
   note?: string
 }
 

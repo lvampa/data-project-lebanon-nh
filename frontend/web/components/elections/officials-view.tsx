@@ -12,7 +12,7 @@ import {
 } from '@project/ui/components/ui/table'
 import { cn } from '@project/ui/lib/utils'
 import { SampleBadge } from '@/components/sample-badge'
-import { raceAnchor } from '@/lib/elections/questions'
+import { raceAnchorAt } from '@/lib/elections/questions'
 import { howTheyGotTheSeat, longMonthYear, monthsLeft, wardOf } from '@/lib/elections/officials'
 import type { Official, OfficialsBlock } from '@/lib/elections/types'
 
@@ -73,7 +73,7 @@ function SeatTable({
                 <TableCell className="whitespace-normal">
                   {official.race ? (
                     <Link
-                      href={`/elections#${raceAnchor(official.race.date, official.race.office)}`}
+                      href={`/elections#${raceAnchorAt(official.race.date, official.race.office, official.race.position)}`}
                       className={LINK}
                     >
                       {howTheyGotTheSeat(official)}

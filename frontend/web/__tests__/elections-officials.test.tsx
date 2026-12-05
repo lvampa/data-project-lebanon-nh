@@ -8,7 +8,14 @@ import { QuestionView } from '@/components/elections/question-view'
 import { QuestionsList } from '@/components/elections/questions-list'
 import { getElectionsData, getOfficials } from '@/lib/elections'
 import { howTheyGotTheSeat, monthsLeft } from '@/lib/elections/officials'
-import { allQuestions, findQuestion, raceAnchor, raceAnchors } from '@/lib/elections/questions'
+import { ElectionResults } from '@/components/elections/election-results'
+import {
+  allQuestions,
+  findQuestion,
+  raceAnchor,
+  raceAnchorAt,
+  raceAnchors,
+} from '@/lib/elections/questions'
 import type { Official, Question } from '@/lib/elections/types'
 
 vi.mock('maplibre-gl', () => ({
@@ -258,6 +265,43 @@ describe('what voters decided', () => {
 })
 
 describe('race anchors', () => {
+  it('give the second race of one office name the same anchor the page gives it', () => {
+    const twice = data.elections.find((e) => {
+      const offices = (e.races ?? []).map((r) => raceAnchor(e.date, r.office))
+      return new Set(offices).size < offices.length
+    })!
+    const anchors = raceAnchors(
+      twice.date,
+      twice.races!.map((r) => r.office),
+    )
+    const secondAt = anchors.findIndex((a) => a.endsWith('-2'))
+
+    expect(raceAnchorAt(twice.date, twice.races![secondAt].office, 2)).toBe(anchors[secondAt])
+    expect(raceAnchorAt(twice.date, twice.races![secondAt].office)).toBe(
+      anchors[secondAt].slice(0, -2),
+    )
+  })
+
+  it('send an official to the second race when the seat says position 2', () => {
+    const block = getOfficials()
+    const official: Official = {
+      ...block.officials[0],
+      race: {
+        date: '2025-03-11',
+        office: 'Ward 1 Councilor',
+        margin: 3,
+        uncontested: false,
+        position: 2,
+      },
+    }
+    render(<OfficialsView block={{ ...block, officials: [official] }} now={NOW} />)
+
+    expect(screen.getByRole('link', { name: /Won March 2025/ })).toHaveAttribute(
+      'href',
+      '/elections#race-2025-03-11-ward-1-councilor-2',
+    )
+  })
+
   it('are unique in every election, even where the sheets spell an office two ways', () => {
     for (const election of data.elections) {
       const anchors = raceAnchors(
@@ -274,6 +318,34 @@ describe('race anchors', () => {
       const election = data.elections.find((e) => e.date === official.race!.date)!
       expect((election.races ?? []).map((r) => r.office)).toContain(official.race.office)
     }
+  })
+})
+
+describe('question links', () => {
+  it('give two questions with one heading in an election different ids', () => {
+    const q = (id?: string): Question => ({
+      name: 'ARTICLE 2',
+      text: null,
+      threshold: 0.5,
+      yes: [1, 1, 1],
+      no: [1, 1, 1],
+      id,
+    })
+    const election = {
+      date: '2090-03-10',
+      kind: 'city' as const,
+      missing: 'x',
+      questions: [q(), q()],
+    }
+    render(<ElectionResults election={election} />)
+
+    const hrefs = screen
+      .getAllByRole('link', { name: 'Details' })
+      .map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual([
+      '/elections/question?id=2090-03-10-article-2',
+      '/elections/question?id=2090-03-10-article-2-2',
+    ])
   })
 })
 

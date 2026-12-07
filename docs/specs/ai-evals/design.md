@@ -156,7 +156,8 @@ Incident type cases from decisions are named `human-<n>`, which is how the gate 
 So a word from the police log reaches a location or place-match case only as part of a public map name, and this is safe without a person reading each case.
 
 **Incident type codes** are log text too, and some are typed by hand.
-`export` and `check` refuse a code with a digit or a word about a person.
+`export` and `check` refuse a code with a digit or a word about a person, matched as a whole word.
+The single letters "m" and "f" count as such words, so a motor vehicle code written "M/V" is refused too; that is a known cost of failing closed.
 A code that names someone with neither gets through, so the operator's read of the diff still matters for these.
 An incident type case's names in use are the names a person decided for the codes in it, so its answers are on the list the model sees.
 Production's list comes from other codes, so the eval is easier than the job. Leaving each answer out would empty the list, since one batch holds every decision today.

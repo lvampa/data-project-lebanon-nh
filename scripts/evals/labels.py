@@ -94,6 +94,8 @@ PERSON_WORDS: frozenset[str] = frozenset(
         "girl",
         "juvenile",
         "juv",
+        "teen",
+        "elderly",
     }
 )
 STREET_SUFFIXES: frozenset[str] = frozenset(

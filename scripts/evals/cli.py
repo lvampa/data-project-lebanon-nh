@@ -46,7 +46,12 @@ def main(
     exits 1 before any call; one that becomes unavailable mid-run exits 1 with
     "Eval stopped" and records nothing.
     """
-    raise NotImplementedError
+    # The harness lands in the implementation PR; see docs/specs/ai-evals/tasks.md.
+    print(
+        "ai-eval is not implemented yet. Use `uv run ballot-questions --eval` for now.",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:

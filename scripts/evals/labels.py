@@ -186,7 +186,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     stopping. `check` exits 1 on any problem. Neither prints a location's text, only
     counts and file names.
     """
-    raise NotImplementedError
+    # The case builder lands in the implementation PR; see docs/specs/ai-evals/tasks.md.
+    print("ai-eval-cases is not implemented yet.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

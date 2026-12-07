@@ -108,7 +108,8 @@ A location case looks like this, with placeholders only:
   A pass on another model is reported and not recorded, since the record is what CI checks.
   A CI test recomputes the fingerprint with the default model and fails when it differs, at no cost.
   The fingerprint covers each case's prompt, schema and labels, the pass rule and the model, so a wording change without a version bump, an edited label, or a lowered bar still trips it.
-  The default model is a full ID, `claude-haiku-5-5`, not the `haiku` alias, which could move to a new model with no change in the repo.
+  The default model becomes a full ID, `claude-haiku-5-5`, instead of the `haiku` alias, which could move to a new model with no change in the repo.
+  The pin changes the model the normalize, geocode and ballot jobs use, so it lands with the first real eval run that confirms it.
   Known gaps: the fingerprint does not cover the check or evaluator code, which the unit tests cover instead; a model set by `NORMALIZE_AI_MODEL` runs unevaluated; and a new production street list does not trip the location gate, since each case carries its own.
   Rejected: a convention only, which is the rule today and is not enforced; and a pre-push hook, which can be skipped and would need the model.
 - **Cases stay plain JSON in `scripts/evals/cases/<suite>/`.**

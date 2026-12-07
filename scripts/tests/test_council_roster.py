@@ -37,12 +37,14 @@ def test_a_line_in_a_new_format_is_an_error():
 
 
 def test_a_run_replaces_the_roster(db_session):
-    client = httpx.Client(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200, text=PAGE))
-    )
+    def client() -> httpx.Client:
+        return httpx.Client(
+            transport=httpx.MockTransport(lambda request: httpx.Response(200, text=PAGE))
+        )
+
     archive = MagicMock()
-    run(client, archive)
-    run(client, archive)
+    run(client(), archive)
+    run(client(), archive)
 
     rows = db_session.scalars(select(CouncilRosterMember)).all()
     assert len(rows) == 3

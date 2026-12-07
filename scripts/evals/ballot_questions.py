@@ -11,11 +11,12 @@ at least 90% of it. Then its number, threshold and recommendations must match ex
 and no accepted question may be one nobody labeled.
 """
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic_evals import Dataset
+from pydantic_evals import Case, Dataset
 from pydantic_evals.evaluators import EvaluationReason, Evaluator, EvaluatorContext
 
 from scripts.evals.harness import Suite
@@ -23,8 +24,10 @@ from scripts.ingest.ballot_questions import (
     BALLOT_PROMPT_VERSION,
     CALL_TIMEOUT_SECONDS,
     Checked,
+    ReadQuestion,
     ballot_prompt,
     check_answer,
+    collapse,
     prompt_schema,
 )
 
@@ -67,15 +70,53 @@ def load_dataset(
 ) -> Dataset[BallotInputs, Checked, list[LabeledQuestion]]:
     """One case per JSON file, in name order. The labels are the case's metadata.
 
-    The files keep the shape they had under `scripts/ingest/ballot_eval_cases/`:
-    name, body, election_year, pages, and questions.
+    Each file holds name, body, election_year, pages, and questions.
     """
-    raise NotImplementedError
+    cases = []
+    for path in sorted(directory.glob("*.json")):
+        raw = json.loads(path.read_text())
+        cases.append(
+            Case[BallotInputs, Checked, list[LabeledQuestion]](
+                name=raw["name"],
+                inputs=BallotInputs(raw["body"], raw["election_year"], raw["pages"]),
+                metadata=[LabeledQuestion(**q) for q in raw["questions"]],
+            )
+        )
+    return Dataset[BallotInputs, Checked, list[LabeledQuestion]](
+        name="ballot-questions", cases=cases, evaluators=[MatchesLabels()]
+    )
+
+
+def _same_question(label: LabeledQuestion, read: ReadQuestion) -> bool:
+    """The extraction is inside the label and holds nearly all of it."""
+    return read.text in label.text and len(read.text) >= MIN_COVERAGE * len(label.text)
 
 
 def score(labels: list[LabeledQuestion], checked: Checked) -> Score:
-    """The extraction against the labels. Moves unchanged from `ingest/ballot_eval.py`."""
-    raise NotImplementedError
+    """The extraction against the labels."""
+    result = Score(expected=len(labels))
+    unmatched = list(checked.accepted)
+    for label in labels:
+        read = next((r for r in unmatched if _same_question(label, r)), None)
+        if read is None:
+            result.missing.append(collapse(label.text)[:50])
+            continue
+        unmatched.remove(read)
+        result.found += 1
+        recommendations = [
+            {"by": r.by, "yes": r.yes, "no": r.no} for r in read.recommendations
+        ]
+        for name, got, want in (
+            ("number", read.number, label.number),
+            ("threshold", read.threshold, label.threshold),
+            ("recommendations", recommendations, label.recommendations),
+        ):
+            if got != want:
+                result.wrong.append(
+                    f"{collapse(label.text)[:30]}: {name} {got} != {want}"
+                )
+    result.extra = [r.text[:50] for r in unmatched]
+    return result
 
 
 @dataclass
@@ -90,7 +131,22 @@ class MatchesLabels(Evaluator[BallotInputs, Checked, list[LabeledQuestion]]):
     def evaluate(
         self, ctx: EvaluatorContext[BallotInputs, Checked, list[LabeledQuestion]]
     ) -> dict[str, EvaluationReason]:
-        raise NotImplementedError
+        assert ctx.metadata is not None
+        result = score(ctx.metadata, ctx.output)
+        faults = {
+            "found": [f"missing: {text}" for text in result.missing],
+            "no_extra": [f"extra: {text}" for text in result.extra],
+            "fields": result.wrong,
+        }
+        return {
+            name: EvaluationReason(
+                not at_fault,
+                reason="; ".join([*at_fault, *ctx.output.discarded])
+                if at_fault
+                else None,
+            )
+            for name, at_fault in faults.items()
+        }
 
 
 BALLOT_SUITE = Suite[BallotInputs, Checked, list[LabeledQuestion]](

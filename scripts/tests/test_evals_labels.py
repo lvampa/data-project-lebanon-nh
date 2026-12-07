@@ -171,7 +171,20 @@ def test_every_gated_normalization_suite_has_enough_cases():
 
 @pytest.mark.parametrize(
     "word",
-    "male female juvenile boy girl man woman child teen elderly m f".split(),
+    [
+        "male",
+        "female",
+        "juvenile",
+        "boy",
+        "girl",
+        "man",
+        "woman",
+        "child",
+        "teen",
+        "elderly",
+        "m",
+        "f",
+    ],
 )
 def test_an_incident_type_with_a_word_about_a_person_is_refused(word):
     assert incident_type_problems(f"SAMPLE {word.upper()}") == [2]

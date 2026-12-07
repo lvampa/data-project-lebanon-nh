@@ -1,0 +1,7 @@
+# The one Rust version for local builds, CI and the Airflow image's report-gen stage.
+# rustup reads this file, so `cargo` here uses it and installs it if missing.
+# To bump: change it here and in docker/Dockerfile.airflow's FROM line.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

@@ -1,20 +1,19 @@
 //! The `officials` block of `elections.json`: who holds each elected seat, from the winners of
-//! the city's races plus a hand-kept overrides file.
+//! the city's races.
 //!
 //! The sheets say who won. They do not say who is the mayor, who resigned, or who was
-//! appointed, so those come from `data/officials_overrides.json`. `check-export` compares the
-//! result with the city's council page.
+//! appointed, so the block has no roles and no appointments. The page's roster and a file of
+//! overrides for those are deferred.
 
 use chrono::{Datelike, NaiveDate, Weekday};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::elections::{Election, Race};
 
-const OVERRIDES_JSON: &str = include_str!("../data/officials_overrides.json");
 const WRITE_IN: &str = "Write-in";
 const WORDS: [(&str, i32); 3] = [("one", 1), ("two", 2), ("three", 3)];
 
-#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Body {
     #[serde(rename = "City Council")]
     CityCouncil,
@@ -30,7 +29,6 @@ pub enum Body {
 #[serde(rename_all = "kebab-case")]
 pub enum How {
     Elected,
-    Appointed,
     WriteIn,
     Vacant,
 }
@@ -56,8 +54,6 @@ pub struct Official {
     /// YYYY-MM.
     pub term_ends: Option<String>,
     pub how: How,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub since: Option<String>,
     pub race: Option<RaceLink>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
@@ -67,51 +63,6 @@ pub struct Official {
 pub struct OfficialsBlock {
     pub as_of: String,
     pub officials: Vec<Official>,
-}
-
-#[derive(Debug, Deserialize, Default)]
-pub struct Overrides {
-    #[serde(default)]
-    pub roles: Vec<RoleOverride>,
-    #[serde(default)]
-    pub departures: Vec<Departure>,
-    #[serde(default)]
-    pub appointments: Vec<Appointment>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct RoleOverride {
-    pub body: Body,
-    pub holder: String,
-    pub role: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Departure {
-    pub body: Body,
-    pub holder: String,
-    /// YYYY-MM-DD.
-    pub on: String,
-    pub note: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Appointment {
-    pub body: Body,
-    /// The seat, when the appointment does not replace a departed holder.
-    pub seat: Option<String>,
-    pub holder: String,
-    /// The departed holder whose seat this fills.
-    pub replaces: Option<String>,
-    /// YYYY-MM.
-    pub since: Option<String>,
-    /// YYYY-MM. Left out to keep the seat's own term end.
-    pub term_ends: Option<String>,
-    pub note: Option<String>,
-}
-
-pub fn checked_in_overrides() -> serde_json::Result<Overrides> {
-    serde_json::from_str(OVERRIDES_JSON)
 }
 
 /// The body and seat an office spelling stands for. The sheets spell the same office many
@@ -128,7 +79,7 @@ pub fn classify(office: &str) -> Option<(Body, String)> {
     if compact.contains("librarybo") && compact.contains("trustee") {
         return Some((Body::Library, "Trustee".to_string()));
     }
-    if compact == "schoolboard" {
+    if compact.starts_with("schoolboard") {
         return Some((Body::SchoolBoard, "Member".to_string()));
     }
     if compact.contains("executive") {
@@ -182,7 +133,8 @@ pub fn term_end(date: NaiveDate, years: i32) -> String {
     format!("{:04}-{:02}", date.year() + years, date.month())
 }
 
-/// A term ends at the city election in its last month, the second Tuesday of March.
+/// A term ends at the city election in its last month, the second Tuesday of March. The seat
+/// is kept through election day, since the results are not in the database yet.
 fn term_has_ended(term_ends: &str, as_of: NaiveDate) -> bool {
     let (Some(year), Some(month)) = (
         term_ends.get(..4).and_then(|y| y.parse::<i32>().ok()),
@@ -191,7 +143,7 @@ fn term_has_ended(term_ends: &str, as_of: NaiveDate) -> bool {
         return true;
     };
     NaiveDate::from_weekday_of_month_opt(year, month, Weekday::Tue, 2)
-        .is_none_or(|election_day| as_of >= election_day)
+        .is_none_or(|election_day| as_of > election_day)
 }
 
 #[derive(Debug, PartialEq)]
@@ -269,28 +221,8 @@ fn holder_name(candidate: &str) -> String {
     stripped.trim().to_string()
 }
 
-/// Two spellings of a name are the same person when the first letter of the first name and the
-/// last name agree: "Devin R. Wilkie" and "Devin Wilkie", "Doug" and "Douglas".
-pub fn same_person(a: &str, b: &str) -> bool {
-    fn key(name: &str) -> Option<(char, String)> {
-        let words: Vec<String> = name
-            .split_whitespace()
-            .map(|w| w.chars().filter(|c| c.is_alphabetic()).collect::<String>())
-            .map(|w| w.to_lowercase())
-            .filter(|w| !w.is_empty())
-            .collect();
-        Some((words.first()?.chars().next()?, words.last()?.clone()))
-    }
-    matches!((key(a), key(b)), (Some(x), Some(y)) if x == y)
-}
-
-pub fn build(
-    elections: &[Election],
-    overrides: &Overrides,
-    as_of: NaiveDate,
-) -> (OfficialsBlock, Vec<String>) {
+pub fn build(elections: &[Election], as_of: NaiveDate) -> OfficialsBlock {
     let mut officials = elected_officials(elections, as_of);
-    let warnings = apply_overrides(&mut officials, overrides);
     officials.sort_by(|a, b| {
         (a.body, seat_order(&a.seat), &a.seat, &a.holder).cmp(&(
             b.body,
@@ -299,13 +231,10 @@ pub fn build(
             &b.holder,
         ))
     });
-    (
-        OfficialsBlock {
-            as_of: as_of.to_string(),
-            officials,
-        },
-        warnings,
-    )
+    OfficialsBlock {
+        as_of: as_of.to_string(),
+        officials,
+    }
 }
 
 fn seat_order(seat: &str) -> u8 {
@@ -351,7 +280,6 @@ fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> 
                     role: None,
                     term_ends: Some(term_ends.clone()),
                     how: How::Elected,
-                    since: None,
                     race: Some(link(&summary)),
                     note: None,
                 });
@@ -377,7 +305,6 @@ fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> 
                     role: None,
                     term_ends: Some(term_ends.clone()),
                     how,
-                    since: None,
                     race: Some(link(&summary)),
                     note: note.map(str::to_string),
                 });
@@ -385,101 +312,6 @@ fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> 
         }
     }
     found
-}
-
-/// Roles, departures and appointments from the file. An override that matches nobody is a
-/// warning and changes nothing.
-fn apply_overrides(officials: &mut Vec<Official>, overrides: &Overrides) -> Vec<String> {
-    let mut warnings = Vec::new();
-    for role in &overrides.roles {
-        let body = role.body;
-        match officials
-            .iter_mut()
-            .find(|o| o.body == body && holds(o, &role.holder))
-        {
-            Some(official) => official.role = Some(role.role.clone()),
-            None => warnings.push(format!("role override matches no holder: {}", role.holder)),
-        }
-    }
-    for departure in &overrides.departures {
-        let body = departure.body;
-        let Some(at) = officials
-            .iter()
-            .position(|o| o.body == body && holds(o, &departure.holder))
-        else {
-            warnings.push(format!("departure matches no holder: {}", departure.holder));
-            continue;
-        };
-        let replacement = overrides.appointments.iter().find(|a| {
-            a.body == body
-                && a.replaces
-                    .as_deref()
-                    .is_some_and(|name| same_person(name, &departure.holder))
-        });
-        let left = &officials[at];
-        officials[at] = match replacement {
-            Some(appointment) => Official {
-                body,
-                seat: left.seat.clone(),
-                holder: Some(appointment.holder.clone()),
-                role: None,
-                term_ends: appointment
-                    .term_ends
-                    .clone()
-                    .or_else(|| left.term_ends.clone()),
-                how: How::Appointed,
-                since: appointment.since.clone(),
-                race: None,
-                note: appointment.note.clone(),
-            },
-            None => Official {
-                body,
-                seat: left.seat.clone(),
-                holder: None,
-                role: None,
-                term_ends: left.term_ends.clone(),
-                how: How::Vacant,
-                since: departure.on.get(..7).map(str::to_string),
-                race: None,
-                note: departure.note.clone(),
-            },
-        };
-    }
-    for appointment in &overrides.appointments {
-        let filled = appointment.replaces.is_some()
-            && officials.iter().any(|o| {
-                o.how == How::Appointed && o.holder.as_deref() == Some(&appointment.holder)
-            });
-        if filled {
-            continue;
-        }
-        let Some(seat) = &appointment.seat else {
-            warnings.push(format!(
-                "appointment replaces nobody and names no seat: {}",
-                appointment.holder
-            ));
-            continue;
-        };
-        officials.push(Official {
-            body: appointment.body,
-            seat: seat.clone(),
-            holder: Some(appointment.holder.clone()),
-            role: None,
-            term_ends: appointment.term_ends.clone(),
-            how: How::Appointed,
-            since: appointment.since.clone(),
-            race: None,
-            note: appointment.note.clone(),
-        });
-    }
-    warnings
-}
-
-fn holds(official: &Official, name: &str) -> bool {
-    official
-        .holder
-        .as_deref()
-        .is_some_and(|holder| same_person(holder, name))
 }
 
 #[cfg(test)]
@@ -647,9 +479,8 @@ mod tests {
             )],
         )];
 
-        let (block, warnings) = build(&elections, &Overrides::default(), day("2026-12-07"));
+        let block = build(&elections, day("2026-12-07"));
 
-        assert!(warnings.is_empty());
         let official = &block.officials[0];
         assert_eq!(official.holder.as_deref(), Some("Ada Example"));
         assert_eq!(official.term_ends.as_deref(), Some("2028-03"));
@@ -662,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn a_term_that_ended_is_not_listed_and_one_ending_this_march_is_until_election_day() {
+    fn a_term_that_ended_is_not_listed_and_one_ending_this_march_is_kept_through_election_day() {
         let elections = vec![election(
             "2025-03-11",
             vec![race(
@@ -673,8 +504,8 @@ mod tests {
             )],
         )];
 
-        let before = build(&elections, &Overrides::default(), day("2027-03-01")).0;
-        let after = build(&elections, &Overrides::default(), day("2027-03-09")).0;
+        let before = build(&elections, day("2027-03-01"));
+        let after = build(&elections, day("2027-03-10"));
 
         assert_eq!(before.officials.len(), 1);
         assert!(after.officials.is_empty());
@@ -692,12 +523,7 @@ mod tests {
             )],
         )];
 
-        assert!(
-            build(&elections, &Overrides::default(), day("2026-12-07"))
-                .0
-                .officials
-                .is_empty()
-        );
+        assert!(build(&elections, day("2026-12-07")).officials.is_empty());
     }
 
     #[test]
@@ -715,9 +541,7 @@ mod tests {
             vec![council("Ada Example"), council("Bo Sample")],
         )];
 
-        let officials = build(&elections, &Overrides::default(), day("2026-12-07"))
-            .0
-            .officials;
+        let officials = build(&elections, day("2026-12-07")).officials;
 
         let positions: Vec<(Option<&str>, Option<usize>)> = officials
             .iter()
@@ -747,9 +571,7 @@ mod tests {
             ],
         )];
 
-        let officials = build(&elections, &Overrides::default(), day("2026-12-07"))
-            .0
-            .officials;
+        let officials = build(&elections, day("2026-12-07")).officials;
 
         assert_eq!(officials[0].how, How::WriteIn);
         assert_eq!(officials[0].holder, None);
@@ -768,15 +590,9 @@ mod tests {
             )],
         )];
 
-        let officials = build(&elections, &Overrides::default(), day("2026-12-07"))
-            .0
-            .officials;
+        let officials = build(&elections, day("2026-12-07")).officials;
 
         assert_eq!(officials[0].holder.as_deref(), Some("Cy Placeholder"));
-    }
-
-    fn overrides(json: &str) -> Overrides {
-        serde_json::from_str(json).unwrap()
     }
 
     fn council_of_two() -> Vec<Election> {
@@ -800,75 +616,8 @@ mod tests {
     }
 
     #[test]
-    fn a_role_goes_to_the_matching_holder_even_with_a_middle_initial() {
-        let o = overrides(
-            r#"{"roles":[{"body":"City Council","holder":"Ada Q. Example","role":"Mayor"}]}"#,
-        );
-
-        let officials = build(&council_of_two(), &o, day("2026-12-07")).0.officials;
-
-        assert_eq!(officials[0].role.as_deref(), Some("Mayor"));
-        assert_eq!(officials[1].role, None);
-    }
-
-    #[test]
-    fn a_departure_with_no_appointment_leaves_the_seat_vacant_since_that_month() {
-        let o = overrides(
-            r#"{"departures":[{"body":"City Council","holder":"Bo Sample","on":"2026-10-28"}]}"#,
-        );
-
-        let officials = build(&council_of_two(), &o, day("2026-12-07")).0.officials;
-
-        let seat = officials.iter().find(|o| o.seat == "Ward 2").unwrap();
-        assert_eq!(
-            (seat.how, seat.holder.clone(), seat.since.as_deref()),
-            (How::Vacant, None, Some("2026-10"))
-        );
-        assert!(seat.race.is_none());
-    }
-
-    #[test]
-    fn an_appointment_fills_the_departed_seat_and_keeps_its_term_end() {
-        let o = overrides(
-            r#"{"departures":[{"body":"City Council","holder":"Bo Sample","on":"2026-10-28"}],
-                "appointments":[{"body":"City Council","holder":"Di Stand-in","replaces":"Bo Sample","since":"2026-11"}]}"#,
-        );
-
-        let officials = build(&council_of_two(), &o, day("2026-12-07")).0.officials;
-
-        let seat = officials.iter().find(|o| o.seat == "Ward 2").unwrap();
-        assert_eq!(seat.how, How::Appointed);
-        assert_eq!(seat.holder.as_deref(), Some("Di Stand-in"));
-        assert_eq!(seat.term_ends.as_deref(), Some("2028-03"));
-        assert_eq!(officials.len(), 2);
-    }
-
-    #[test]
-    fn an_override_that_matches_nobody_warns_and_changes_nothing() {
-        let o = overrides(
-            r#"{"roles":[{"body":"City Council","holder":"Zed Nobody","role":"Mayor"}],
-                "departures":[{"body":"City Council","holder":"Zed Nobody","on":"2026-10-28"}]}"#,
-        );
-
-        let (block, warnings) = build(&council_of_two(), &o, day("2026-12-07"));
-
-        assert_eq!(warnings.len(), 2);
-        assert!(
-            block
-                .officials
-                .iter()
-                .all(|o| o.how == How::Elected && o.role.is_none())
-        );
-    }
-
-    #[test]
-    fn the_checked_in_overrides_parse() {
-        checked_in_overrides().unwrap();
-    }
-
-    #[test]
     fn the_block_writes_the_shape_the_page_reads() {
-        let (block, _) = build(&council_of_two(), &Overrides::default(), day("2026-12-07"));
+        let block = build(&council_of_two(), day("2026-12-07"));
 
         let json = serde_json::to_value(&block).unwrap();
 
@@ -876,7 +625,6 @@ mod tests {
         assert_eq!(first["body"], "City Council");
         assert_eq!(first["how"], "elected");
         assert!(first["role"].is_null());
-        assert!(first.get("since").is_none());
         assert!(first["race"].get("position").is_none());
         assert_eq!(json["as_of"], "2026-12-07");
     }

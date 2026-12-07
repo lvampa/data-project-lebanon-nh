@@ -204,12 +204,7 @@ pub async fn build(pool: &PgPool) -> Result<ElectionsFile> {
             .await?;
     let mut elections = elections_from(&sheets, &turnout, &races);
     ballots::attach(&mut elections, &ballot_rows)?;
-    let as_of = chrono::Utc::now().date_naive();
-    let (officials, warnings) =
-        officials::build(&elections, &officials::checked_in_overrides()?, as_of);
-    for warning in warnings {
-        eprintln!("warning: officials overrides: {warning}");
-    }
+    let officials = officials::build(&elections, chrono::Utc::now().date_naive());
     Ok(ElectionsFile {
         elections,
         wards: serde_json::from_str(WARDS_JSON)?,

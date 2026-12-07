@@ -120,22 +120,19 @@ It strains nothing: appointed boards stay out, as the vision leaves them undecid
   The School District moderator, clerk and treasurer are not listed.
 - **Office table.** The sheets spell an office many ways ("Councilors At-Large", "Ward 1 Sup. Of Checklist").
   One table in `tools/report-gen/src/officials.rs` maps a spelling to a body and a seat, and an office it does not know is not an official.
-- **Term.** `term_ends` is the election's year plus the years in the race's term text, in March.
-  A race with no term text gives a null `term_ends`, and the seat is not listed as current, since the end is not known.
+- **Term.** `term_ends` is the election's year plus the years in the race's term text, in the election's month.
+  A race with no term text is not listed, since the end is not known.
 - **Winners.** The rule the page's `summarizeRace` used moved into the export, so the page and the officials cannot disagree.
   The top `seats` named candidates win, except those tied with the first one out.
   The unnamed write-in row cannot win.
   A seat with no named winner is `write-in` with no holder when write-ins got votes, and `vacant` otherwise.
-- **Current.** A winner is listed while the term end is on or after the `as_of` date.
-- **Overrides.** `tools/report-gen/data/officials_overrides.json`, checked in and kept by hand, holds what no sheet says: roles (Mayor, Assistant Mayor), departures (resignations) and appointments.
-  An override that matches nobody is printed as a warning and changes nothing.
+- **Current.** A winner is listed through the election day that ends the term, the second Tuesday of March, since the new results are not in the database until after it.
 - **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
   `position` is left out for the first, so the page's "-2" anchors land.
-- **Schedule.** `sample_ballots` and `council_roster` run on Wednesdays, after `clerk_results`.
-- **Roster check.** `council_roster` scrapes the council page (www.lebanonnh.gov/337/City-Council) into `council_roster`: name, role, seat and term-end month.
-  `check-export` compares it with the officials block for City Council and fails on a different holder, role or term-end month.
-  The fix is an override, or a report to the clerk if the page is wrong.
-  Rejected: trusting the page as the source, since it has no history and no race link.
+- **Deferred.** The council page's roster (roles such as Mayor, who resigned, who was appointed), a hand-kept overrides file and a roster check in `check-export` are not built here.
+  The city council is separate work and comes back as its own feature, kept on the branch `feat/council-roster`.
+  Until then the block has no roles, appointments or resignations: `role` is null and `how` is `elected`, `write-in` or `vacant`.
+  `check-export` checks the block's shape when it is there and does not require it.
 
 ## Ballot questions
 
@@ -151,7 +148,8 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
                          election_races (questions) ─────────────┴─► report-gen ─► question fields
 ```
 
-- **Discovery.** `sample_ballots` reads the year pages, keeps links to `/DocumentCenter/View/<id>` whose text says "ballot", and tells school from city by the word "school".
+- **Discovery.** `sample_ballots` reads the year pages, keeps links to `/DocumentCenter/View/<id>` whose text says "ballot", and reads school, city (or municipal) or state from the text.
+  A ballot of another kind is a failure, never filed as a city ballot.
   The 2018 state ballot image (id 8033) is archived and has no text.
   Every download goes in the raw archive.
 - **Text.** pypdf, one text per page.
@@ -160,17 +158,26 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   There is no OCR tool in the repo, so those pages wait for a decision.
 - **Extraction.** `uv run ballot-questions` is built like `normalize`: a versioned prompt, answers stored with their provenance, reuse on the same text and prompt version, and a refusal to run when `ANTHROPIC_API_KEY` is set.
   The AI splits one document into questions, and writes a plain title and two sentences for each.
+  Wording that stops before the question's printed threshold, recommendation or effective date is discarded.
   The prompt says what is data, and the backend has no tools.
 - **Verbatim guard.** A question's `text` must be a substring of the page text, compared with whitespace collapsed.
   An answer that fails is discarded, and its question is not stored.
   The title and summary are the AI's, so only the wording is guarded.
+- **Evals.** `uv run ballot-questions --eval` scores the prompt on a small labeled set in `scripts/ingest/ballot_eval_cases/`: the 2025 and 2026 school ballots and the 2026 city questions page, public text with the candidate names left out.
+  Each label has the number, the wording, the threshold and the board's votes.
+  A case passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
+  A prompt or model change runs it before it is used, as the vision asks.
+  Titles and summaries are prose and are not scored.
+- **Reads.** A ballot's read is recorded with the text and prompt it was read on, so a ballot with no questions is not asked again until its text or the prompt changes, or `--redo`.
+  A read that finds fewer questions than are stored changes nothing, so a bad run cannot shrink what is published.
 - **No review gate.** Titles and summaries publish labeled as AI-written and unverified, and only beside the original wording.
   The export drops them when the question has no text.
 - **Fields.** Rules first, as the vision asks: code reads the threshold ("(Majority vote required)", "(3/5 vote required)") and the board's recommendation from the wording, and the AI does not.
   The AI gives `effective` and `cost` as phrases of the ballot, and a figure or phrase that is not a substring of the wording is dropped.
   `threshold_source` is `ballot` for the ballot's, and `sheet` when only the sheet's heading says.
   `source` is the ballot's URL and the page where the wording starts.
-- **Matching.** A sheet question matches a ballot question of the same year and body by number when the sheet's heading has one ("ARTICLE 2" is 2), and by order among the rest when both sides have the same count.
+- **Matching.** A sheet question matches a ballot question of the same year and body by number when the sheet's heading has one ("ARTICLE 2" is 2) and its words are in the wording, and by order among the rest when both sides have the same count and the heading's words are in the wording.
+  A year and body with two ballots match nothing.
   Anything else stays unmatched and shows no wording.
   Questions are not matched by guessing.
 - **State questions.** A question on a state general election's sheet is `body: "state"`.

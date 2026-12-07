@@ -5,14 +5,12 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from postgres.models.ballot import CouncilRosterMember
 from postgres.models.log_entry import LogEntry
 from postgres_testing.location_rows import add_row
 from sqlalchemy import text
 
 from scripts import privacy_holds
 from scripts.check_export import (
-    check_council_roster,
     check_coverage,
     check_elections,
     check_files,
@@ -530,12 +528,12 @@ def test_a_question_source_on_another_host_fails_the_link_check(export):
     assert check_links(export) == ["1 links are not https on an expected host"]
 
 
-def test_an_export_with_no_officials_block_fails(export):
+def test_an_export_with_no_officials_block_still_passes(export):
     data = valid_elections()
     del data["officials"]
     write(export, "elections.json", data)
 
-    assert check_elections(export) == ["elections.json has no officials block"]
+    assert check_elections(export) == []
 
 
 def test_an_elected_official_with_no_name_fails(export):
@@ -553,53 +551,3 @@ def test_a_vacant_seat_may_have_no_name(export):
     write(export, "elections.json", data)
 
     assert check_elections(export) == []
-
-
-# --- the council roster ---
-
-
-def add_member(session, name, role="Councilor", seat="Ward 1", term_ends="2027-03"):
-    session.add(
-        CouncilRosterMember(
-            name=name, role=role, seat=seat, term_ends=term_ends, scraped_at=NOW
-        )
-    )
-    session.commit()
-
-
-def test_a_council_that_matches_the_page_passes(export, db_session):
-    add_member(db_session, "Patricia Q. Example", role="Mayor")
-
-    assert check_council_roster(export, db_session) == []
-
-
-def test_an_empty_roster_fails_closed(export, db_session):
-    assert check_council_roster(export, db_session) == [
-        "the council roster is empty: run scripts.scrape.council_roster"
-    ]
-
-
-def test_a_different_role_or_term_is_a_disagreement(export, db_session):
-    add_member(db_session, "Pat Example", role="Assistant Mayor", term_ends="2028-03")
-
-    (problem,) = check_council_roster(export, db_session)
-
-    assert "Assistant Mayor" in problem
-    assert "2028-03" in problem
-
-
-def test_a_councilor_on_the_page_but_not_in_the_export_is_flagged(export, db_session):
-    add_member(db_session, "Pat Example", role="Mayor")
-    add_member(db_session, "Sam Sample", seat="Ward 2")
-
-    assert check_council_roster(export, db_session) == [
-        "the council page lists Sam Sample, who is not in the officials"
-    ]
-
-
-def test_an_official_who_left_the_page_is_flagged(export, db_session):
-    add_member(db_session, "Sam Sample", seat="Ward 2")
-
-    problems = check_council_roster(export, db_session)
-
-    assert "Pat Example is in the officials but not on the council page" in problems

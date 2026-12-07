@@ -1,0 +1,71 @@
+{
+ "name": "2025-school",
+ "body": "school",
+ "election_year": 2025,
+ "pages": [
+  "123 45678 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32\nSCHOOL BOARD\nMEMBERS\nThree Year Term\nVote for not more than three\nKERRY O’HARA\nSCHOOL DISTRICT CLERK\nOne Year Term\nVote for not more than one\nSCHOOL DISTRICT\nTREASURER\nOne Year Term\nVote for not more than oneDIANNE ESTES\nSCHOOL DISTRICT \nMODERATOR\nOne Year Term\nVote for not more than one\nARTICLES\nArticle 02 Operating Budget\nTo see if the School District will raise and appropriate as an operating budget, not including appropriations by \nspecial warrant articles and other appropriations voted separately, the amounts set forth on the budget posted\nwith the warrant or as amended by vote of the first session, for the purposes set forth therein, totaling $55,499,747.\nShould this article be defeated, the default budget shall be $55,148,353, which is the same as last year, with \ncertain adjustments required by previous action of the Lebanon School District or by law; or the governing body\nmay hold one special meeting, in accordance with RSA 40:13, X and XVI, to take up the issue of a revised \noperating budget only.\n(Majority Vote Required)\nThe School Board recommends this Article by a vote of 9 (yes) and 0 (no)\nYES\nNO\nArticle 03 Lebanon Education Association Collective Bargaining Agreement\nTo see if the school district will vote to approve the cost items included in the collective bargaining agreement\nreached between the Lebanon School Board and the Lebanon Education Association which calls for the \nfollowing increases in salaries and benefits at the current staffing level:                                                                                                                                                                                      \nFiscal Year Estimated Increase      \n2026 $1,017,678\n2027 $   891,066\n2028 $   885,208\nand further to raise and appropriate $1,017,678 for the current fiscal year, such sum representing the additional\ncosts attributable to the increase in salaries and benefits required by the new agreement over those that would\nbe paid at current staffing levels. \nThe School Board recommends this Article by a vote of 9 (yes) and 0 (no)\n(Majority Vote Required)\nYES\nNO\nVOTE BOTH SIDES OF BALLOT\nINSTRUCTIONS TO VOTERS\nA. TO VOTE, completely fill in the OVAL to the RIGHT of your choice(s) like this:\nB. Follow directions as to the number of candidates to be marked for each office.\nC. To vote for a person whose name is not printed on the ballot, write the candidate’s name on\nthe line provided and completely fill in the OVAL.\nABSENTEE\nOFFICIAL BALLOT\nSCHOOL ELECTION\nLEBANON, NEW HAMPSHIRE\nMARCH 11, 2025\nArticle 1: Election of Officials\nTo elect 3 members of the School Board each for a 3-year term.  To elect a School District Clerk, a School \nDistrict Treasurer, and a School District Moderator, each for a 1-year term.\nSAMPLE",
+  "YES\nNO\nARTICLES CONTINUED\nArticle 04 Special Meeting for Defeated/Amended Collective Bargaining Agreement\nShall the school district, if Warrant Article #03 is defeated, authorize the governing body to call one special \nmeeting, at its option, to address Warrant Article #03 cost items only?\n(Majority Vote Required)\nThe School Board recommends this Article by a vote of 9 (yes) and 0 (no)\nYES\nNO\nArticle 05 Appropriation to the Lebanon School District Special Education Expendable Trust Fund\nTo see if the school district will vote to raise and appropriate the sum of $250,000 to be added to the Lebanon\nSchool District Special Education Expendable Trust Fund previously established. This sum to come from \nJune 30 fund balance available for transfer on July 1 in excess of $1,000,000 (The first $1,000,000 of the June\n30 Unassigned Fund Balance will be used to reduce the school tax rate in 2025). No amount to be raised from\ntaxation. \n(Majority Vote Required)\nThe School Board recommends this Article by a vote of 9 (yes) and 0 (no)\nYES\nNO\nArticle 06 Appropriation to the Lebanon School District Construction and Renovations Capital Reserve\nFund\nTo see if the School District will vote to raise and appropriate the sum of $400,000 to be added to the Lebanon\nSchool District Construction and Renovations of School Buildings Capital Reserve Fund previously established.\nThis sum to come from the June 30 fund balance available for transfer on July 1 in excess of $1,000,000. (The\nfirst $1,000,000 of the June 30 Unassigned Fund Balance will be used to reduce the school tax rate in 2025.)  No\namount to be raised from taxation. \n(Majority Vote Required)\nThe School Board Recommends this Article by a vote of 9 (yes) and 0 (no)\nVOTE BOTH SIDES OF BALLOT\n123 45678 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32\nSAMPLE"
+ ],
+ "questions": [
+  {
+   "number": 2,
+   "text": "Article 02 Operating Budget To see if the School District will raise and appropriate as an operating budget, not including appropriations by special warrant articles and other appropriations voted separately, the amounts set forth on the budget posted with the warrant or as amended by vote of the first session, for the purposes set forth therein, totaling $55,499,747. Should this article be defeated, the default budget shall be $55,148,353, which is the same as last year, with certain adjustments required by previous action of the Lebanon School District or by law; or the governing body may hold one special meeting, in accordance with RSA 40:13, X and XVI, to take up the issue of a revised operating budget only. (Majority Vote Required) The School Board recommends this Article by a vote of 9 (yes) and 0 (no)",
+   "threshold": 0.5,
+   "recommendations": [
+    {
+     "by": "School Board",
+     "yes": 9,
+     "no": 0
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "text": "Article 03 Lebanon Education Association Collective Bargaining Agreement To see if the school district will vote to approve the cost items included in the collective bargaining agreement reached between the Lebanon School Board and the Lebanon Education Association which calls for the following increases in salaries and benefits at the current staffing level: Fiscal Year Estimated Increase 2026 $1,017,678 2027 $ 891,066 2028 $ 885,208 and further to raise and appropriate $1,017,678 for the current fiscal year, such sum representing the additional costs attributable to the increase in salaries and benefits required by the new agreement over those that would be paid at current staffing levels. The School Board recommends this Article by a vote of 9 (yes) and 0 (no) (Majority Vote Required)",
+   "threshold": 0.5,
+   "recommendations": [
+    {
+     "by": "School Board",
+     "yes": 9,
+     "no": 0
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "text": "Article 04 Special Meeting for Defeated/Amended Collective Bargaining Agreement Shall the school district, if Warrant Article #03 is defeated, authorize the governing body to call one special meeting, at its option, to address Warrant Article #03 cost items only? (Majority Vote Required) The School Board recommends this Article by a vote of 9 (yes) and 0 (no)",
+   "threshold": 0.5,
+   "recommendations": [
+    {
+     "by": "School Board",
+     "yes": 9,
+     "no": 0
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "text": "Article 05 Appropriation to the Lebanon School District Special Education Expendable Trust Fund To see if the school district will vote to raise and appropriate the sum of $250,000 to be added to the Lebanon School District Special Education Expendable Trust Fund previously established. This sum to come from June 30 fund balance available for transfer on July 1 in excess of $1,000,000 (The first $1,000,000 of the June 30 Unassigned Fund Balance will be used to reduce the school tax rate in 2025). No amount to be raised from taxation. (Majority Vote Required) The School Board recommends this Article by a vote of 9 (yes) and 0 (no)",
+   "threshold": 0.5,
+   "recommendations": [
+    {
+     "by": "School Board",
+     "yes": 9,
+     "no": 0
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "text": "Article 06 Appropriation to the Lebanon School District Construction and Renovations Capital Reserve Fund To see if the School District will vote to raise and appropriate the sum of $400,000 to be added to the Lebanon School District Construction and Renovations of School Buildings Capital Reserve Fund previously established. This sum to come from the June 30 fund balance available for transfer on July 1 in excess of $1,000,000. (The first $1,000,000 of the June 30 Unassigned Fund Balance will be used to reduce the school tax rate in 2025.) No amount to be raised from taxation. (Majority Vote Required) The School Board Recommends this Article by a vote of 9 (yes) and 0 (no)",
+   "threshold": 0.5,
+   "recommendations": [
+    {
+     "by": "School Board",
+     "yes": 9,
+     "no": 0
+    }
+   ]
+  }
+ ]
+}

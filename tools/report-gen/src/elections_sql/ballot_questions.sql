@@ -2,6 +2,7 @@
 -- against the ballot's text when it is stored, and the title and summary are AI-written.
 -- recommendations is cast to text so the export reads it with serde_json.
 SELECT
+    d.id AS document_id,
     d.election_year,
     d.body,
     d.source_url,
@@ -18,4 +19,4 @@ SELECT
     q.recommendations::text AS recommendations
 FROM ballot_questions q
 JOIN ballot_documents d ON d.id = q.document_id
-ORDER BY d.election_year, d.body, q.ordinal
+ORDER BY d.election_year, d.body, d.id, q.ordinal

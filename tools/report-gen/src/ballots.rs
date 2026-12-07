@@ -3,7 +3,8 @@
 //! The sheets have the votes and the ballots have the wording, and nothing joins them but the
 //! election's year, the body (city or school) and the question's place. A question is matched
 //! by number when the sheet's heading has one ("ARTICLE 2") and the ballot's wording starts
-//! with the same words, and by order among those left when both sides have the same count.
+//! with the same words, and by order among those left when both sides have the same count and
+//! the heading's words are in the wording.
 //! Anything else stays unmatched and publishes with no wording. It is never guessed.
 
 use anyhow::Result;
@@ -15,6 +16,7 @@ const HEADING_CHARACTERS: usize = 120;
 
 #[derive(Debug, sqlx::FromRow, Clone)]
 pub struct BallotRow {
+    pub document_id: i32,
     pub election_year: i32,
     pub body: String,
     pub source_url: String,
@@ -41,6 +43,13 @@ pub fn attach(elections: &mut [Election], ballots: &[BallotRow]) -> Result<()> {
                 .iter()
                 .filter(|b| b.election_year == year && b.body == body)
                 .collect();
+            // Two ballots for one year and body cannot be told apart by order.
+            if candidates
+                .iter()
+                .any(|b| b.document_id != candidates[0].document_id)
+            {
+                continue;
+            }
             let at: Vec<usize> = election
                 .questions
                 .iter()
@@ -82,7 +91,11 @@ fn match_questions(names: &[&str], ballots: &[&BallotRow]) -> Vec<(usize, usize)
     let loose_ballot: Vec<usize> = (0..ballots.len()).filter(|i| !taken[*i]).collect();
     if loose_sheet.len() == loose_ballot.len() {
         for (at, i) in loose_sheet.into_iter().zip(loose_ballot) {
-            matched[at] = Some(i);
+            // The order only pairs them when the heading's words are in the wording too, so
+            // a reordered ballot leaves its questions unmatched, not mismatched.
+            if heading_words_match(names[at], &ballots[i].text) {
+                matched[at] = Some(i);
+            }
         }
     }
     matched
@@ -157,6 +170,7 @@ mod tests {
 
     fn ballot(number: Option<i32>, text: &str) -> BallotRow {
         BallotRow {
+            document_id: 1,
             election_year: 2026,
             body: "school".to_string(),
             source_url: "https://www.lebanonnh.gov/DocumentCenter/View/1".to_string(),
@@ -256,6 +270,37 @@ mod tests {
         let questions = &elections[0].questions;
         assert!(questions[0].text.as_deref().unwrap().contains("Charter"));
         assert!(questions[1].text.as_deref().unwrap().contains("Keno"));
+    }
+
+    #[test]
+    fn two_ballots_for_one_year_and_body_match_nothing() {
+        let mut elections = vec![city_election(vec![question("ARTICLE 2", "school")])];
+        let first = ballot(Some(2), "Article 02 Budget");
+        let second = BallotRow {
+            document_id: 2,
+            ..ballot(Some(2), "Article 02 Budget")
+        };
+
+        attach(&mut elections, &[first, second]).unwrap();
+
+        assert_eq!(elections[0].questions[0].text, None);
+    }
+
+    #[test]
+    fn a_reordered_ballot_leaves_the_questions_unmatched() {
+        let mut elections = vec![city_election(vec![
+            question("Charter Amendment", "city"),
+            question("Zoning Amendment #1", "city"),
+        ])];
+        let mut zoning = ballot(None, "ZONING ARTICLE Amendment #1 Are you in favor");
+        zoning.body = "city".to_string();
+        let mut charter = ballot(None, "Proposed Charter Amendment");
+        charter.body = "city".to_string();
+
+        // The ballot lists the zoning article first, so order would pair them crosswise.
+        attach(&mut elections, &[zoning, charter]).unwrap();
+
+        assert!(elections[0].questions.iter().all(|q| q.text.is_none()));
     }
 
     #[test]

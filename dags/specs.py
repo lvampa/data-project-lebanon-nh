@@ -179,15 +179,6 @@ SPECS = [
         tags=("elections",),
     ),
     DagSpec(
-        dag_id="council_roster",
-        # The council page changes on a resignation or an appointment, and check-export
-        # compares it with the officials block.
-        schedule="45 7 * * 3",  # 7:45am every Wednesday
-        command="python -m scripts.scrape.council_roster",
-        timeout=timedelta(minutes=10),
-        tags=("elections",),
-    ),
-    DagSpec(
         dag_id="publish_data",
         # By hand: the location normalization and geocoding it depends on run outside the
         # police-log chain, so no clock time is right. The script refuses an old prompt.

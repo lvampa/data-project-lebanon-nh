@@ -198,6 +198,50 @@ def test_ballot_questions_come_out_by_year_body_and_order(db_session):
     assert '"yes": 9' in result[0]["recommendations"]
 
 
+def test_each_ballots_questions_stay_together(db_session):
+    def add(url: str, *ordinals: int) -> None:
+        document = BallotDocument(
+            election_year=2025,
+            body="city",
+            source_url=url,
+            label="City Ballot",
+            pages=["x"],
+            content_hash="h",
+            scraped_at=NOW,
+        )
+        db_session.add(document)
+        db_session.flush()
+        db_session.add_all(
+            BallotQuestion(
+                document_id=document.id,
+                ordinal=n,
+                text=f"{url} {n}",
+                ai_title="T",
+                ai_summary="S.",
+                text_hash="t",
+                prompt_version="p",
+                ai_backend="fake",
+                model="m",
+                extracted_at=NOW,
+            )
+            for n in ordinals
+        )
+        db_session.flush()
+
+    add("https://x/a", 1, 2)
+    add("https://x/b", 1, 2)
+
+    result = rows(db_session, "ballot_questions.sql")
+
+    assert [r["text"] for r in result] == [
+        "https://x/a 1",
+        "https://x/a 2",
+        "https://x/b 1",
+        "https://x/b 2",
+    ]
+    assert len({r["document_id"] for r in result}) == 2
+
+
 def estimate(
     geoid: str, name: str, year: int, population: int, vintage: int, base: int
 ):

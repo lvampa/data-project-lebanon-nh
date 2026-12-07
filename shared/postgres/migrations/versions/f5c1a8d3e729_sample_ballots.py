@@ -1,4 +1,4 @@
-"""add sample ballots, the questions read from them, and the council roster
+"""add sample ballots and the questions read from them
 
 Revision ID: f5c1a8d3e729
 Revises: e4b9c2d7a815
@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("pages", postgresql.JSONB(), nullable=False),
         sa.Column("content_hash", sa.Text(), nullable=False),
         sa.Column("scraped_at", sa.DateTime(), nullable=False),
+        sa.Column("read_hash", sa.Text()),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("source_url"),
         sa.CheckConstraint(
@@ -63,20 +64,8 @@ def upgrade() -> None:
             "document_id", "ordinal", name="uq_ballot_question_ordinal"
         ),
     )
-    op.create_table(
-        "council_roster",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("role", sa.Text(), nullable=False),
-        sa.Column("seat", sa.Text(), nullable=False),
-        sa.Column("term_ends", sa.Text(), nullable=False),
-        sa.Column("scraped_at", sa.DateTime(), nullable=False),
-        sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("name"),
-    )
 
 
 def downgrade() -> None:
-    op.drop_table("council_roster")
     op.drop_table("ballot_questions")
     op.drop_table("ballot_documents")

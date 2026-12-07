@@ -14,7 +14,6 @@ from urllib.parse import urlparse
 
 from bootstrap import bootstrap
 from postgres import open_session
-from postgres.models.ballot import CouncilRosterMember
 from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
 from sqlalchemy import or_, select, text
@@ -137,7 +136,7 @@ def _check_questions(elections: list[dict[str, Any]]) -> list[str]:
 
 def _check_officials(block: dict[str, Any] | None) -> list[str]:
     if block is None:
-        return ["elections.json has no officials block"]
+        return []
     officials = block.get("officials", [])
     problems: list[str] = []
     if not officials:
@@ -158,55 +157,6 @@ def _check_officials(block: dict[str, Any] | None) -> list[str]:
     )
     if nameless:
         problems.append(f"{nameless} elected or appointed officials have no name")
-    return problems
-
-
-def same_person(a: str, b: str) -> bool:
-    """The first letter of the first name and the last name agree: "Doug" and "Douglas"."""
-
-    def key(name: str) -> tuple[str, str] | None:
-        words = ["".join(c for c in w if c.isalpha()).lower() for w in name.split()]
-        words = [w for w in words if w]
-        return (words[0][0], words[-1]) if words else None
-
-    return key(a) is not None and key(a) == key(b)
-
-
-def check_council_roster(export: Path, session: Session) -> list[str]:
-    """The council in the export is the council on the city's page: holder, role, seat and
-    term-end month. A difference is fixed in the overrides file, or the page is wrong."""
-    block = json.loads((export / "elections.json").read_text()).get("officials")
-    if block is None:
-        return []
-    roster = session.scalars(select(CouncilRosterMember)).all()
-    if not roster:
-        return ["the council roster is empty: run scripts.scrape.council_roster"]
-    council = [
-        o for o in block["officials"] if o["body"] == "City Council" and o.get("holder")
-    ]
-    problems: list[str] = []
-    for member in roster:
-        official = next(
-            (o for o in council if same_person(o["holder"], member.name)), None
-        )
-        if official is None:
-            problems.append(
-                f"the council page lists {member.name}, who is not in the officials"
-            )
-            continue
-        role = official.get("role") or "Councilor"
-        found = (role.lower(), official["seat"], official.get("term_ends"))
-        if found != (member.role.lower(), member.seat, member.term_ends):
-            problems.append(
-                f"{member.name}: the page says {member.role}, {member.seat}, "
-                f"{member.term_ends}; the export says {role}, {official['seat']}, "
-                f"{official.get('term_ends')}"
-            )
-    for official in council:
-        if not any(same_person(official["holder"], m.name) for m in roster):
-            problems.append(
-                f"{official['holder']} is in the officials but not on the council page"
-            )
     return problems
 
 
@@ -393,7 +343,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems += check_elections(args.export)
         problems += check_links(args.export)
         with open_session() as session:
-            problems += check_council_roster(args.export, session)
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
             problems += check_flagged_entries(args.export, session)

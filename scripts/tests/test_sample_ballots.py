@@ -76,7 +76,9 @@ class FakeSite:
 
 
 def test_a_year_page_gives_each_ballot_once_with_its_body():
-    links = ballot_links(YEAR_PAGE)
+    links, unknown = ballot_links(YEAR_PAGE)
+
+    assert unknown == []
 
     assert [(link.election_year, link.body, link.url) for link in links] == [
         (2025, "city", f"{SITE}/DocumentCenter/View/23053"),
@@ -85,7 +87,7 @@ def test_a_year_page_gives_each_ballot_once_with_its_body():
 
 
 def test_a_page_that_is_not_a_year_page_gives_no_ballots():
-    assert ballot_links(OTHER_PAGE) == []
+    assert ballot_links(OTHER_PAGE) == ([], [])
 
 
 def test_pages_with_no_text_layer_are_numbered_from_one():
@@ -135,3 +137,37 @@ def test_main_exits_1_when_a_source_failed(monkeypatch):
     monkeypatch.setattr(sample_ballots, "advisory_lock", acquired)
 
     assert sample_ballots.main() == 1
+
+
+def test_a_ballot_of_an_unknown_kind_is_set_aside_not_filed_as_city():
+    page = (
+        "<html><head><title>2025 Election Results | Lebanon, NH</title></head><body>"
+        '<a href="/DocumentCenter/View/1">Absentee Ballot</a>'
+        '<a href="/DocumentCenter/View/2">State Ballot</a>'
+        '<a href="/DocumentCenter/View/3">Municipal Ballot</a></body></html>'
+    )
+
+    links, unknown = ballot_links(page)
+
+    assert [(link.body, link.url.rsplit("/", 1)[1]) for link in links] == [
+        ("state", "2"),
+        ("city", "3"),
+    ]
+    assert unknown == [f"{SITE}/DocumentCenter/View/1"]
+
+
+def test_an_unknown_ballot_fails_the_run(db_session):
+    page = YEAR_PAGE.replace("School Ballot", "Absentee Ballot")
+    site = FakeSite({f"{SITE}/DocumentCenter/View/23053": pdf("Same")})
+    original = site._handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if str(request.url).endswith("/1925"):
+            return httpx.Response(200, text=page)
+        return original(request)
+
+    site._handle = handle  # type: ignore[method-assign]
+
+    counts = run(site.client(), MagicMock())
+
+    assert f"{SITE}/DocumentCenter/View/23054" in counts.failed

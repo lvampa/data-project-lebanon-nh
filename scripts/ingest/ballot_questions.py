@@ -3,6 +3,7 @@
 Run from the repo root, with Postgres and MongoDB up and `claude` logged in:
 
     uv run ballot-questions [--year 2026] [--redo]
+    uv run ballot-questions --eval
 
 One AI call reads one ballot document and returns its questions, each with the ballot's
 own wording, a plain title and a two-sentence summary. Rules settle what they can: the
@@ -30,7 +31,7 @@ from postgres import get_engine, open_session, utc_now
 from postgres.lock import NORMALIZE, advisory_lock
 from postgres.models.ballot import BallotDocument, BallotQuestion
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from scripts.normalize.backends import (
@@ -167,9 +168,18 @@ _SHARES = {
 }
 
 
+_FRACTION_MAJORITY = re.compile(
+    r"(?P<kind>3/5|three-fifths|2/3|two-thirds)\s+(?:\w+\s+){0,2}?majority",
+    re.IGNORECASE,
+)
+
+
 def threshold_of(text: str) -> float | None:
-    """The share of yes votes the ballot says it needs, or None when it does not say."""
-    printed = _REQUIRED.search(text)
+    """The share of yes votes the ballot says it needs, or None when it does not say.
+
+    "Three-fifths majority of those voting" is three fifths, not a simple majority.
+    """
+    printed = _REQUIRED.search(text) or _FRACTION_MAJORITY.search(text)
     if printed:
         return _SHARES[printed["kind"].lower()]
     return 0.5 if _SIMPLE_MAJORITY.search(text) else None
@@ -206,6 +216,8 @@ def check_answer(answer: dict[str, Any], pages: Sequence[str]) -> Checked:
             discarded.append(f"wording not on the ballot: {text[:40]!r}")
         elif text in seen:
             continue
+        elif _stops_early(document, start + len(text)):
+            discarded.append(f"wording stops before the end: {text[:40]!r}")
         elif (
             len(item.ai_title) > MAX_TITLE_CHARACTERS
             or len(item.ai_summary) > MAX_SUMMARY_CHARACTERS
@@ -220,6 +232,23 @@ def check_answer(answer: dict[str, Any], pages: Sequence[str]) -> Checked:
         for ordinal, (_, item, text) in enumerate(found, start=1)
     ]
     return Checked(accepted, discarded)
+
+
+_UNFINISHED = re.compile(r"recommend|required|\bvote of\b|\beffective\b", re.IGNORECASE)
+_ANSWER_BOXES = re.compile(r"\bYES\b")
+_LOOKAHEAD_CHARACTERS = 300
+
+
+def _stops_early(document: str, end: int) -> bool:
+    """Wording cut off before a threshold, a recommendation or an effective date.
+
+    What follows a question on the ballot, up to its YES box, is empty or a page's furniture.
+    If it still says "required" or "recommends", the wording was cut short.
+    """
+    tail = document[end : end + _LOOKAHEAD_CHARACTERS]
+    boxes = _ANSWER_BOXES.search(tail)
+    before_boxes = tail[: boxes.start()] if boxes else tail
+    return bool(_UNFINISHED.search(before_boxes))
 
 
 def _read(
@@ -273,18 +302,14 @@ def document_hash(document: BallotDocument) -> str:
     ).hexdigest()
 
 
-def needs_reading(session: Session, document: BallotDocument, redo: bool) -> bool:
-    """A document with text whose questions are not yet on this prompt and this text."""
+def needs_reading(document: BallotDocument, redo: bool) -> bool:
+    """A document with text that has not been read on this prompt and this text.
+
+    The read is recorded on the document, so a ballot with no questions is not asked again.
+    """
     if not any(page.strip() for page in document.pages):
         return False
-    versions = set(
-        session.execute(
-            select(BallotQuestion.text_hash).where(
-                BallotQuestion.document_id == document.id
-            )
-        ).scalars()
-    )
-    return redo or versions != {document_hash(document)}
+    return redo or document.read_hash != document_hash(document)
 
 
 def store(
@@ -294,7 +319,24 @@ def store(
     backend: AiBackend,
     call_id: str | None,
 ) -> int:
-    """Replace the document's questions with the checked ones, in one transaction."""
+    """Replace the document's questions with the checked ones, in one transaction.
+
+    A read that finds none, or fewer than are stored, changes nothing: a failed run leaves
+    the data as it was. Returns the number stored, 0 when the old ones were kept.
+    """
+    stored = session.scalar(
+        select(func.count())
+        .select_from(BallotQuestion)
+        .where(BallotQuestion.document_id == document.id)
+    )
+    if len(checked.accepted) < (stored or 0) or not checked.accepted:
+        logfire.warning(
+            "kept the earlier questions: this read found {found}, {stored} are stored",
+            found=len(checked.accepted),
+            stored=stored,
+            url=document.source_url,
+        )
+        return 0
     session.execute(
         delete(BallotQuestion).where(BallotQuestion.document_id == document.id)
     )
@@ -358,7 +400,7 @@ def run(
         for document in session.scalars(query).all():
             if result.stopped:
                 break
-            if not needs_reading(session, document, redo):
+            if not needs_reading(document, redo):
                 result.skipped += 1
                 continue
             _read_document(session, backend, call_log, document, result)
@@ -415,6 +457,8 @@ def _read_document(
     for reason in checked.discarded:
         logfire.warning("question discarded", url=document.source_url, reason=reason)
     result.questions += store(session, document, checked, backend, call_id)
+    document.read_hash = document_hash(document)
+    session.commit()
 
 
 def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) -> int:
@@ -426,6 +470,8 @@ def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) ->
     except AiBackendUnavailable as exc:
         print(f"Cannot run: {exc}", file=sys.stderr)
         return 1
+    if args.eval:
+        return _eval(backend)
     with advisory_lock(get_engine(), NORMALIZE) as acquired:
         if not acquired:
             print(
@@ -445,6 +491,18 @@ def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) ->
     return 1 if result.failed and not result.documents else 0
 
 
+def _eval(backend: AiBackend) -> int:
+    from scripts.ingest import ballot_eval
+
+    try:
+        scores = ballot_eval.run_eval(backend)
+    except (AiCallFailed, AiBackendUnavailable) as exc:
+        print(f"Eval stopped: {exc}", file=sys.stderr)
+        return 1
+    print(ballot_eval.report(scores))
+    return 0 if all(score.passed for score in scores) else 1
+
+
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ballot-questions",
@@ -452,6 +510,11 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--year", type=int, action="append", default=[])
+    parser.add_argument(
+        "--eval",
+        action="store_true",
+        help="Score the prompt on the labeled ballots instead of reading the database.",
+    )
     parser.add_argument(
         "--redo",
         action="store_true",

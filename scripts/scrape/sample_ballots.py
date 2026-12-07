@@ -62,23 +62,43 @@ def document_url(document_id: str | int) -> str:
     return f"{SITE}/DocumentCenter/View/{document_id}"
 
 
-def ballot_links(page_html: str) -> list[BallotLink]:
-    """The ballots a year page links: a link to the document center that says "ballot"."""
+def ballot_body(label: str) -> str | None:
+    """ "school", "city" or "state" from a link's text, or None when it says none of them."""
+    lowered = label.lower()
+    if "school" in lowered:
+        return "school"
+    if "city" in lowered or "municipal" in lowered:
+        return "city"
+    if "state" in lowered:
+        return "state"
+    return None
+
+
+def ballot_links(page_html: str) -> tuple[list[BallotLink], list[str]]:
+    """The ballots a year page links, and the links to a ballot of an unknown kind.
+
+    A ballot link is one to the document center that says "ballot". A kind that is not
+    school, city or state is returned apart, never filed as a city ballot.
+    """
     soup = BeautifulSoup(page_html, "html.parser")
     title = soup.title.get_text() if soup.title else ""
     year = _YEAR.search(title)
     if not year:
-        return []
+        return [], []
     links: dict[str, BallotLink] = {}
+    unknown: list[str] = []
     for anchor in soup.find_all("a", href=True):
         label = " ".join(anchor.get_text().split())
         document = _DOCUMENT.search(str(anchor["href"]))
         if not document or "ballot" not in label.lower():
             continue
         url = document_url(document[1])
-        body = "school" if "school" in label.lower() else "city"
-        links[url] = BallotLink(int(year[1]), body, url, label)
-    return list(links.values())
+        body = ballot_body(label)
+        if body is None:
+            unknown.append(url)
+        else:
+            links[url] = BallotLink(int(year[1]), body, url, label)
+    return list(links.values()), unknown
 
 
 def page_texts(pdf: bytes) -> list[str]:
@@ -112,7 +132,13 @@ def run(
                         _archive(archive, link, response)
                         saved = _save(session, link, response.content)
                         session.commit()
-                    except (httpx.HTTPError, PyPdfError, SQLAlchemyError) as exc:
+                    except (
+                        httpx.HTTPError,
+                        PyPdfError,
+                        ValueError,
+                        KeyError,
+                        SQLAlchemyError,
+                    ) as exc:
                         session.rollback()
                         counts.failed.append(link.url)
                         logfire.warning(
@@ -147,7 +173,11 @@ def _discover(client: httpx.Client, counts: RunCounts) -> list[BallotLink]:
             counts.failed.append(page_url)
             logfire.warning("year page failed: {error}", error=str(exc), url=page_url)
             continue
-        links += ballot_links(response.text)
+        found, unknown = ballot_links(response.text)
+        links += found
+        for url in unknown:
+            counts.failed.append(url)
+            logfire.warning("ballot of an unknown kind", url=url, page=page_url)
     links += [
         BallotLink(year, "state", document_url(document_id), label)
         for year, document_id, label in STATE_BALLOT_IMAGES

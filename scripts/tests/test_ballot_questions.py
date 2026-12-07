@@ -76,9 +76,7 @@ def test_a_question_repeated_on_each_ward_page_is_kept_once():
 
 
 def test_questions_are_numbered_in_ballot_order_not_answer_order():
-    reserve = (
-        "Article 03 Reserve Fund To see if the District will put $50,000 in a fund."
-    )
+    reserve = "Article 03 Reserve Fund To see if the District will put $50,000 in a fund. (3/5 vote required)"
     answer = {"questions": [item(reserve, number=3), item()]}
 
     checked = check_answer(answer, PAGES)
@@ -87,7 +85,10 @@ def test_questions_are_numbered_in_ballot_order_not_answer_order():
 
 
 def test_a_question_that_runs_across_a_page_is_found():
-    spanning = "Article 03 Reserve Fund To see if the District will put $50,000"
+    spanning = (
+        "Article 03 Reserve Fund To see if the District will put $50,000 in a fund. "
+        "(3/5 vote required)"
+    )
 
     checked = check_answer({"questions": [item(spanning, number=3)]}, PAGES)
 
@@ -331,3 +332,98 @@ def test_main_refuses_while_another_ai_run_holds_the_lock(
 
     assert status == 1
     assert "in progress" in capsys.readouterr().err
+
+
+def test_a_redo_where_every_answer_fails_keeps_the_stored_questions(
+    db_session, ai_calls_log
+):
+    add_document(db_session)
+    bq.run(FakeBackend(replies=[good_answer()]), ai_calls_log)
+    bad = {"questions": [item("not on the ballot")]}
+
+    result = bq.run(FakeBackend(replies=[bad]), ai_calls_log, redo=True)
+
+    assert result.questions == 0
+    (question,) = db_session.scalars(select(BallotQuestion)).all()
+    assert question.text.startswith("Article 02 Operating Budget")
+
+
+def test_a_redo_that_finds_fewer_questions_keeps_the_stored_ones(
+    db_session, ai_calls_log
+):
+    add_document(db_session)
+    reserve = "Article 03 Reserve Fund To see if the District will put $50,000 in a fund. (3/5 vote required)"
+    both = {"questions": [item(), item(reserve, number=3)]}
+    bq.run(FakeBackend(replies=[both]), ai_calls_log)
+
+    bq.run(FakeBackend(replies=[good_answer()]), ai_calls_log, redo=True)
+
+    assert len(db_session.scalars(select(BallotQuestion)).all()) == 2
+
+
+def test_a_redo_that_finds_as_many_replaces_them(db_session, ai_calls_log):
+    add_document(db_session)
+    bq.run(FakeBackend(replies=[good_answer()]), ai_calls_log)
+    again = {"questions": [item(ai_title="A new title")]}
+
+    bq.run(FakeBackend(replies=[again]), ai_calls_log, redo=True)
+
+    (question,) = db_session.scalars(select(BallotQuestion)).all()
+    assert question.ai_title == "A new title"
+
+
+def test_wording_cut_before_the_threshold_is_discarded():
+    cut = OPERATING.split("(Majority")[0].strip()
+
+    checked = check_answer({"questions": [item(cut)]}, PAGES)
+
+    assert checked.accepted == []
+    assert "stops before the end" in checked.discarded[0]
+
+
+def test_wording_cut_before_the_recommendation_is_discarded():
+    cut = OPERATING.split("The School Board recommends")[0].strip()
+
+    checked = check_answer({"questions": [item(cut)]}, PAGES)
+
+    assert checked.accepted == []
+
+
+def test_a_ballot_where_the_ai_found_no_questions_is_not_asked_again(
+    db_session, ai_calls_log
+):
+    add_document(db_session)
+    bq.run(FakeBackend(replies=[{"questions": []}]), ai_calls_log)
+    backend = FakeBackend(replies=[])
+
+    result = bq.run(backend, ai_calls_log)
+
+    assert backend.calls == []
+    assert result.skipped == 1
+
+
+def test_redo_asks_again_for_a_ballot_that_found_nothing(db_session, ai_calls_log):
+    add_document(db_session)
+    bq.run(FakeBackend(replies=[{"questions": []}]), ai_calls_log)
+    backend = FakeBackend(replies=[good_answer()])
+
+    bq.run(backend, ai_calls_log, redo=True)
+
+    assert len(backend.calls) == 1
+
+
+def test_a_failed_call_does_not_mark_the_ballot_read(db_session, ai_calls_log):
+    add_document(db_session)
+    bq.run(FakeBackend(replies=[AiCallFailed("boom")]), ai_calls_log)
+    backend = FakeBackend(replies=[good_answer()])
+
+    bq.run(backend, ai_calls_log)
+
+    assert len(backend.calls) == 1
+
+
+def test_three_fifths_majority_of_those_voting_is_three_fifths():
+    text = "approved by a three-fifths majority of those voting at the election"
+
+    assert threshold_of(text) == 0.6
+    assert threshold_of("by a 2/3 majority of the voters") == 2 / 3

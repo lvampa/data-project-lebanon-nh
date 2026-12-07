@@ -35,6 +35,9 @@ class BallotDocument(Base):
     pages: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     content_hash: Mapped[str] = mapped_column(Text, nullable=False)
     scraped_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    # The hash of the text and prompt version the questions were last read on, kept even when
+    # the read found none, so the ballot is not asked again until its text or the prompt changes.
+    read_hash: Mapped[str | None] = mapped_column(Text)
 
 
 class BallotQuestion(Base):
@@ -71,19 +74,3 @@ class BallotQuestion(Base):
     model: Mapped[str] = mapped_column(Text, nullable=False)
     ai_call_id: Mapped[str | None] = mapped_column(Text)
     extracted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
-class CouncilRosterMember(Base):
-    """A councilor as the city's council page lists them on one scrape."""
-
-    __tablename__ = "council_roster"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    # "Mayor", "Assistant Mayor" or "Councilor".
-    role: Mapped[str] = mapped_column(Text, nullable=False)
-    # "Ward 1", "Ward 2", "Ward 3" or "At-large".
-    seat: Mapped[str] = mapped_column(Text, nullable=False)
-    # YYYY-MM, from "Term Expires: 3/27".
-    term_ends: Mapped[str] = mapped_column(Text, nullable=False)
-    scraped_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -16,6 +16,7 @@ from scripts.check_export import (
     check_files,
     check_flagged_entries,
     check_links,
+    check_officials_capacity,
     check_person_text,
     check_prompt_versions,
 )
@@ -563,3 +564,64 @@ def test_a_write_in_seat_may_have_no_name(export):
     write(export, "elections.json", data)
 
     assert check_elections(export) == []
+
+
+def test_a_seat_over_its_office_size_is_a_warning_naming_the_office(export):
+    seat = "Ward 3 Supervisor of the Checklist"
+    holders = [
+        official(body="Ward officers", seat=seat, holder=f"P{n}") for n in range(4)
+    ]
+    data = valid_elections()
+    data["officials"] = {  # type: ignore[index]
+        "as_of": "2026-12-07",
+        "officials": holders,
+        "seat_sizes": [{"body": "Ward officers", "seat": seat, "size": 3}],
+    }
+    write(export, "elections.json", data)
+
+    assert check_officials_capacity(export) == [
+        f"Ward officers, {seat}: 4 holders listed for 3 seats"
+    ]
+    assert check_elections(export) == []
+
+
+def test_a_seat_at_its_size_has_no_warning(export):
+    data = valid_elections()
+    data["officials"] = {  # type: ignore[index]
+        "as_of": "2026-12-07",
+        "officials": [official()],
+        "seat_sizes": [{"body": "City Council", "seat": "Ward 1", "size": 2}],
+    }
+    write(export, "elections.json", data)
+
+    assert check_officials_capacity(export) == []
+
+
+def test_no_officials_block_means_no_capacity_warning(export):
+    data = valid_elections()
+    del data["officials"]
+    write(export, "elections.json", data)
+
+    assert check_officials_capacity(export) == []
+
+
+def test_main_prints_a_capacity_warning_and_still_exits_zero(
+    export, db_session, capsys
+):
+    from scripts import check_export
+
+    data = valid_elections()
+    holders = [official(seat="Ward 1", holder=f"P{n}") for n in range(3)]
+    data["officials"] = {  # type: ignore[index]
+        "as_of": "2026-12-07",
+        "officials": holders,
+        "seat_sizes": [{"body": "City Council", "seat": "Ward 1", "size": 2}],
+    }
+    write(export, "elections.json", data)
+
+    status = check_export.main([str(export)])
+
+    assert status == 0
+    assert "warning: City Council, Ward 1: 3 holders listed for 2 seats" in (
+        capsys.readouterr().err
+    )

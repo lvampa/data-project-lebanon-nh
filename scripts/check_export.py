@@ -158,6 +158,27 @@ def _check_officials(block: dict[str, Any] | None) -> list[str]:
     return problems
 
 
+def check_officials_capacity(export: Path) -> list[str]:
+    """Warnings, not failures: a seat that lists more holders than the office has.
+
+    The sheets do not always say whose seat a later race refilled, so the export shows every
+    winner and notes the newer ones. The sizes come from the export's own office table.
+    """
+    block = json.loads((export / "elections.json").read_text()).get("officials")
+    if not block:
+        return []
+    sizes = {(s["body"], s["seat"]): s["size"] for s in block.get("seat_sizes", [])}
+    counts: dict[tuple[str, str], int] = {}
+    for official in block.get("officials", []):
+        key = (official["body"], official["seat"])
+        counts[key] = counts.get(key, 0) + 1
+    return [
+        f"{body}, {seat}: {counts[body, seat]} holders listed for {size} seats"
+        for (body, seat), size in sizes.items()
+        if counts.get((body, seat), 0) > size
+    ]
+
+
 def _has_counts_or_reason(election: dict[str, object]) -> bool:
     wards = election.get("wards")
     counted = (
@@ -344,6 +365,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
             problems += check_flagged_entries(args.export, session)
+    if not problems:
+        for warning in check_officials_capacity(args.export):
+            print(f"check-export: warning: {warning}", file=sys.stderr)
     for problem in problems:
         print(f"check-export: {problem}", file=sys.stderr)
     if problems:

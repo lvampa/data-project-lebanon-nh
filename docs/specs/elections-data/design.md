@@ -127,15 +127,21 @@ It strains nothing: appointed boards stay out, as the vision leaves them undecid
   The unnamed write-in row cannot win.
   A seat with no named winner is `write-in` with no holder when write-ins got votes, and is not listed otherwise, since the sheet cannot say it is vacant.
   A tie for the last seat lists no one for it.
-- **One holder per seat.** A newer race for the same seat and term end replaces an older one that filled no more seats, so the 2025 and 2026 Ward 2 moderators, both ending in March 2027, show only the 2026 winner.
-  Seats that end in different years, such as at-large councilors elected in alternate years, all stay.
-  A newer race with fewer seats, such as one vacancy among three trustees, replaces no one, since the sheet does not say which holder it replaces.
+- **One holder per seat.** An office table gives each seat a size: a ward has one moderator, one clerk and three supervisors of the checklist, and two ward council seats, with three at large, nine on the School Board and seven trustees.
+  - A one-seat office has the winner of the newest election, whatever the term end.
+  - Otherwise a newer race for the same term end replaces an older one that filled no more seats.
+    Seats that end in different years, such as ward councilors elected in alternate years, all stay.
+  - If a seat still has more holders than its size, a newer race with fewer seats replaces the older races' unnamed write-in holders first.
+  - If it is still over, every winner is shown and the newer ones carry a `note`: "Elected in 2026 to refill one seat. The clerk's results don't say whose."
+    The sheet does not say which holder a later race replaced, so the export does not guess.
+  - The block also lists each seat's size as `seat_sizes`, which the page does not read.
+    `check-export` prints a warning, and publishing goes on, when a seat lists more holders than its size.
 - **Current.** A winner is listed through the election day that ends the term, the second Tuesday of March, since the new results are not in the database until after it.
 - **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
   `position` is left out for the first, so the page's "-2" anchors land.
 - **Deferred.** The council page's roster (roles such as Mayor, who resigned, who was appointed), a hand-kept overrides file and a roster check in `check-export` are not built here.
   The city council is separate work and comes back as its own feature, kept on the branch `feat/council-roster`.
-  Until then the block has no roles, appointments, resignations or vacancies: `role`, `since` and `note` are left out, and `how` is `elected` or `write-in`, as the page's schema allows.
+  Until then the block has no roles, appointments, resignations or vacancies: `role` and `since` are left out, `note` only says a race refilled a seat, and `how` is `elected` or `write-in`, as the page's schema allows.
   `check-export` checks the block's shape when it is there and does not require it.
 
 ## Ballot questions

@@ -53,12 +53,24 @@ pub struct Official {
     pub term_ends: Option<String>,
     pub how: How,
     pub race: Option<RaceLink>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct OfficialsBlock {
     pub as_of: String,
     pub officials: Vec<Official>,
+    /// How many people each listed seat holds, for `check-export` to compare the list with.
+    /// The page does not read it.
+    pub seat_sizes: Vec<SeatSize>,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct SeatSize {
+    pub body: Body,
+    pub seat: String,
+    pub size: usize,
 }
 
 /// The body and seat an office spelling stands for. The sheets spell the same office many
@@ -102,6 +114,20 @@ pub fn classify(office: &str) -> Option<(Body, String)> {
         Some((Body::WardOfficers, format!("Ward {n} Clerk")))
     } else {
         None
+    }
+}
+
+/// How many people hold a seat at once, from the city's charter and the sheets: a ward has two
+/// council seats, three councilors serve at large, and a ward has one moderator, one clerk and
+/// three supervisors of the checklist.
+pub fn office_size(body: Body, seat: &str) -> usize {
+    match body {
+        Body::CityCouncil if seat == "At-large" => 3,
+        Body::CityCouncil => 2,
+        Body::SchoolBoard => 9,
+        Body::Library => 7,
+        Body::WardOfficers if seat.ends_with("Supervisor of the Checklist") => 3,
+        Body::WardOfficers => 1,
     }
 }
 
@@ -227,9 +253,23 @@ pub fn build(elections: &[Election], as_of: NaiveDate) -> OfficialsBlock {
             &b.holder,
         ))
     });
+    let mut seat_sizes: Vec<SeatSize> = Vec::new();
+    for official in &officials {
+        let known = seat_sizes
+            .iter()
+            .any(|s| s.body == official.body && s.seat == official.seat);
+        if !known {
+            seat_sizes.push(SeatSize {
+                body: official.body,
+                seat: official.seat.clone(),
+                size: office_size(official.body, &official.seat),
+            });
+        }
+    }
     OfficialsBlock {
         as_of: as_of.to_string(),
         officials,
+        seat_sizes,
     }
 }
 
@@ -243,6 +283,7 @@ fn seats_of(race: &Race) -> usize {
 }
 
 /// The officials one race gives, and what is needed to tell whether a newer race replaces them.
+#[derive(Clone)]
 struct RaceOfficials {
     body: Body,
     seat: String,
@@ -254,25 +295,86 @@ struct RaceOfficials {
 
 fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> {
     let races = current_races(elections, as_of);
-    // A newer race for the same seat and the same term end replaces an older one that filled no
-    // more seats: the 2025 and 2026 Ward 2 moderator races both end in March 2027, and only the
-    // 2026 winner holds the seat. Staggered seats end in different years and both stay. A newer
-    // race with fewer seats, such as one vacancy among three trustees, replaces nobody, since the
-    // sheet does not say which holder it replaces.
-    let replaced = |race: &RaceOfficials| {
-        races.iter().any(|other| {
-            other.body == race.body
-                && other.seat == race.seat
-                && other.term_ends == race.term_ends
-                && other.date > race.date
-                && other.seats >= race.seats
+    let mut keys: Vec<(Body, String)> = Vec::new();
+    for race in &races {
+        if !keys.iter().any(|(b, s)| *b == race.body && *s == race.seat) {
+            keys.push((race.body, race.seat.clone()));
+        }
+    }
+    keys.into_iter()
+        .flat_map(|(body, seat)| {
+            let group: Vec<RaceOfficials> = races
+                .iter()
+                .filter(|r| r.body == body && r.seat == seat)
+                .cloned()
+                .collect();
+            settle(group, office_size(body, &seat))
         })
-    };
-    races
-        .iter()
-        .filter(|race| !replaced(race))
-        .flat_map(|race| race.officials.iter().cloned())
         .collect()
+}
+
+/// The holders of one seat, from every current race for it.
+///
+/// - A one-seat office (a moderator, a ward clerk) has the winner of the newest election,
+///   whatever the term end: the 2025 and 2026 Ward 2 moderator races both ending in 2027, or a
+///   2026 full term ending in 2028, leave one holder.
+/// - Otherwise a newer race for the same term end replaces an older one that filled no more
+///   seats. Seats that end in different years, such as ward councilors elected in alternate
+///   years, all stay.
+/// - If that still leaves more holders than the office has, a newer race with fewer seats
+///   replaces the older races' unnamed write-in holders first.
+/// - If it is still over, every winner is shown, and the newer ones say so: the sheet does not
+///   say whose seat a race refilled.
+fn settle(mut group: Vec<RaceOfficials>, size: usize) -> Vec<Official> {
+    group.sort_by_key(|race| race.date);
+    if size == 1 {
+        let newest = group.last().map(|race| race.date);
+        group.retain(|race| Some(race.date) == newest);
+    } else {
+        let all = group.clone();
+        group.retain(|race| {
+            !all.iter().any(|other| {
+                other.term_ends == race.term_ends
+                    && other.date > race.date
+                    && other.seats >= race.seats
+            })
+        });
+    }
+    let holders = |group: &[RaceOfficials]| group.iter().map(|r| r.officials.len()).sum::<usize>();
+    for newer in 1..group.len() {
+        let mut to_replace = group[newer].officials.len();
+        for older in 0..newer {
+            while to_replace > 0 && holders(&group) > size {
+                let Some(at) = group[older]
+                    .officials
+                    .iter()
+                    .position(|o| o.how == How::WriteIn)
+                else {
+                    break;
+                };
+                group[older].officials.remove(at);
+                to_replace -= 1;
+            }
+        }
+    }
+    if holders(&group) > size {
+        let oldest = group[0].date;
+        for race in group.iter_mut().filter(|race| race.date > oldest) {
+            let refilled = if race.seats == 1 {
+                "one seat".to_string()
+            } else {
+                format!("{} seats", race.seats)
+            };
+            let note = format!(
+                "Elected in {} to refill {refilled}. The clerk's results don't say whose.",
+                race.date.year()
+            );
+            for official in &mut race.officials {
+                official.note = Some(note.clone());
+            }
+        }
+    }
+    group.into_iter().flat_map(|r| r.officials).collect()
 }
 
 fn current_races(elections: &[Election], as_of: NaiveDate) -> Vec<RaceOfficials> {
@@ -309,6 +411,7 @@ fn current_races(elections: &[Election], as_of: NaiveDate) -> Vec<RaceOfficials>
                 term_ends: Some(term_ends.clone()),
                 how,
                 race: Some(link.clone()),
+                note: None,
             };
             let seats = seats_of(race);
             let winners: Vec<&CandidateRow> = summary.ordered.iter().filter(|c| c.won).collect();
@@ -850,5 +953,198 @@ mod tests {
         assert_eq!(at("2026-07-10T04:30:00Z"), day("2026-07-10"));
         // The same time in winter is still the evening before.
         assert_eq!(at("2026-12-10T04:30:00Z"), day("2026-12-09"));
+    }
+
+    fn named_race(office: &str, seats: i32, term: &str, names: &[&str]) -> Race {
+        let candidates: Vec<(&str, [Option<i32>; 3])> = names
+            .iter()
+            .enumerate()
+            .map(|(n, name)| (*name, [Some(100 - i32::try_from(n).unwrap()), NONE, NONE]))
+            .collect();
+        race(office, seats, term, &candidates)
+    }
+
+    fn holders_of(block: &OfficialsBlock, seat: &str) -> Vec<Option<String>> {
+        block
+            .officials
+            .iter()
+            .filter(|o| o.seat == seat)
+            .map(|o| o.holder.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_one_seat_office_has_the_newest_winner_whatever_the_term_end() {
+        // 2025 ends in 2027 and a 2026 full term ends in 2028.
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![named_race("Ward 1 Ward Clerk", 1, "2 year term", &["Old"])],
+            ),
+            election(
+                "2026-03-10",
+                vec![named_race("Ward 1 Ward Clerk", 1, "2 year term", &["New"])],
+            ),
+        ];
+
+        let block = build(&elections, day("2026-12-07"));
+
+        assert_eq!(
+            holders_of(&block, "Ward 1 Clerk"),
+            [Some("New".to_string())]
+        );
+    }
+
+    #[test]
+    fn a_newer_race_with_fewer_seats_replaces_the_older_write_ins_first() {
+        // Ward 2 supervisors: one named and two write-ins in 2025, two more write-ins in 2026,
+        // both ending in March 2027. The checklist has three seats.
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![race(
+                    "Ward 2 Sup. Of Checklist",
+                    3,
+                    "2 year term",
+                    &[
+                        ("Named", [NONE, Some(9), NONE]),
+                        ("Write-in", [NONE, Some(4), NONE]),
+                    ],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![race(
+                    "Ward 2 Sup. Of Checklist",
+                    2,
+                    "1 year term",
+                    &[("Write-in", [NONE, Some(3), NONE])],
+                )],
+            ),
+        ];
+
+        let block = build(&elections, day("2026-12-07"));
+
+        let seat = "Ward 2 Supervisor of the Checklist";
+        let holders = holders_of(&block, seat);
+        assert_eq!(holders.len(), 3);
+        assert_eq!(
+            holders
+                .iter()
+                .filter(|h| h.as_deref() == Some("Named"))
+                .count(),
+            1
+        );
+        let write_ins: Vec<&Official> = block
+            .officials
+            .iter()
+            .filter(|o| o.how == How::WriteIn)
+            .collect();
+        assert_eq!(write_ins.len(), 2);
+        // Both are the 2026 write-ins, and nothing says the seat is over.
+        assert!(
+            write_ins
+                .iter()
+                .all(|o| o.race.as_ref().unwrap().date == "2026-03-10")
+        );
+        assert!(block.officials.iter().all(|o| o.note.is_none()));
+    }
+
+    #[test]
+    fn a_group_still_over_its_size_shows_everyone_and_notes_the_newer_winner() {
+        // Ward 3 supervisors: three named in 2025 and one in 2026, with no write-ins to replace.
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![named_race(
+                    "Ward 3 Sup. Of Checklist",
+                    3,
+                    "2 year term",
+                    &["A", "B", "C"],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![named_race(
+                    "Ward 3 Sup. Of Checklist",
+                    1,
+                    "1 year term",
+                    &["D"],
+                )],
+            ),
+        ];
+
+        let block = build(&elections, day("2026-12-07"));
+
+        let seat = "Ward 3 Supervisor of the Checklist";
+        assert_eq!(holders_of(&block, seat).len(), 4);
+        let noted: Vec<&Official> = block
+            .officials
+            .iter()
+            .filter(|o| o.note.is_some())
+            .collect();
+        assert_eq!(noted.len(), 1);
+        assert_eq!(noted[0].holder.as_deref(), Some("D"));
+        assert_eq!(
+            noted[0].note.as_deref(),
+            Some("Elected in 2026 to refill one seat. The clerk's results don't say whose.")
+        );
+    }
+
+    #[test]
+    fn the_note_counts_the_seats_when_a_newer_race_has_several() {
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![named_race(
+                    "Ward 3 Sup. Of Checklist",
+                    3,
+                    "2 year term",
+                    &["A", "B", "C"],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![named_race(
+                    "Ward 3 Sup. Of Checklist",
+                    2,
+                    "1 year term",
+                    &["D", "E"],
+                )],
+            ),
+        ];
+
+        let block = build(&elections, day("2026-12-07"));
+
+        let note = block.officials.iter().find_map(|o| o.note.clone()).unwrap();
+        assert!(note.contains("refill 2 seats"));
+    }
+
+    #[test]
+    fn a_full_board_is_not_noted_and_the_sizes_are_written() {
+        let block = build(&council_of_two(), day("2026-12-07"));
+
+        assert!(block.officials.iter().all(|o| o.note.is_none()));
+        let sizes: Vec<(String, usize)> = block
+            .seat_sizes
+            .iter()
+            .map(|s| (s.seat.clone(), s.size))
+            .collect();
+        assert_eq!(
+            sizes,
+            [("Ward 1".to_string(), 2), ("Ward 2".to_string(), 2)]
+        );
+    }
+
+    #[test]
+    fn office_sizes_follow_the_office_table() {
+        assert_eq!(office_size(Body::WardOfficers, "Ward 2 Moderator"), 1);
+        assert_eq!(office_size(Body::WardOfficers, "Ward 2 Clerk"), 1);
+        assert_eq!(
+            office_size(Body::WardOfficers, "Ward 2 Supervisor of the Checklist"),
+            3
+        );
+        assert_eq!(office_size(Body::CityCouncil, "At-large"), 3);
+        assert_eq!(office_size(Body::CityCouncil, "Ward 3"), 2);
     }
 }

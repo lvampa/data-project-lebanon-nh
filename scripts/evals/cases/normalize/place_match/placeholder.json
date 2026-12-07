@@ -1,0 +1,10 @@
+{
+  "name": "template-1",
+  "log_name": "Example Market",
+  "street": "Sample Ave",
+  "candidates": [
+    {"ref": "node/1", "name": "Example Market Parking", "housenumber": null, "street": "Sample Ave", "kind": "parking", "building": false, "lat": 43.0, "lng": -72.0, "meters_from_street": 20.0, "score": 0.6},
+    {"ref": "way/2", "name": "Example Market", "housenumber": "10", "street": "Sample Ave", "kind": "supermarket", "building": true, "lat": 43.0, "lng": -72.0, "meters_from_street": 15.0, "score": 0.9}
+  ],
+  "expected_ref": "way/2"
+}

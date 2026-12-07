@@ -2,7 +2,7 @@
 
     uv run ballot-questions --eval
 
-The cases in `ballot_eval_cases/` are public sample-ballot text from 2025 and 2026 with the
+The cases in `evals/cases/ballot_questions/` are public sample-ballot text from 2025 and 2026 with the
 questions a person found in each: the number, the wording, the threshold and the board's
 recommendation. A prompt or model change must score every case as passed before it is used.
 The command makes one AI call per case, on the maintainer's plan.
@@ -29,7 +29,7 @@ from scripts.ingest.ballot_questions import (
 )
 from scripts.normalize.backends import AiBackend
 
-CASES_DIR = Path(__file__).parent / "ballot_eval_cases"
+CASES_DIR = Path(__file__).parents[1] / "evals" / "cases" / "ballot_questions"
 # An extraction may start or end a few words away from the label, but must hold this much of it.
 MIN_COVERAGE = 0.9
 

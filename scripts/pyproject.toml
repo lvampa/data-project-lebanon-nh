@@ -15,6 +15,7 @@ dependencies = [
     "playwright-stealth>=2.0.3",
     "postgres",
     "pydantic>=2.12.5",
+    "pydantic-evals==2.79.0",
     "pypdf>=6.9.1",
     "sqlalchemy>=2.0.50",
 ]
@@ -23,6 +24,8 @@ dependencies = [
 migrate = "scripts.migrate:main"
 normalize = "scripts.normalize.job:main"
 ballot-questions = "scripts.ingest.ballot_questions:main"
+ai-eval = "scripts.evals.cli:main"
+ai-eval-cases = "scripts.evals.labels:main"
 geocode = "scripts.normalize.geocode:main"
 osm-snapshot = "scripts.normalize.osm_snapshot:main"
 place-sheet = "scripts.normalize.place_sheet:main"
@@ -46,6 +49,7 @@ build-backend = "setuptools.build_meta"
 package-dir = { "scripts" = "." }
 packages = [
     "scripts",
+    "scripts.evals",
     "scripts.ingest",
     "scripts.models",
     "scripts.normalize",

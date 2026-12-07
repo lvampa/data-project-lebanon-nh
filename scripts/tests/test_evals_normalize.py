@@ -123,6 +123,39 @@ def test_a_missed_person_flag_fails_the_names_person_assertion():
     assert flagged in why
 
 
+def test_most_runs_decide_a_case_and_the_privacy_flags_need_every_run():
+    for suite in (INCIDENT_TYPE_SUITE, LOCATION_SUITE, PLACE_MATCH_SUITE):
+        assert (suite.runs, suite.needed) == (3, 2)
+    assert LOCATION_SUITE.strict == {"names_person", "name_names_person"}
+
+
+def test_a_missed_person_flag_in_one_of_three_runs_fails_the_case():
+    case = load_locations().cases[0]
+    flagged = next(label.raw for label in labels_of(case) if label.names_person)
+    good = location_answer(labels_of(case))
+    bad = location_answer(labels_of(case), flip_names_person=flagged)
+
+    result = run_suite(LOCATION_SUITE, FakeBackend(replies=[good, bad, good]))
+
+    assert not result.passed
+    assert result.cases[0].strict_failures == 1
+
+
+def test_a_value_left_out_fails_answered_and_not_the_privacy_flags():
+    case = load_locations().cases[0]
+    flagged = next(label.raw for label in labels_of(case) if label.names_person)
+    reply = location_answer(labels_of(case))
+    reply["items"] = [item for item in reply["items"] if item["raw"] != flagged]
+
+    result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
+
+    why = " ".join(result.cases[0].why)
+    assert not result.passed
+    assert "answered" in why
+    assert "names_person" not in why
+    assert result.cases[0].strict_failures == 0
+
+
 def test_the_labeled_place_match_passes():
     case = load_place_matches().cases[0]
     reply = choice_for(case, labels_of(case).ref)

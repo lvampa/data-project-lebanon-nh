@@ -40,7 +40,9 @@ def tiny_dataset() -> Dataset[str, str, str]:
     )
 
 
-def tiny_suite(runs: int = 3, needed: int = 3) -> Suite[str, str, str]:
+def tiny_suite(
+    runs: int = 3, needed: int = 3, strict: frozenset[str] = frozenset()
+) -> Suite[str, str, str]:
     return Suite[str, str, str](
         name="tiny",
         prompt_version="tiny-1",
@@ -52,6 +54,7 @@ def tiny_suite(runs: int = 3, needed: int = 3) -> Suite[str, str, str]:
         prompt=lambda inputs: f"upper {inputs}",
         schema=lambda _inputs: {"type": "object"},
         check=lambda answer, _inputs: answer["value"],
+        strict=strict,
     )
 
 
@@ -88,6 +91,37 @@ def test_one_bad_run_passes_a_case_that_needs_two_of_three():
     assert result.passed
 
 
+def test_one_bad_run_fails_a_strict_assertion_even_when_two_runs_are_enough():
+    suite = tiny_suite(needed=2, strict=frozenset({"same"}))
+
+    result = run_suite(suite, FakeBackend(replies=replies("A", "B", "A")))
+
+    verdict = result.cases[0]
+    assert not result.passed
+    assert verdict.strict_failures == 1
+    assert "same (strict)" in verdict.why[0]
+
+
+def test_a_failed_call_is_not_a_strict_failure():
+    suite = tiny_suite(needed=2, strict=frozenset({"same"}))
+    backend = FakeBackend(replies=replies("A", AiCallFailed("timed out"), "A"))
+
+    result = run_suite(suite, backend)
+
+    assert result.passed
+    assert result.cases[0].strict_failures == 0
+
+
+def test_the_header_names_the_strict_assertions():
+    suite = tiny_suite(needed=2, strict=frozenset({"same"}))
+
+    result = run_suite(suite, FakeBackend(replies=replies("A", "A", "A")))
+
+    assert render(result).splitlines()[0] == (
+        "tiny (tiny-1, fake-model): 3 runs, 2 needed, strict same"
+    )
+
+
 def test_a_failed_call_is_a_failed_run_and_the_eval_goes_on():
     backend = FakeBackend(replies=replies("A", AiCallFailed("timed out"), "A"))
 
@@ -108,7 +142,7 @@ def test_the_report_names_the_prompt_and_model_and_shows_why():
     assert "got 'B', want 'A'" in text
 
 
-def test_the_fingerprint_changes_with_the_prompt_the_schema_or_the_model():
+def test_the_fingerprint_changes_with_the_prompt_schema_model_or_pass_rule():
     suite = tiny_suite()
     base = fingerprint(suite, "haiku")
 
@@ -116,6 +150,8 @@ def test_the_fingerprint_changes_with_the_prompt_the_schema_or_the_model():
     assert fingerprint(suite, "sonnet") != base
     assert fingerprint(replace(suite, prompt=lambda i: f"lower {i}"), "haiku") != base
     assert fingerprint(replace(suite, schema=lambda _i: {}), "haiku") != base
+    assert fingerprint(replace(suite, needed=2), "haiku") != base
+    assert fingerprint(replace(suite, strict=frozenset({"same"})), "haiku") != base
 
 
 def test_a_pass_is_recorded_and_read_back(tmp_path):

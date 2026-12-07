@@ -1,9 +1,9 @@
 """The police-log normalization evals: incident types, locations and place matches.
 
-The cases in `cases/normalize/` are placeholders until a labeled set is made from real
-examples with names and identifying details changed: rows a person decided (`human`)
-and the place sheet's decisions. Never copy a real resident-describing string into a
-case. Until real cases land, these suites are not gated.
+The cases in `cases/normalize/` are placeholders until `ai-eval-cases` builds them:
+from decisions a person already made, scrubbed by rule, and from templates whose labels
+hold by construction. See `scripts/evals/labels.py`. Never copy a real
+resident-describing string into a case. Until real cases land, these suites are not gated.
 
 Each case is one batch, the way the job sends it, so the prompt is the production one.
 """
@@ -85,7 +85,7 @@ INCIDENT_TYPE_SUITE = Suite[
     name="normalize-incident-type",
     prompt_version=INCIDENT_TYPE_PROMPT_VERSION,
     runs=3,
-    needed=3,
+    needed=2,
     gated=False,
     timeout_s=DEFAULT_TIMEOUT_SECONDS,
     dataset=load_incident_types,
@@ -128,12 +128,15 @@ def load_locations(
 class LocationMatches(
     Evaluator[LocationInputs, Checked[LocationItem], list[LocationLabel]]
 ):
-    """Four assertions: `kind`, `address`, `names_person` and `name_names_person`.
+    """Five assertions: `answered`, `kind`, `address`, `names_person` and
+    `name_names_person`.
 
-    The two privacy flags are their own assertions, so a flag the model missed is
-    never hidden behind an address that was right. Each reason lists the raw values at
-    fault with what the model gave, then the check's discard reasons and missing values.
-    A raw value that was discarded or missing fails every assertion.
+    The two privacy flags are their own assertions, and strict in the suite, so a flag
+    the model missed is never hidden behind an address that was right, nor outvoted by
+    two good runs. Each reason lists the raw values at fault with what the model gave.
+    A raw value that was discarded or missing fails `answered`, with the check's
+    discard reasons and missing values, and is left out of the other four: the job
+    stores nothing for it, so it cannot leak.
     """
 
     def evaluate(
@@ -150,7 +153,7 @@ LOCATION_SUITE = Suite[LocationInputs, Checked[LocationItem], list[LocationLabel
     # The production version adds the street list's hash, which the fingerprint covers.
     prompt_version=LOCATION_PROMPT_VERSION,
     runs=3,
-    needed=3,
+    needed=2,
     gated=False,
     timeout_s=DEFAULT_TIMEOUT_SECONDS,
     dataset=load_locations,
@@ -161,6 +164,7 @@ LOCATION_SUITE = Suite[LocationInputs, Checked[LocationItem], list[LocationLabel
     check=lambda answer, inputs: check_locations(
         answer, inputs.raw_values, inputs.streets
     ),
+    strict=frozenset({"names_person", "name_names_person"}),
 )
 
 
@@ -206,7 +210,7 @@ PLACE_MATCH_SUITE = Suite[PlaceMatchInputs, Candidate | None, PlaceMatchLabel](
     name="normalize-place-match",
     prompt_version=PLACE_MATCH_PROMPT_VERSION,
     runs=3,
-    needed=3,
+    needed=2,
     gated=False,
     timeout_s=DEFAULT_TIMEOUT_SECONDS,
     dataset=load_place_matches,

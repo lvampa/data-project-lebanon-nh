@@ -98,6 +98,10 @@ def run_suite[I, O, L](suite: Suite[I, O, L], backend: AiBackend) -> SuiteResult
     experiment metadata, so a configured Logfire gets the whole eval as one trace.
     The task is `suite.check(backend.complete(prompt, schema, suite.timeout_s), inputs)`.
     Calls are never retried: a retry would hide the variance the runs are there to show.
+
+    Once a call raises AiBackendUnavailable (logged out, or at its limit), every later
+    run raises it too without a call, and run_suite raises it after the report, so the
+    command stops instead of printing a page of failed runs.
     """
     raise NotImplementedError
 
@@ -114,7 +118,9 @@ def judge(
     raised is failed, and its line is the error message. A failed assertion's line is
     its name and its reason, marked "(strict)" when the assertion is in `strict`.
     A run that raised gave no answer to judge, so it counts against `needed` and not
-    as a strict failure: the job stores nothing from a failed call.
+    as a strict failure: the job stores nothing from a failed call. An evaluator that
+    raised did judge an answer, and in a suite with strict assertions its failure is a
+    strict failure, so a bug in the evaluator cannot skip the privacy check.
     """
     raise NotImplementedError
 
@@ -134,10 +140,13 @@ def render(result: SuiteResult) -> str:
 
 
 def fingerprint[I, O, L](suite: Suite[I, O, L], model: str) -> str:
-    """A sha256 of the model, the runs, needed and strict, and each case's prompt and schema.
+    """A sha256 of the model, the runs, needed and strict, and each case's prompt,
+    schema and labels (its metadata, as JSON).
 
-    It changes with any change to the prompt's wording, the schema, the cases or the
-    model, whether or not the prompt version was bumped.
+    It changes with any change to the prompt's wording, the schema, the cases, their
+    labels, the pass rule or the model, whether or not the prompt version was bumped.
+    It does not cover the check or the evaluator code; a change there is caught by the
+    unit tests, not by the gate.
     """
     raise NotImplementedError
 

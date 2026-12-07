@@ -16,7 +16,12 @@ from scripts.evals.harness import (
     render,
     run_suite,
 )
-from scripts.normalize.backends import AiBackendUnavailable, AiCallFailed, FakeBackend
+from scripts.normalize.backends import (
+    DEFAULT_MODEL,
+    AiBackendUnavailable,
+    AiCallFailed,
+    FakeBackend,
+)
 
 
 @dataclass
@@ -24,6 +29,8 @@ class SameAsLabel(Evaluator[str, str, str]):
     def evaluate(
         self, ctx: EvaluatorContext[str, str, str]
     ) -> dict[str, EvaluationReason]:
+        if ctx.output == "CRASH":
+            raise RuntimeError("evaluator bug")
         return {
             "same": EvaluationReason(
                 ctx.output == ctx.metadata,
@@ -102,6 +109,26 @@ def test_one_bad_run_fails_a_strict_assertion_even_when_two_runs_are_enough():
     assert "same (strict)" in verdict.why[0]
 
 
+def test_an_evaluator_that_raises_is_a_strict_failure():
+    suite = tiny_suite(needed=2, strict=frozenset({"same"}))
+
+    result = run_suite(suite, FakeBackend(replies=replies("A", "CRASH", "A")))
+
+    assert not result.passed
+    assert result.cases[0].strict_failures == 1
+
+
+def test_the_suite_stops_when_the_backend_becomes_unavailable():
+    backend = FakeBackend(
+        replies=replies("A", AiBackendUnavailable("usage limit"), "A")
+    )
+
+    with pytest.raises(AiBackendUnavailable):
+        run_suite(tiny_suite(), backend)
+
+    assert len(backend.calls) == 2
+
+
 def test_a_failed_call_is_not_a_strict_failure():
     suite = tiny_suite(needed=2, strict=frozenset({"same"}))
     backend = FakeBackend(replies=replies("A", AiCallFailed("timed out"), "A"))
@@ -154,6 +181,21 @@ def test_the_fingerprint_changes_with_the_prompt_schema_model_or_pass_rule():
     assert fingerprint(replace(suite, strict=frozenset({"same"})), "haiku") != base
 
 
+def test_the_fingerprint_changes_with_a_label():
+    def relabeled() -> Dataset[str, str, str]:
+        return Dataset[str, str, str](
+            name="tiny",
+            cases=[Case(name="one", inputs="a", metadata="B")],
+            evaluators=[SameAsLabel()],
+        )
+
+    suite = tiny_suite()
+
+    assert fingerprint(replace(suite, dataset=relabeled), "haiku") != fingerprint(
+        suite, "haiku"
+    )
+
+
 def test_a_pass_is_recorded_and_read_back(tmp_path):
     path = tmp_path / "passed.json"
     result = run_suite(tiny_suite(), FakeBackend(replies=replies("A", "A", "A")))
@@ -176,13 +218,38 @@ def test_a_failed_result_is_never_recorded(tmp_path):
 def test_the_command_exits_zero_and_records_the_pass(monkeypatch, tmp_path, capsys):
     monkeypatch.setitem(cli.SUITES, "tiny", tiny_suite())
     path = tmp_path / "passed.json"
-    backend = FakeBackend(replies=replies("A", "A", "A"))
+    backend = FakeBackend(replies=replies("A", "A", "A"), model=DEFAULT_MODEL)
 
     status = cli.main(["tiny"], backend_factory=lambda: backend, passed_file=path)
 
     assert status == 0
     assert "PASS one" in capsys.readouterr().out
     assert "tiny" in recorded_passes(path)
+
+
+def test_a_pass_on_another_model_is_not_recorded(monkeypatch, tmp_path, capsys):
+    monkeypatch.setitem(cli.SUITES, "tiny", tiny_suite())
+    path = tmp_path / "passed.json"
+    backend = FakeBackend(replies=replies("A", "A", "A"), model="some-other-model")
+
+    status = cli.main(["tiny"], backend_factory=lambda: backend, passed_file=path)
+
+    assert status == 0
+    assert "not recorded" in capsys.readouterr().out
+    assert recorded_passes(path) == {}
+
+
+def test_the_command_exits_one_when_the_backend_stops_mid_run(monkeypatch, tmp_path):
+    monkeypatch.setitem(cli.SUITES, "tiny", tiny_suite())
+    path = tmp_path / "passed.json"
+    backend = FakeBackend(
+        replies=replies("A", AiBackendUnavailable("usage limit")), model=DEFAULT_MODEL
+    )
+
+    status = cli.main(["tiny"], backend_factory=lambda: backend, passed_file=path)
+
+    assert status == 1
+    assert recorded_passes(path) == {}
 
 
 def test_the_command_exits_one_and_records_nothing_when_a_case_fails(

@@ -1,0 +1,9 @@
+{
+  "name": "placeholder",
+  "names_in_use": ["Motor vehicle stop", "Suspicious activity"],
+  "items": [
+    {"raw": "MV STOP", "accept": ["Motor vehicle stop"]},
+    {"raw": "SUSP ACTIVITY", "accept": ["Suspicious activity"]},
+    {"raw": "WELFARE CHK", "accept": ["Welfare check"]}
+  ]
+}

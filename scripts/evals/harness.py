@@ -10,17 +10,21 @@ answered failed a strict assertion. Strict assertions are the ones that decide w
 a resident is hidden. The report says why each failed run failed. See docs/specs/ai-evals/design.md.
 """
 
+import hashlib
 import json
+import re
+from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+from pydantic_core import to_jsonable_python
 from pydantic_evals import Dataset
-from pydantic_evals.reporting import EvaluationReport
+from pydantic_evals.reporting import EvaluationReport, ReportCase, ReportCaseFailure
 
-from scripts.normalize.backends import AiBackend
+from scripts.normalize.backends import AiBackend, AiBackendUnavailable
 
 # The last pass of each gated suite. Written by `ai-eval`, checked by CI.
 PASSED_FILE = Path(__file__).parent / "passed.json"
@@ -103,7 +107,50 @@ def run_suite[I, O, L](suite: Suite[I, O, L], backend: AiBackend) -> SuiteResult
     run raises it too without a call, and run_suite raises it after the report, so the
     command stops instead of printing a page of failed runs.
     """
-    raise NotImplementedError
+    dataset = suite.dataset()
+    unavailable: list[AiBackendUnavailable] = []
+
+    def task(inputs: I) -> O:
+        if unavailable:
+            raise unavailable[0]
+        try:
+            answer = backend.complete(
+                suite.prompt(inputs), suite.schema(inputs), suite.timeout_s
+            )
+        except AiBackendUnavailable as exc:
+            unavailable.append(exc)
+            raise
+        return suite.check(answer, inputs)
+
+    report = dataset.evaluate_sync(
+        task,
+        repeat=suite.runs,
+        max_concurrency=1,
+        progress=False,
+        name=suite.name,
+        metadata={
+            "suite": suite.name,
+            "prompt_version": suite.prompt_version,
+            "model": backend.model,
+            "runs": suite.runs,
+            "needed": suite.needed,
+            "strict": sorted(suite.strict),
+        },
+    )
+    if unavailable:
+        raise unavailable[0]
+    order = [case.name for case in dataset.cases]
+    verdicts = judge(report, suite.runs, suite.needed, suite.strict)
+    return SuiteResult(
+        suite=suite.name,
+        prompt_version=suite.prompt_version,
+        model=backend.model,
+        runs=suite.runs,
+        needed=suite.needed,
+        strict=sorted(suite.strict),
+        fingerprint=fingerprint(suite, backend.model),
+        cases=sorted(verdicts, key=lambda verdict: order.index(verdict.name)),
+    )
 
 
 def judge(
@@ -112,7 +159,8 @@ def judge(
     needed: int,
     strict: frozenset[str] = frozenset(),
 ) -> list[CaseVerdict]:
-    """A verdict per case, in case order, from a report made with `repeat=runs`.
+    """A verdict per case from a report made with `repeat=runs`. A report does not keep
+    case order once a case's every run raised, so `run_suite` puts them back in order.
 
     A run passes when every assertion is true and no evaluator failed. A run that
     raised is failed, and its line is the error message. A failed assertion's line is
@@ -122,7 +170,62 @@ def judge(
     raised did judge an answer, and in a suite with strict assertions its failure is a
     strict failure, so a bug in the evaluator cannot skip the privacy check.
     """
-    raise NotImplementedError
+    answered: dict[str, list[ReportCase[Any, Any, Any]]] = defaultdict(list)
+    for run in report.cases:
+        answered[run.source_case_name or run.name].append(run)
+    raised: dict[str, list[ReportCaseFailure[Any, Any, Any]]] = defaultdict(list)
+    for failure in report.failures:
+        raised[failure.source_case_name or failure.name].append(failure)
+
+    verdicts: list[CaseVerdict] = []
+    # A case whose every run raised is only among the failures.
+    for name in dict.fromkeys([*answered, *raised]):
+        passed_runs = strict_failures = 0
+        why: dict[int, str] = {}
+        for run in answered[name]:
+            problems = _problems(run, strict)
+            if not problems:
+                passed_runs += 1
+                continue
+            why[_run_number(run.name)] = "; ".join(problems)
+            failed_strict = any(
+                not result.value and assertion in strict
+                for assertion, result in run.assertions.items()
+            )
+            if failed_strict or (strict and run.evaluator_failures):
+                strict_failures += 1
+        for failure in raised[name]:
+            why[_run_number(failure.name)] = failure.error_message
+        verdicts.append(
+            CaseVerdict(
+                name=name,
+                runs=runs,
+                needed=needed,
+                passed_runs=passed_runs,
+                strict_failures=strict_failures,
+                why=[f"run {number}: {line}" for number, line in sorted(why.items())],
+            )
+        )
+    return verdicts
+
+
+def _run_number(run_name: str) -> int:
+    """The n of "<case> [n/N]". A run made with `repeat=1` has no suffix."""
+    suffix = re.search(r" \[(\d+)/\d+\]$", run_name)
+    return int(suffix.group(1)) if suffix else 1
+
+
+def _problems(run: ReportCase[Any, Any, Any], strict: frozenset[str]) -> list[str]:
+    failed = [
+        f"{name}{' (strict)' if name in strict else ''}: {result.reason}"
+        for name, result in run.assertions.items()
+        if not result.value
+    ]
+    crashed = [
+        f"{failure.name} raised: {failure.error_message}"
+        for failure in run.evaluator_failures
+    ]
+    return failed + crashed
 
 
 def render(result: SuiteResult) -> str:
@@ -136,20 +239,57 @@ def render(result: SuiteResult) -> str:
 
     The header leaves out "strict" when the suite has no strict assertions.
     """
-    raise NotImplementedError
+    header = (
+        f"{result.suite} ({result.prompt_version}, {result.model}): "
+        f"{result.runs} runs, {result.needed} needed"
+    )
+    if result.strict:
+        header += f", strict {', '.join(result.strict)}"
+    lines = [header]
+    for case in result.cases:
+        line = (
+            f"{'PASS' if case.passed else 'FAIL'} {case.name}: "
+            f"{case.passed_runs}/{case.runs} runs passed"
+        )
+        if case.strict_failures:
+            plural = "" if case.strict_failures == 1 else "s"
+            line += f", {case.strict_failures} strict failure{plural}"
+        lines.append(line)
+        if not case.passed:
+            lines += [f"  {why}" for why in case.why]
+    failed = sum(not case.passed for case in result.cases)
+    total = len(result.cases)
+    lines.append(
+        f"{failed} of {total} cases failed." if failed else f"All {total} cases passed."
+    )
+    return "\n".join(lines)
 
 
 def fingerprint[I, O, L](suite: Suite[I, O, L], model: str) -> str:
     """A sha256 of the model, the runs, needed and strict, and each case's prompt,
-    schema and labels: `json.dumps` with sorted keys of the case metadata, with
-    dataclasses turned to dicts by `dataclasses.asdict`.
+    schema and labels, as JSON with sorted keys.
 
     It changes with any change to the prompt's wording, the schema, the cases, their
     labels, the pass rule or the model, whether or not the prompt version was bumped.
     It does not cover the check or the evaluator code; a change there is caught by the
     unit tests, not by the gate.
     """
-    raise NotImplementedError
+    cases = [
+        [
+            suite.prompt(case.inputs),
+            suite.schema(case.inputs),
+            to_jsonable_python(case.metadata),
+        ]
+        for case in suite.dataset().cases
+    ]
+    covered = {
+        "model": model,
+        "runs": suite.runs,
+        "needed": suite.needed,
+        "strict": sorted(suite.strict),
+        "cases": cases,
+    }
+    return hashlib.sha256(json.dumps(covered, sort_keys=True).encode()).hexdigest()
 
 
 def recorded_passes(path: Path = PASSED_FILE) -> dict[str, PassRecord]:
@@ -168,4 +308,17 @@ def record_pass(result: SuiteResult, today: date, path: Path = PASSED_FILE) -> N
     Raises ValueError for a result that did not pass. The file is sorted and indented,
     so its diff in a commit shows which suite passed again.
     """
-    raise NotImplementedError
+    if not result.passed:
+        raise ValueError(f"{result.suite} did not pass, so there is nothing to record")
+    records = recorded_passes(path)
+    records[result.suite] = PassRecord(
+        prompt_version=result.prompt_version,
+        model=result.model,
+        fingerprint=result.fingerprint,
+        runs=result.runs,
+        needed=result.needed,
+        strict=result.strict,
+        passed_on=today.isoformat(),
+    )
+    by_suite = {name: asdict(record) for name, record in records.items()}
+    path.write_text(json.dumps(by_suite, indent=2, sort_keys=True) + "\n")

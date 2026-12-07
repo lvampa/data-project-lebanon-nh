@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 DEFAULT_BACKEND = "claude_cli"
-DEFAULT_MODEL = "haiku"
+# A full model ID, not an alias like "haiku": an alias can move to a new model with no
+# change here, and the eval gate in scripts/evals/ would not see it.
+DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_TIMEOUT_SECONDS = 300
 
 # Any of these sends `claude -p` to a billed account instead of the subscription login.

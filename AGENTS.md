@@ -123,6 +123,12 @@ bash scripts/deploy-data.sh [--dry-run]      # export, check, then sync
 uv run privacy-holds list                    # id, kind and raw text, for your terminal only
 uv run privacy-holds handled <id> [<id>...]
 
+# Score an AI step on its labeled cases. Real model calls on the maintainer's plan, so by
+# hand only. A pass of a gated suite goes in scripts/evals/passed.json, which CI checks.
+uv run ai-eval <suite>                       # ballot-questions, or a normalize-* suite
+uv run ai-eval-cases export                  # builds normalization cases in tmp/eval-cases
+uv run ai-eval-cases check                   # the word check on the committed cases
+
 # Local dev has no data server. Without NEXT_PUBLIC_DATA_URL the data pages show the error
 # state. Set it to the R2 URL in frontend/web/.env.local to read live data.
 

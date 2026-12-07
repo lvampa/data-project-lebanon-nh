@@ -175,9 +175,10 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
 - **Verbatim guard.** A question's `text` must be a substring of the page text, compared with whitespace collapsed.
   An answer that fails is discarded, and its question is not stored.
   The title and summary are the AI's, so only the wording is guarded.
-- **Evals.** `uv run ballot-questions --eval` scores the prompt on a small labeled set in `scripts/evals/cases/ballot_questions/`: the 2025 and 2026 school ballots and the 2026 city questions page, public text with the candidate names left out.
+- **Evals.** `uv run ai-eval ballot-questions` scores the prompt on a small labeled set in `scripts/evals/cases/ballot_questions/`: the 2025 and 2026 school ballots and the 2026 city questions page, public text with the candidate names left out.
   Each label has the number, the wording, the threshold and the board's votes.
-  A case passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
+  A run passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
+  Each case runs three times and passes on two; see `docs/specs/ai-evals/design.md`.
   A prompt or model change runs it before it is used, as the vision asks.
   The score covers the number, the wording, the threshold and the recommendation, not titles or summaries, which are prose.
 - **Reads.** A ballot's read is recorded with the text and prompt it was read on, so a ballot with no questions is not asked again until its text or the prompt changes, or `--redo`.

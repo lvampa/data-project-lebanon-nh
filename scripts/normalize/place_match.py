@@ -94,7 +94,7 @@ def pick_candidate(
     chosen: Candidate | None = None
     try:
         answer = backend.complete(prompt, PLACE_MATCH_SCHEMA)
-        chosen = _chosen(answer, candidates)
+        chosen = chosen_candidate(answer, candidates)
         outcome = "ok"
     except AiBackendUnavailable as exc:
         outcome, error = "unavailable", str(exc)
@@ -126,7 +126,7 @@ def pick_candidate(
     return chosen
 
 
-def _chosen(
+def chosen_candidate(
     answer: dict[str, Any], candidates: Sequence[Candidate]
 ) -> Candidate | None:
     try:

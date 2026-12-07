@@ -73,5 +73,19 @@ export const OFFICIALS_STUB: OfficialsBlock = {
         uncontested: true,
       },
     },
+    {
+      body: 'Ward officers',
+      seat: 'Ward 3 Supervisor of the Checklist',
+      holder: 'Supervisor A',
+      term_ends: '2028-03',
+      how: 'elected',
+      race: {
+        date: '2026-03-10',
+        office: 'Ward 3 Sup. of Checklist',
+        margin: null,
+        uncontested: true,
+      },
+      note: "Elected in 2026 to refill one seat. The clerk's results don't say whose.",
+    },
   ],
 }

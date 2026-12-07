@@ -99,6 +99,25 @@ describe('the officials page', () => {
     expect(links).toEqual(['https://www.lebanonnh.gov/592/Election-Results', '/about#elections'])
   })
 
+  it('shows the note under the holder it belongs to, in muted text, in the fold-out too', () => {
+    render(<OfficialsView block={getOfficials()} now={NOW} />)
+
+    const note = screen.getByText(
+      "Elected in 2026 to refill one seat. The clerk's results don't say whose.",
+    )
+    expect(note.closest('details')).not.toBeNull()
+    expect(note.closest('td')).toHaveTextContent(/^Supervisor A/)
+    expect(note).toHaveClass('text-muted-foreground')
+  })
+
+  it('shows a note in the main tables as well', () => {
+    const block = getOfficials()
+    const official = { ...block.officials[0], note: 'A placeholder note.' }
+    render(<OfficialsView block={{ ...block, officials: [official] }} now={NOW} />)
+
+    expect(screen.getByText('A placeholder note.').closest('td')).toHaveTextContent(/^Councilor A/)
+  })
+
   it('says Ended for a term whose month has passed', () => {
     const block = {
       ...getOfficials(),

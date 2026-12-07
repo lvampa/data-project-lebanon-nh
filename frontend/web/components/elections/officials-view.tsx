@@ -63,7 +63,12 @@ function SeatTable({
             return (
               <TableRow key={i} className={cn(mine && 'bg-accent')} data-mine={mine || undefined}>
                 <TableCell>{official.seat}</TableCell>
-                <TableCell className="font-medium">{official.holder}</TableCell>
+                <TableCell className="whitespace-normal">
+                  <span className="font-medium">{official.holder}</span>
+                  {official.note && (
+                    <span className="block text-sm text-muted-foreground">{official.note}</span>
+                  )}
+                </TableCell>
                 <TableCell>{official.term_ends && longMonthYear(official.term_ends)}</TableCell>
                 <TableCell className="tabular-nums">
                   {left !== null &&

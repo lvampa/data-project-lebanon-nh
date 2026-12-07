@@ -16,7 +16,7 @@ Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`),
 
 Vision lines served: "versioned prompts, evals against a labeled set that every prompt or model change must pass", "measured by evals and corrected by a person's decision", "Until the project can pay for API calls, AI runs on the maintainer's own plan" and "Real resident strings never go into the repo".
 Lines it strains:
-- "The labeled set is made from real examples with names and identifying details changed": template cases are built from placeholder parts, not from real rows (see Open questions).
+- "The labeled set is made from real examples with names and identifying details changed": location cases are built from placeholder templates, not from real rows. Connor approved this on 2026-12-07 as temporary, until a migration records who set each spelling's flag.
 - "calls through the API": calls go through `claude -p` until the project can pay.
 - "no new tool, service or dependency comes in without the maintainer's direct approval": pydantic-evals was approved, but brings pydantic-ai-slim, pydantic-graph, genai-prices and griffelib with it.
 
@@ -135,7 +135,8 @@ No one labels a case by hand, and no AI answer becomes a label, since the AI wou
 **No real location text in location cases.**
 A `human` spelling can still carry the AI's `names_person`: the admin keeps the AI's flag when it sends none, and nothing records who set a spelling's flag.
 So a real row's flag cannot be trusted as a person's decision, and rebuilding real text by rule could keep a name the AI wrongly called safe.
-Location cases are templates until a migration records who set a spelling's flag.
+Location cases are templates until a migration records who set a spelling's flag, and the location suite, the names-a-person flags included, gates on them.
+Connor decided this on 2026-12-07, as a temporary strain on the vision's "made from real examples" line.
 Rejected: scrubbing real rows against an allowlist of words, which a review showed can keep a surname that is also part of a street name, for about 4 usable rows.
 
 **What a place-match case holds.**
@@ -161,8 +162,8 @@ A suite may be gated only when its committed cases meet these, and a test enforc
 **Too thin today.**
 The dev database has 0 `human` incident type rows, 4 `human` spellings (none naming a person), no flag a person set to true, and 31 researched pins.
 So decisions people already made cannot gate any normalization suite yet:
-- Incident types cannot be gated at all until 30 decisions exist.
-- Location depends on templates alone.
+- Incident types cannot be gated until about 30 type decisions accumulate from normal admin review. The suite exists, stays ungated until then, and gets no templates (decided 2026-12-07).
+- Location gates on templates alone.
 - Place match has at most 31 pins, fewer after the filters, plus templates.
 
 ## Testing
@@ -170,13 +171,3 @@ So decisions people already made cannot gate any normalization suite yet:
 Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring ported from `test_ballot_eval.py`, the normalization evaluators on placeholder cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
 Real-model runs are by hand: `uv run ai-eval <suite>`.
 A real run costs `runs` calls per case on the operator's plan, so 9 for the ballot suite today.
-
-## Open questions
-
-- **May the location suite be gated on template cases?**
-  The vision says the labeled set is made from real examples with names changed.
-  Templates are placeholder parts arranged in the shapes the prompt names, not real rows.
-  In this version they are the only source for location cases, so without them the location suite cannot be gated until a migration records who set a spelling's flag and enough flags are set by a person.
-- **How do incident types get decisions?**
-  There are none, and templates cannot make them.
-  Either the operator's ordinary corrections in the admin build up to 30 over time, or the incident type suite stays ungated.

@@ -308,3 +308,111 @@ export const permitsByYearSchema = z.object({
     }),
   ),
 })
+
+// Elections: elections.json. The export writes turnout, races and questions today. The fields
+// from the sample ballots and the `officials` block are what it will add. A field the export has
+// nothing for may be left out or null.
+
+// Votes in Ward 1, 2 and 3. A ward the race was not on is null, not 0 votes.
+export const wardVotesSchema = z.tuple([nullableNumber, nullableNumber, nullableNumber])
+
+export const raceSchema = z.object({
+  office: z.string(),
+  seats: z.number(),
+  term: z.string(),
+  // Candidate name and votes. The sheets' unnamed write-in row is spelled "Write-in".
+  candidates: z.array(z.tuple([z.string(), wardVotesSchema])),
+})
+
+const maybe = <T extends z.ZodMiniType>(shape: T) => z.optional(z.nullable(shape))
+
+export const questionSchema = z.object({
+  // The heading in the clerk's sheet, such as "ARTICLE 2".
+  name: z.string(),
+  // The ballot's own wording, word for word.
+  text: nullableString,
+  // The share of yes votes needed, when a source says. For a state question it is not used.
+  threshold: nullableNumber,
+  threshold_source: maybe(z.enum(['ballot', 'sheet'])),
+  // Lebanon's votes. For a state question this is only how Lebanon voted.
+  yes: wardVotesSchema,
+  no: wardVotesSchema,
+  // Names the question's page. Without one the page builds it from the date, body and name.
+  id: maybe(z.string()),
+  body: maybe(z.enum(['city', 'school', 'state'])),
+  // Written by AI and not verified. The page labels both and shows them after `text`.
+  ai_title: maybe(z.string()),
+  ai_summary: maybe(z.string()),
+  effective: maybe(z.string()),
+  // Only figures printed on the ballot.
+  cost: maybe(z.object({ amount: z.number(), funding: z.string(), from_taxes: z.boolean() })),
+  recommendations: maybe(z.array(z.object({ by: z.string(), yes: z.number(), no: z.number() }))),
+  // The sample ballot. The page links `url`, so check_export's LINK_FIELDS needs it.
+  source: maybe(z.object({ url: z.string(), page: nullableNumber })),
+  // Placeholder data, which the page labels. The export never writes it.
+  stub: z.optional(z.boolean()),
+})
+
+export const officialSchema = z.object({
+  body: z.enum(['City Council', 'School Board', 'Library Board of Trustees', 'Ward officers']),
+  // "Ward 2" or "At-large" for council seats. A ward officer's seat starts with "Ward N".
+  seat: z.string(),
+  // Null when the seat is vacant, or a write-in won and the clerk did not publish the name.
+  holder: nullableString,
+  role: nullableString,
+  // YYYY-MM.
+  term_ends: nullableString,
+  // "appointed" is someone appointed to an elected seat.
+  how: z.enum(['elected', 'appointed', 'write-in', 'vacant']),
+  // YYYY-MM, for an appointment or a vacancy.
+  since: maybe(z.string()),
+  race: z.nullable(
+    z.object({
+      // The election's date and the race's office, as in `elections`.
+      date: z.string(),
+      office: z.string(),
+      margin: nullableNumber,
+      uncontested: z.boolean(),
+      // Which race it is when the election has several with the same office name, counting
+      // from 1. Left out for the first.
+      position: z.optional(z.number()),
+    }),
+  ),
+  note: maybe(z.string()),
+})
+
+export const officialsBlockSchema = z.object({
+  // Placeholder data, which the page labels. The export never writes it.
+  stub: z.optional(z.boolean()),
+  // YYYY-MM-DD.
+  as_of: z.string(),
+  officials: z.array(officialSchema),
+})
+
+const wardCountSchema = z.object({ checklist: z.number(), ballots: z.number() })
+
+export const electionSchema = z.object({
+  date: z.string(),
+  kind: z.enum(['city', 'primary', 'general', 'presidential']),
+  preliminary: z.optional(z.boolean()),
+  note: z.optional(z.string()),
+  wards: z.optional(z.tuple([wardCountSchema, wardCountSchema, wardCountSchema])),
+  missing: z.optional(z.string()),
+  races: z.optional(z.array(raceSchema)),
+  questions: z.optional(z.array(questionSchema)),
+  sources: z.optional(
+    z.array(z.object({ label: z.string(), source_url: z.string(), fetched_at: z.string() })),
+  ),
+})
+
+const ringSchema = z.array(z.tuple([z.number(), z.number()]))
+
+export const electionsFileSchema = z.object({
+  elections: z.array(electionSchema),
+  wards: z.object({ '1': ringSchema, '2': ringSchema, '3': ringSchema }),
+  population: z.object({
+    years: z.array(z.number()),
+    places: z.array(z.object({ name: z.string(), values: z.array(z.number()) })),
+  }),
+  officials: z.optional(officialsBlockSchema),
+})

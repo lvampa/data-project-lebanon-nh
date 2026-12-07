@@ -397,7 +397,7 @@ def test_the_default_backend_is_claude_cli_with_haiku(monkeypatch):
     backend = backend_from_env()
 
     assert isinstance(backend, ClaudeCliBackend)
-    assert (backend.name, backend.model) == ("claude_cli", "haiku")
+    assert (backend.name, backend.model) == ("claude_cli", "claude-haiku-5-5")
 
 
 def test_the_model_comes_from_configuration(monkeypatch):

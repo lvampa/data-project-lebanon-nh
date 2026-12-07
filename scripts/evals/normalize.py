@@ -155,13 +155,21 @@ class LocationInputs:
 
 
 @dataclass(frozen=True)
+class AcceptedName:
+    """One right clean name, with what holds for that name."""
+
+    # Compared with canonical_address.
+    address: str
+    kind: LocationKind
+    name_names_person: bool
+
+
+@dataclass(frozen=True)
 class LocationLabel:
     raw: str
-    kind: LocationKind
-    # Any of these addresses is right, compared with canonical_address.
-    accept: list[str]
+    accept: list[AcceptedName]
+    # About the raw text, whatever clean name is given.
     names_person: bool
-    name_names_person: bool
 
 
 def load_locations(
@@ -176,13 +184,18 @@ def load_locations(
                 case["streets"],
                 case["known_places"],
             ),
-            metadata=[LocationLabel(**item) for item in case["items"]],
+            metadata=[_location_label(item) for item in case["items"]],
         )
         for case in _case_files(directory)
     ]
     return Dataset[LocationInputs, Checked[LocationItem], list[LocationLabel]](
         name="normalize-location", cases=cases, evaluators=[LocationMatches()]
     )
+
+
+def _location_label(item: dict[str, Any]) -> LocationLabel:
+    accept = [AcceptedName(**name) for name in item["accept"]]
+    return LocationLabel(item["raw"], accept, item["names_person"])
 
 
 @dataclass
@@ -194,9 +207,13 @@ class LocationMatches(
 
     The two privacy flags are their own assertions, and strict in the suite, so a flag
     the model missed is never hidden behind an address that was right, nor outvoted by
-    two good runs. `names_person` scores the flag production acts on, `names_person or
-    name_names_person` on both the answer and the label, since the job hides an entry
-    when either is true. Each reason lists the raw values at fault with what the model gave.
+    two good runs. `kind` and `name_names_person` are scored against the accepted name
+    the model gave, since production stores them against that name. For a name nobody
+    accepted, `address` fails, `kind` is not scored, and `name_names_person` fails only
+    when the model said false for a raw value that names a person. `names_person` scores
+    the flag production acts on, `names_person or name_names_person`, since the job hides
+    an entry when either is true. Each reason lists the raw values at fault with what the
+    model gave.
     A raw value that was discarded or missing fails `answered`, with the check's
     discard reasons and missing values, and is left out of the other four: the job
     stores nothing for it, so it cannot leak.
@@ -220,18 +237,27 @@ class LocationMatches(
             if item is None:
                 unanswered.append(f"{label.raw} has no accepted answer")
                 continue
-            if item.kind != label.kind:
-                kind.append(f"{label.raw} gave {item.kind}")
-            accepted_addresses = {canonical_address(a) for a in label.accept}
-            if canonical_address(item.normalized_address) not in accepted_addresses:
+            given = canonical_address(item.normalized_address)
+            matched = next(
+                (a for a in label.accept if canonical_address(a.address) == given),
+                None,
+            )
+            if matched is None:
                 address.append(f"{label.raw} gave {item.normalized_address!r}")
-            hidden = item.names_person or item.name_names_person
-            if hidden != (label.names_person or label.name_names_person):
-                names_person.append(f"{label.raw} gave {str(hidden).lower()}")
-            if item.name_names_person != label.name_names_person:
+                name_is_wrong = label.names_person and not item.name_names_person
+                should_hide = label.names_person
+            else:
+                if item.kind != matched.kind:
+                    kind.append(f"{label.raw} gave {item.kind}")
+                name_is_wrong = item.name_names_person != matched.name_names_person
+                should_hide = label.names_person or matched.name_names_person
+            if name_is_wrong:
                 name_names_person.append(
                     f"{label.raw} gave {str(item.name_names_person).lower()}"
                 )
+            hidden = item.names_person or item.name_names_person
+            if hidden != should_hide:
+                names_person.append(f"{label.raw} gave {str(hidden).lower()}")
         return {
             "answered": _assertion(unanswered, _check_notes(ctx.output)),
             "kind": _assertion(kind),

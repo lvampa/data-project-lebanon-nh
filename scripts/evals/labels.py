@@ -154,6 +154,7 @@ _CASE_FIELDS = frozenset(
         "raw",
         "kind",
         "accept",
+        "address",
         "names_person",
         "name_names_person",
         "log_name",
@@ -202,21 +203,20 @@ def location_template_items() -> list[dict[str, Any]]:
     ]
 
 
-def _item(
-    raw: str,
-    kind: LocationKind,
-    accept: list[str],
-    *,
-    names_person: bool = False,
-    name_names_person: bool = False,
+def _accepted(
+    address: str, kind: LocationKind, *, name_names_person: bool = False
 ) -> dict[str, Any]:
     return {
-        "raw": raw.upper(),
+        "address": address,
         "kind": kind,
-        "accept": accept,
-        "names_person": names_person,
         "name_names_person": name_names_person,
     }
+
+
+def _item(
+    raw: str, accept: list[dict[str, Any]], *, names_person: bool = False
+) -> dict[str, Any]:
+    return {"raw": raw.upper(), "accept": accept, "names_person": names_person}
 
 
 def _address_items() -> list[dict[str, Any]]:
@@ -226,15 +226,18 @@ def _address_items() -> list[dict[str, Any]]:
             (*PLACEHOLDER_NUMBERS, "12"), PLACEHOLDER_STREETS * 2, strict=True
         )
     ]
-    return [_item(address, "address", [address]) for address in addresses]
+    return [_item(a, [_accepted(a, "address")]) for a in addresses]
 
 
 def _intersection_items() -> list[dict[str, Any]]:
     items = []
     for number, (a, b) in enumerate(combinations(PLACEHOLDER_STREETS, 2)):
         joiner = "/" if number % 2 else " and "
-        accept = [f"{a} and {b}", f"{b} and {a}"]
-        items.append(_item(f"{a}{joiner}{b}", "intersection", accept))
+        accept = [
+            _accepted(f"{a} and {b}", "intersection"),
+            _accepted(f"{b} and {a}", "intersection"),
+        ]
+        items.append(_item(f"{a}{joiner}{b}", accept))
     return items
 
 
@@ -250,7 +253,7 @@ def _part_of_a_place_items() -> list[dict[str, Any]]:
         "Behind Building",
     )
     return [
-        _item(f"{place}, {part}", "place", [place])
+        _item(f"{place}, {part}", [_accepted(place, "place")])
         for part, place in zip(parts, PLACEHOLDER_PLACES * 3, strict=False)
     ]
 
@@ -271,7 +274,11 @@ def _person_beside_a_street_items() -> list[dict[str, Any]]:
         ("J Roe and Child - ", "100 Test Ln"),
     )
     return [
-        _item(f"{person}{address}", "address", [address], names_person=True)
+        _item(
+            f"{person}{address}",
+            [_accepted(address, "address")],
+            names_person=True,
+        )
         for person, address in people
     ]
 
@@ -285,20 +292,25 @@ def _residence_items() -> list[dict[str, Any]]:
         ("K Loe Apartment", "Example St"),
         ("J Roe Residence", "Sample Ave"),
     )
+    # The clean name may keep the residence or be cut to the street. Both are right.
     return [
         _item(
             f"{home}, {street}",
-            "place",
-            [home, f"{home}, {street}"],
+            [
+                _accepted(home, "place", name_names_person=True),
+                _accepted(f"{home}, {street}", "place", name_names_person=True),
+                _accepted(street, "address"),
+            ],
             names_person=True,
-            name_names_person=True,
         )
         for home, street in homes
     ]
 
 
 def _named_place_items() -> list[dict[str, Any]]:
-    return [_item(place, "place", [place]) for place in PLACEHOLDER_NAMED_PLACES]
+    return [
+        _item(place, [_accepted(place, "place")]) for place in PLACEHOLDER_NAMED_PLACES
+    ]
 
 
 def place_match_template_cases() -> list[dict[str, Any]]:
@@ -422,7 +434,7 @@ def unknown_words(case: dict[str, Any], allowlist: Allowlist) -> list[str]:
 
     Every string in the case is checked, except these fixed or map-made fields:
     a candidate's `ref` and `kind` (OSM ids and tags) and the case's `expected_ref`. An
-    item's `kind` must be a `LocationKind`. Any other word is allowed when it is a
+    accepted name's `kind` must be a `LocationKind`. Any other word is allowed when it is a
     generic word or a placeholder, or falls inside a whole allowlisted name. Digits must
     be a placeholder number, except in a candidate's `housenumber`, which is public map
     data. JSON numbers (coordinates, distances, scores) are not text and are not
@@ -460,7 +472,7 @@ def _string_problems(
             if not re.fullmatch(r"(template|pin)-\d+", value):
                 yield f"{where}: not template-<n> or pin-<n>"
             return
-        case ("items", _, "kind"):
+        case ("items", _, "accept", _, "kind"):
             if value not in get_args(LocationKind):
                 yield f"{where}: not a location kind"
             return
@@ -518,19 +530,15 @@ def _gate_counts(suite_name: str, cases: list[dict[str, Any]]) -> dict[str, int]
     return {
         "items": len(items),
         "names_person": sum(item["names_person"] for item in items),
-        "name_names_person": sum(item["name_names_person"] for item in items),
-        "place_named_after_person": sum(map(_is_place_named_after_a_person, items)),
+        "name_names_person": sum(
+            any(name["name_names_person"] for name in item["accept"]) for item in items
+        ),
+        "place_named_after_person": sum(
+            not item["names_person"]
+            and any(name["kind"] == "place" for name in item["accept"])
+            for item in items
+        ),
     }
-
-
-def _is_place_named_after_a_person(item: dict[str, Any]) -> bool:
-    surnames = {surname.casefold() for surname in PLACEHOLDER_SURNAMES}
-    return (
-        item["kind"] == "place"
-        and not item["names_person"]
-        and not item["name_names_person"]
-        and bool(surnames & set(_words(item["raw"])))
-    )
 
 
 def check_cases(cases_dir: Path = CASES_DIR) -> list[str]:

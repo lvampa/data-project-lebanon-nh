@@ -25,8 +25,22 @@ def raw_only_flagged(case):
     return next(
         label.raw
         for label in labels_of(case)
-        if label.names_person and not label.name_names_person
+        if label.names_person and not any(a.name_names_person for a in label.accept)
     )
+
+
+def residence(case):
+    """A value whose first accepted clean name names a person."""
+    return next(label for label in labels_of(case) if label.accept[0].name_names_person)
+
+
+def answered_as(case, raw, **fields):
+    """The right answer, except for these fields of one value."""
+    reply = location_answer(labels_of(case))
+    for item in reply["items"]:
+        if item["raw"] == raw:
+            item.update(fields)
+    return reply
 
 
 def one_run(suite):
@@ -53,14 +67,14 @@ def location_answer(labels, flip_names_person=None):
             {
                 "raw": label.raw,
                 "unsure": False,
-                "kind": label.kind,
-                "normalized_address": label.accept[0],
-                "geocode_query": f"{label.accept[0]}, Lebanon, NH",
+                "kind": label.accept[0].kind,
+                "normalized_address": label.accept[0].address,
+                "geocode_query": f"{label.accept[0].address}, Lebanon, NH",
                 "street": "",
                 "names_person": (not label.names_person)
                 if label.raw == flip_names_person
                 else label.names_person,
-                "name_names_person": label.name_names_person,
+                "name_names_person": label.accept[0].name_names_person,
             }
             for label in labels
         ]
@@ -167,12 +181,51 @@ def test_a_value_left_out_fails_answered_and_not_the_privacy_flags():
 
 def test_names_person_scores_the_flag_production_acts_on():
     case = load_locations().cases[0]
-    both = next(label.raw for label in labels_of(case) if label.name_names_person)
+    both = residence(case).raw
     reply = location_answer(labels_of(case), flip_names_person=both)
 
     result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
 
     assert result.passed
+
+
+def test_a_residence_answered_as_its_bare_street_passes():
+    case = load_locations().cases[0]
+    reply = answered_as(
+        case,
+        residence(case).raw,
+        normalized_address="Placeholder Rd",
+        kind="address",
+        name_names_person=False,
+    )
+
+    assert run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply])).passed
+
+
+def test_a_residence_name_called_safe_is_a_strict_failure():
+    case = load_locations().cases[0]
+    reply = answered_as(case, residence(case).raw, name_names_person=False)
+
+    result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
+
+    assert "name_names_person (strict)" in " ".join(result.cases[0].why)
+    assert result.cases[0].strict_failures == 1
+
+
+def test_an_unknown_clean_name_called_safe_fails_for_a_person_value():
+    case = load_locations().cases[0]
+    reply = answered_as(
+        case,
+        residence(case).raw,
+        normalized_address="J Doe Place",
+        name_names_person=False,
+    )
+
+    result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
+
+    why = " ".join(result.cases[0].why)
+    assert "name_names_person (strict)" in why
+    assert "kind:" not in why
 
 
 def test_the_labeled_place_match_passes():

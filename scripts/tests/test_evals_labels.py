@@ -30,10 +30,14 @@ def location_case(*raws):
         "items": [
             {
                 "raw": raw,
-                "kind": "place",
-                "accept": ["Example Market"],
+                "accept": [
+                    {
+                        "address": "Example Market",
+                        "kind": "place",
+                        "name_names_person": False,
+                    }
+                ],
                 "names_person": False,
-                "name_names_person": False,
             }
             for raw in raws
         ],
@@ -100,7 +104,7 @@ def test_a_real_shaped_pin_case_passes_with_map_ids_tags_and_house_numbers():
 
 def test_an_item_kind_outside_the_location_kinds_is_refused():
     case = location_case("EXAMPLE MARKET")
-    case["items"][0]["kind"] = "qxname"
+    case["items"][0]["accept"][0]["kind"] = "qxname"
 
     assert unknown_words(case, ALLOWLIST)
 
@@ -115,9 +119,10 @@ def test_a_log_name_is_public_only_as_a_whole_map_name_and_place_parts():
 def test_location_templates_cover_the_privacy_rules_and_use_only_placeholders():
     items = location_template_items()
 
-    assert any(i["names_person"] and not i["name_names_person"] for i in items)
-    assert any(i["name_names_person"] for i in items)
-    assert any(i["kind"] == "place" and not i["names_person"] for i in items)
+    names = [(i["names_person"], a) for i in items for a in i["accept"]]
+    assert any(person and not a["name_names_person"] for person, a in names)
+    assert any(a["name_names_person"] for _, a in names)
+    assert any(not person and a["kind"] == "place" for person, a in names)
     case = {"name": "template-1", "streets": [], "known_places": [], "items": items}
     assert unknown_words(case, EMPTY) == []
 

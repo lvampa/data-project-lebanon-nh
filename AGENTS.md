@@ -234,6 +234,20 @@ Say "the operator", not a person's name.
 - Tests belong to the task that adds the behavior.
 - Check tasks off as they land, and update the design when the build diverges.
 
+## 9. Vision
+
+`VISION.md` says what the project is for, what it refuses, and how to judge a change.
+Read it before designing a feature, reviewing a branch, or making a call the request doesn't settle.
+
+- **Designs:** a feature's `design.md` names the vision lines it serves, and any line it strains.
+- **Reviews:** check the change against the closing tests ("aligns when", "resisted when").
+  A change that hits a "resisted when" clause is blocking, like a bug or a privacy leak.
+  Quote the line in the review.
+- **Decisions:** when the vision settles a choice, follow it and cite the line.
+  When it doesn't, or a request conflicts with it, stop and ask the maintainer. Don't stretch a line to fit.
+- **Changes to the vision:** only with the maintainer's approval.
+  Propose line edits with the evidence behind them, and update the approval date when approved.
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.

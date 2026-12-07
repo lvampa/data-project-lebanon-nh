@@ -1,6 +1,6 @@
 import { summarizeQuestion } from './results'
 import { SAMPLE_QUESTIONS } from './questions-stub'
-import type { ElectionKind, ElectionsFile, Question } from './types'
+import type { ElectionKind, ElectionsFile, Question, QuestionBody } from './types'
 
 export interface QuestionEntry {
   id: string
@@ -44,10 +44,6 @@ export const raceAnchorAt = (date: string, office: string, position = 1): string
 export const raceAnchors = (date: string, offices: string[]): string[] =>
   uniqueIds(offices.map((office) => raceAnchor(date, office)))
 
-// A title is the AI's plain wording, and it shows only once a person has checked it.
-export const questionTitle = (question: Question): string =>
-  question.reviewed === true && question.title ? question.title : question.name
-
 function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
   const rows = sample
     ? SAMPLE_QUESTIONS.map((s) => ({
@@ -75,3 +71,9 @@ export const allQuestions = (data: ElectionsFile): QuestionEntry[] =>
 // and are never part of the list.
 export const findQuestion = (data: ElectionsFile, id: string | null): QuestionEntry | undefined =>
   [...entries(data, false), ...entries(data, true)].find((e) => e.id === id)
+
+export const BODY_LABEL: Record<QuestionBody, string> = {
+  city: 'City',
+  school: 'School district',
+  state: 'State constitution',
+}

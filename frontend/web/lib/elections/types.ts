@@ -1,71 +1,21 @@
+import type * as z from 'zod/mini'
+import type {
+  officialSchema,
+  officialsBlockSchema,
+  questionSchema,
+  raceSchema,
+  wardVotesSchema,
+} from '@project/ui/lib/schemas'
+
 export type ElectionKind = 'city' | 'primary' | 'general' | 'presidential'
 
-// Votes in Ward 1, 2 and 3. A ward the race was not on is null, not 0 votes.
-export type WardVotes = [number | null, number | null, number | null]
-
-export interface Race {
-  office: string
-  seats: number
-  term: string
-  // Candidate name and votes. The sheets' unnamed write-in row is spelled "Write-in".
-  candidates: [string, WardVotes][]
-}
-
-export interface Question {
-  name: string
-  // The wording is not in the sheets.
-  text: string | null
-  // The share of yes votes needed, when the sheet says.
-  threshold: number | null
-  yes: WardVotes
-  no: WardVotes
-  // What the sample ballots add. The export does not write these yet, so all are optional.
-  // Anything marked `stub` is placeholder data and the page labels it.
-  stub?: boolean
-  id?: string
-  body?: 'city' | 'school'
-  // A plain title and summary, written by AI. The page shows them only once `reviewed` is true.
-  title?: string
-  summary?: string
-  reviewed?: boolean
-  threshold_source?: 'ballot' | 'sheet'
-  effective?: string | null
-  // Only figures printed on the ballot.
-  cost?: { amount: number; funding: string; from_taxes: boolean } | null
-  recommendations?: { by: string; yes: number; no: number }[]
-  source?: { url: string; page: number | null }
-}
-
-// One seat on a body, as the planned `officials` block of elections.json writes it.
-export interface Official {
-  body: string
-  seat: string
-  // Null when nobody holds the seat, or a write-in won and the clerk did not publish the name.
-  holder: string | null
-  role: string | null
-  // YYYY-MM.
-  term_ends: string | null
-  how: 'elected' | 'appointed' | 'write-in' | 'vacant'
-  // YYYY-MM, for an appointment or a vacancy.
-  since?: string
-  race: {
-    date: string
-    office: string
-    margin: number | null
-    uncontested: boolean
-    // Which race it is when the election has several with the same office name, counting from 1.
-    // Left out for the first.
-    position?: number
-  } | null
-  note?: string
-}
-
-export interface OfficialsBlock {
-  stub: boolean
-  // YYYY-MM-DD.
-  as_of: string
-  officials: Official[]
-}
+// These shapes are the contract with the export, in shared/lib/schemas.ts.
+export type WardVotes = z.infer<typeof wardVotesSchema>
+export type Race = z.infer<typeof raceSchema>
+export type Question = z.infer<typeof questionSchema>
+export type Official = z.infer<typeof officialSchema>
+export type OfficialsBlock = z.infer<typeof officialsBlockSchema>
+export type QuestionBody = NonNullable<Question['body']>
 
 // One ward's count at one election.
 export interface WardCount {

@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
+import { BodyChip } from '@/components/elections/body-chip'
 import { questionId, raceAnchors, uniqueIds } from '@/lib/elections/questions'
 import { summarizeQuestion, summarizeRace } from '@/lib/elections/results'
 import { count, electionName, percent } from '@/lib/elections/turnout'
@@ -108,7 +109,10 @@ function QuestionCard({ question, id }: { question: Question; id: string }) {
   return (
     <article className={CARD}>
       <header className="flex items-start justify-between gap-3">
-        <h3 className="text-base font-semibold">{question.name}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-base font-semibold">{question.name}</h3>
+          <BodyChip body={question.body} />
+        </div>
         {passed !== null && (
           <span className="shrink-0 text-sm font-semibold">{passed ? '✓ Passed' : '✗ Failed'}</span>
         )}
@@ -128,7 +132,9 @@ function QuestionCard({ question, id }: { question: Question; id: string }) {
       {share !== null && (
         <p className="text-sm text-muted-foreground">
           {percent(share)} yes
-          {question.threshold !== null && ` · needed ${needed(question.threshold)}`}
+          {question.body === 'state'
+            ? " · Lebanon's vote on a statewide question"
+            : question.threshold !== null && ` · needed ${needed(question.threshold)}`}
         </p>
       )}
       <Link

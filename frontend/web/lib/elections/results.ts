@@ -42,7 +42,8 @@ export function summarizeQuestion(question: Question) {
   const yes = sum(question.yes)
   const no = sum(question.no)
   const share = yes + no > 0 ? yes / (yes + no) : null
-  const { threshold } = question
+  // A statewide vote decides a state question, so Lebanon's votes alone pass or fail nothing.
+  const threshold = question.body === 'state' ? null : question.threshold
   // A majority is more than half. A larger share, such as three fifths, passes when it is met.
   const passed =
     share === null || threshold === null

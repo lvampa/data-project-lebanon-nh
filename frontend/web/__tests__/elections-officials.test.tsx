@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { electionsFileSchema, officialsBlockSchema, questionSchema } from '@project/ui/lib/schemas'
+import { SAMPLE_QUESTIONS } from '@/lib/elections/questions-stub'
 import { ElectionsView } from '@/components/elections/elections-view'
 import { OfficialsView } from '@/components/elections/officials-view'
 import { QuestionView } from '@/components/elections/question-view'
@@ -174,44 +176,65 @@ describe('a ballot question page', () => {
     expect(screen.getByText(/January 1, 2099/)).toBeInTheDocument()
   })
 
-  it('shows every sample field, labeled sample data, with the full text folded away', () => {
+  it('shows every sample field, labeled sample data', () => {
     render(<QuestionView id={sample.id} data={data} />)
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Add $400,000 to the building reserve fund' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Sample Article' })).toBeInTheDocument()
+    expect(screen.getByText('School district')).toBeInTheDocument()
     expect(screen.getByText('Sample data')).toBeInTheDocument()
     expect(screen.getByText('Passed')).toBeInTheDocument()
     expect(screen.getByText('Needed: a majority, from the ballot')).toBeInTheDocument()
     expect(screen.getByText('$400,000. Funding: Year-end surplus.')).toBeInTheDocument()
     expect(screen.getByText('School Board, 9 to 0')).toBeInTheDocument()
-    expect(screen.getByText('Written by AI and checked by a person.')).toBeInTheDocument()
-    expect(screen.getByText('Full text').closest('details')).not.toHaveAttribute('open')
     expect(screen.getByRole('link', { name: 'Sample ballot (PDF)' })).toBeInTheDocument()
+  })
+
+  it('puts the ballot wording first, then the summary with its AI label and warning', () => {
+    render(<QuestionView id={sample.id} data={data} />)
+
+    const wording = screen.getByRole('heading', { name: 'Ballot wording' })
+    const summary = screen.getByRole('region', { name: 'AI summary' })
+    expect(wording.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText(/To see if the school district/)).toBeVisible()
+    expect(within(summary).getByText('AI summary')).toBeInTheDocument()
+    expect(summary).toHaveTextContent('Add $400,000 to the building reserve fund')
+    expect(summary).toHaveTextContent(
+      'AI summaries are not verified. Use the original wording above for the exact text.',
+    )
+  })
+
+  it('shows no AI summary where there is no wording to check it against', () => {
+    const noWording: Question = { ...sample.question, id: 'x', text: null }
+    const file = {
+      ...data,
+      elections: data.elections.map((e) =>
+        e.date === '2026-03-10' ? { ...e, questions: [noWording] } : e,
+      ),
+    }
+    render(<QuestionView id="x" data={file} />)
+
+    expect(screen.queryByRole('region', { name: 'AI summary' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/building reserve fund/)).not.toBeInTheDocument()
+  })
+
+  it("shows Lebanon's vote on a state question, and never passed or failed", () => {
+    render(<QuestionView id="sample-amendment" data={data} />)
+
+    expect(screen.getByRole('heading', { name: "Lebanon's vote" })).toBeInTheDocument()
+    expect(screen.getByText('State constitution')).toBeInTheDocument()
+    expect(
+      screen.getByText("A statewide vote decides this question. These are Lebanon's votes."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Passed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
   })
 
   it('leaves out the cost, effect and recommendation a question does not have, with no dash', () => {
     render(<QuestionView id={noThreshold.id} data={data} />)
 
-    for (const title of ['What it costs', 'Takes effect', 'Recommended by', 'What it does']) {
+    for (const title of ['What it costs', 'Takes effect', 'Recommended by', 'Ballot wording']) {
       expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument()
     }
-  })
-
-  it('does not show a title or summary a person has not checked', () => {
-    const unchecked: Question = { ...sample.question, id: 'x', reviewed: false }
-    const file = {
-      ...data,
-      elections: data.elections.map((e) =>
-        e.date === '2026-03-10' ? { ...e, questions: [unchecked] } : e,
-      ),
-    }
-    render(<QuestionView id="x" data={file} />)
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Sample Article' })).toBeInTheDocument()
-    expect(screen.queryByText(/Add \$400,000 to the building reserve fund/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/moves surplus/)).not.toBeInTheDocument()
-    expect(screen.queryByText('What it does')).not.toBeInTheDocument()
   })
 
   it('says so for an id it does not have', () => {
@@ -252,10 +275,46 @@ describe('what voters decided', () => {
     expect(screen.getByText('No questions match those filters.')).toBeInTheDocument()
   })
 
-  it('has no city or school tabs while no real question says which it is', () => {
+  it('has no body tabs while no real question says which body it is', () => {
     render(<QuestionsList data={data} />)
 
-    expect(screen.queryByRole('tab', { name: /School|City/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /School|City|State/ })).not.toBeInTheDocument()
+  })
+
+  it('filters by city, school and state, and labels an AI title under the real name', async () => {
+    const user = userEvent.setup()
+    const q = (body: 'city' | 'school' | 'state', extra?: Partial<Question>): Question => ({
+      name: `Question for ${body}`,
+      body,
+      text: 'Wording.',
+      threshold: 0.5,
+      yes: [2, 2, 2],
+      no: [1, 1, 1],
+      ...extra,
+    })
+    const file = {
+      ...data,
+      elections: [
+        {
+          date: '2090-11-07',
+          kind: 'general' as const,
+          missing: 'x',
+          questions: [q('city'), q('school', { ai_title: 'A plain title' }), q('state')],
+        },
+      ],
+    }
+    render(<QuestionsList data={file} />)
+
+    const school = screen.getByText('Question for school').closest('tr')!
+    expect(within(school).getByText('AI summary')).toBeInTheDocument()
+    expect(school.textContent!.indexOf('Question for school')).toBeLessThan(
+      school.textContent!.indexOf('A plain title'),
+    )
+    expect(screen.getByText('Question for state').closest('tr')).not.toHaveTextContent('Passed')
+
+    await user.click(screen.getByRole('tab', { name: 'State constitution' }))
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 1)
+    expect(screen.getByText('Question for state')).toBeInTheDocument()
   })
 
   it('never lists a sample question, but gives every real one its own id', () => {
@@ -370,5 +429,15 @@ describe('the Elections page', () => {
     const race = document.getElementById('race-2025-03-11-ward-1-councilor')
     expect(race).toBeInTheDocument()
     expect(scroll).toHaveBeenCalled()
+  })
+})
+
+describe('the contract with the export', () => {
+  it('accepts the checked-in data, the sample officials and the sample questions', () => {
+    expect(electionsFileSchema.safeParse(data).success).toBe(true)
+    expect(officialsBlockSchema.safeParse(getOfficials()).success).toBe(true)
+    for (const { question } of SAMPLE_QUESTIONS) {
+      expect(questionSchema.safeParse(question).success).toBe(true)
+    }
   })
 })

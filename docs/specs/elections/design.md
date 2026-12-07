@@ -52,6 +52,23 @@ interface ElectionsFile {
 - **Preliminary results are marked**, as hollow points and a badge, until the clerk marks them final.
 - **No slider component existed**, so the start-year slider is the shadcn Slider on Base UI.
 
+## Officials and ballot questions
+
+`/elections/officials` lists elected seats only: the City Council, School Board and Library Trustees, with ward officers in a fold-out.
+State and federal representatives are a link to the city's page.
+Roles, appointments and resignations come from a hand-kept overrides file.
+The page is reachable by URL only until the export writes it.
+
+`/elections/question` shows one ballot question: city, school district or state constitution.
+The ballot's wording comes first.
+An AI title and summary follow, labeled and marked unverified, and only where there is wording to check them against.
+A state question shows Lebanon's vote and no passed or failed, since a statewide vote decides it.
+A result shows only when the share needed to pass is on record, and 2015 to 2019 keep "wording not on record".
+
+The shapes are `electionsFileSchema` in `shared/lib/schemas.ts`.
+
+Vision lines served: "Elected officials are fair subjects for pages about their public record", "Report what the record says" and "the original wording comes first, and the summary is labeled as AI-written and unverified".
+
 ## Not in this version
 
 State and federal races, a ward lookup, candidate history, party registration, and a CSV download per chart.

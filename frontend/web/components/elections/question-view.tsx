@@ -1,14 +1,15 @@
 'use client'
 import Link from 'next/link'
+import { AiChip } from '@/components/elections/ai-chip'
+import { BodyChip } from '@/components/elections/body-chip'
 import { ResultChip } from '@/components/elections/result-chip'
 import { SampleBadge } from '@/components/sample-badge'
-import { findQuestion, questionTitle } from '@/lib/elections/questions'
+import { findQuestion } from '@/lib/elections/questions'
 import { summarizeQuestion } from '@/lib/elections/results'
 import { count, longDate, percent } from '@/lib/elections/turnout'
-import type { ElectionsFile } from '@/lib/elections/types'
+import type { ElectionsFile, Question } from '@/lib/elections/types'
 
 const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
-const BODY = { city: 'City', school: 'School district' }
 const WARDS = ['Ward 1', 'Ward 2', 'Ward 3']
 const CLERK = 'https://www.lebanonnh.gov/592/Election-Results'
 
@@ -32,6 +33,15 @@ function NotFound() {
   )
 }
 
+// What it took to pass, or why no result is shown.
+function passRule(q: Question): string {
+  if (q.body === 'state')
+    return "A statewide vote decides this question. These are Lebanon's votes."
+  if (q.threshold === null) return "Result not shown: the share needed to pass isn't on record."
+  const needed = q.threshold === 0.5 ? 'a majority' : `${Math.round(q.threshold * 100)}% yes`
+  return `Needed: ${needed}${q.threshold_source === 'ballot' ? ', from the ballot' : ''}`
+}
+
 // One ballot question: its result by ward, and what the sample ballots add. Anything the page does
 // not have is left out, and the missing wording and threshold are said in words.
 export function QuestionView({ id, data }: { id: string | null; data: ElectionsFile }) {
@@ -39,10 +49,9 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
   if (!entry) return <NotFound />
   const { question: q, date } = entry
   const { yes, no, share } = summarizeQuestion(q)
-  // A title or summary is shown only once a person has checked it.
-  const checked = q.reviewed === true
-  const title = questionTitle(q)
-  const eyebrow = [q.body && BODY[q.body], checked && q.title ? q.name : null].filter(Boolean)
+  const state = q.body === 'state'
+  // The summary is only ever read beside the wording it summarizes.
+  const summary = q.text && (q.ai_title || q.ai_summary)
   const wardShares = q.yes.map((v, i) => {
     const total = (v ?? 0) + (q.no[i] ?? 0)
     return total > 0 ? (v ?? 0) / total : null
@@ -53,14 +62,15 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
         <Link href="/elections" className={LINK}>
           ← Elections · {longDate(date)}
         </Link>
-        {eyebrow.length > 0 && <p className="eyebrow mt-4">{eyebrow.join(' · ')}</p>}
+        <p className="eyebrow mt-4">Ballot question</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-          <h1 className="text-display-2">{title}</h1>
+          <h1 className="text-display-2">{q.name}</h1>
+          <BodyChip body={q.body} />
           {q.stub && <SampleBadge />}
         </div>
       </header>
 
-      <Block title="Result">
+      <Block title={state ? "Lebanon's vote" : 'Result'}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <ResultChip passed={entry.passed} />
           <span className="tabular-nums">
@@ -68,16 +78,7 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
             {share !== null && ` · ${percent(share)} yes`}
           </span>
         </div>
-        {q.threshold === null ? (
-          <p className="text-sm text-muted-foreground">
-            Result not shown: the share needed to pass isn&apos;t on record.
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Needed: {q.threshold === 0.5 ? 'a majority' : `${Math.round(q.threshold * 100)}% yes`}
-            {q.threshold_source === 'ballot' && ', from the ballot'}
-          </p>
-        )}
+        <p className="text-sm text-muted-foreground">{passRule(q)}</p>
         <ul className="mt-2 flex flex-col gap-2">
           {WARDS.map((ward, i) => (
             <li key={ward}>
@@ -98,11 +99,32 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
         </ul>
       </Block>
 
-      {checked && q.summary && (
-        <Block title="What it does">
-          <p className="max-w-prose">{q.summary}</p>
-          <p className="text-sm text-muted-foreground">Written by AI and checked by a person.</p>
+      {q.text ? (
+        <Block title="Ballot wording">
+          <p className="max-w-prose">{q.text}</p>
         </Block>
+      ) : (
+        <p className="max-w-prose text-sm text-muted-foreground">
+          The clerk&apos;s results don&apos;t include this question&apos;s wording. We&apos;re
+          adding it from the sample ballots.
+        </p>
+      )}
+      {summary && (
+        <section aria-label="AI summary" className="flex flex-col gap-1.5">
+          <div>
+            <AiChip />
+          </div>
+          {q.ai_title && <h2 className="text-base font-semibold">{q.ai_title}</h2>}
+          {q.ai_summary && <p className="max-w-prose">{q.ai_summary}</p>}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium text-primary">
+              About this summary
+            </summary>
+            <p className="mt-1 text-muted-foreground">
+              AI summaries are not verified. Use the original wording above for the exact text.
+            </p>
+          </details>
+        </section>
       )}
       {q.cost && (
         <Block title="What it costs">
@@ -125,17 +147,6 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
             </p>
           ))}
         </Block>
-      )}
-      {q.text ? (
-        <details className="border-t border-border pt-3 text-sm">
-          <summary className="cursor-pointer font-medium text-primary">Full text</summary>
-          <p className="mt-2 max-w-prose">{q.text}</p>
-        </details>
-      ) : (
-        <p className="max-w-prose text-sm text-muted-foreground">
-          The clerk&apos;s results don&apos;t include this question&apos;s wording. We&apos;re
-          adding it from the sample ballots.
-        </p>
       )}
 
       <Block title="Sources">

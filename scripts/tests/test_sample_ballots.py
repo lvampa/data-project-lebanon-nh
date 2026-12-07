@@ -171,3 +171,9 @@ def test_an_unknown_ballot_fails_the_run(db_session):
     counts = run(site.client(), MagicMock())
 
     assert f"{SITE}/DocumentCenter/View/23054" in counts.failed
+
+
+def test_city_of_lebanon_in_a_label_does_not_make_a_state_ballot_a_city_one():
+    assert sample_ballots.ballot_body("City of Lebanon State Ballot") == "state"
+    assert sample_ballots.ballot_body("City of Lebanon Ballot") is None
+    assert sample_ballots.ballot_body("City Ballot") == "city"

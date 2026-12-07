@@ -296,9 +296,10 @@ def _page_of(text: str, collapsed_pages: Sequence[str]) -> int | None:
     return None
 
 
-def document_hash(document: BallotDocument) -> str:
+def pages_hash(pages: Sequence[str]) -> str:
+    """The text and the prompt version a read is made on."""
     return hashlib.sha256(
-        json.dumps([BALLOT_PROMPT_VERSION, document.pages]).encode()
+        json.dumps([BALLOT_PROMPT_VERSION, list(pages)]).encode()
     ).hexdigest()
 
 
@@ -309,7 +310,7 @@ def needs_reading(document: BallotDocument, redo: bool) -> bool:
     """
     if not any(page.strip() for page in document.pages):
         return False
-    return redo or document.read_hash != document_hash(document)
+    return redo or document.read_hash != pages_hash(document.pages)
 
 
 def store(
@@ -318,11 +319,12 @@ def store(
     checked: Checked,
     backend: AiBackend,
     call_id: str | None,
-) -> int:
+    text_hash: str,
+) -> bool:
     """Replace the document's questions with the checked ones, in one transaction.
 
     A read that finds none, or fewer than are stored, changes nothing: a failed run leaves
-    the data as it was. Returns the number stored, 0 when the old ones were kept.
+    the data as it was. Returns whether the questions were replaced.
     """
     stored = session.scalar(
         select(func.count())
@@ -336,7 +338,7 @@ def store(
             stored=stored,
             url=document.source_url,
         )
-        return 0
+        return False
     session.execute(
         delete(BallotQuestion).where(BallotQuestion.document_id == document.id)
     )
@@ -361,7 +363,7 @@ def store(
                     for r in question.recommendations
                 ]
                 or None,
-                text_hash=document_hash(document),
+                text_hash=text_hash,
                 prompt_version=BALLOT_PROMPT_VERSION,
                 ai_backend=backend.name,
                 model=backend.model,
@@ -370,7 +372,7 @@ def store(
             )
         )
     session.commit()
-    return len(checked.accepted)
+    return True
 
 
 @dataclass
@@ -414,7 +416,11 @@ def _read_document(
     document: BallotDocument,
     result: RunResult,
 ) -> None:
-    prompt = ballot_prompt(document.body, document.election_year, document.pages)
+    # The text is taken once. The scraper may save new pages during the call, and the read is
+    # recorded against the text that was sent, so new text is read on the next run.
+    pages = list(document.pages)
+    text_hash = pages_hash(pages)
+    prompt = ballot_prompt(document.body, document.election_year, pages)
     started = time.monotonic()
     called_at = datetime.now(UTC)
     answer: dict[str, Any] | None = None
@@ -423,7 +429,7 @@ def _read_document(
     error: str | None = None
     try:
         answer = backend.complete(prompt, prompt_schema(), CALL_TIMEOUT_SECONDS)
-        checked = check_answer(answer, document.pages)
+        checked = check_answer(answer, pages)
         outcome = "partial" if checked.discarded else "ok"
     except AiBackendUnavailable as exc:
         outcome, error, result.stopped = "unavailable", str(exc), True
@@ -456,9 +462,22 @@ def _read_document(
     result.discarded += len(checked.discarded)
     for reason in checked.discarded:
         logfire.warning("question discarded", url=document.source_url, reason=reason)
-    result.questions += store(session, document, checked, backend, call_id)
-    document.read_hash = document_hash(document)
-    session.commit()
+    had_questions = bool(
+        session.scalar(
+            select(func.count())
+            .select_from(BallotQuestion)
+            .where(BallotQuestion.document_id == document.id)
+        )
+    )
+    replaced = store(session, document, checked, backend, call_id, text_hash)
+    if replaced:
+        result.questions += len(checked.accepted)
+    # The read is recorded when it replaced the questions, or when the ballot truly has none.
+    # A read that was discarded or came up short is asked again, not marked done.
+    answered_none = not checked.accepted and not checked.discarded and not had_questions
+    if replaced or answered_none:
+        document.read_hash = text_hash
+        session.commit()
 
 
 def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) -> int:
@@ -488,7 +507,7 @@ def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) ->
     )
     if result.stopped:
         print("The AI backend is logged out or at its limit. Stopped early.")
-    return 1 if result.failed and not result.documents else 0
+    return 1 if result.stopped or result.failed else 0
 
 
 def _eval(backend: AiBackend) -> int:

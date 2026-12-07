@@ -64,7 +64,8 @@ def document_url(document_id: str | int) -> str:
 
 def ballot_body(label: str) -> str | None:
     """ "school", "city" or "state" from a link's text, or None when it says none of them."""
-    lowered = label.lower()
+    # "City of Lebanon" names the city on every ballot, so it says nothing about the kind.
+    lowered = label.lower().replace("city of lebanon", "")
     if "school" in lowered:
         return "school"
     if "city" in lowered or "municipal" in lowered:

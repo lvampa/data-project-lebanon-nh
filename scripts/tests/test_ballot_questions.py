@@ -427,3 +427,61 @@ def test_three_fifths_majority_of_those_voting_is_three_fifths():
 
     assert threshold_of(text) == 0.6
     assert threshold_of("by a 2/3 majority of the voters") == 2 / 3
+
+
+def test_a_corrected_ballot_that_came_up_short_is_asked_again(db_session, ai_calls_log):
+    document = add_document(db_session)
+    reserve = (
+        "Article 03 Reserve Fund To see if the District will put $50,000 in a fund. "
+        "(3/5 vote required)"
+    )
+    both = {"questions": [item(), item(reserve, number=3)]}
+    bq.run(FakeBackend(replies=[both]), ai_calls_log)
+    document.pages = [PAGES[0], "Page two corrected"]
+    db_session.commit()
+    backend = FakeBackend(replies=[good_answer(), good_answer()])
+
+    bq.run(backend, ai_calls_log)
+    bq.run(backend, ai_calls_log)
+
+    # The corrected ballot gave one question of two stored. They were kept, and the short read
+    # was not recorded, so the next run asked again.
+    assert len(backend.calls) == 2
+    assert len(db_session.scalars(select(BallotQuestion)).all()) == 2
+
+
+def test_a_read_where_every_answer_was_discarded_is_asked_again(
+    db_session, ai_calls_log
+):
+    add_document(db_session)
+    bad = {"questions": [item("not on the ballot")]}
+    bq.run(FakeBackend(replies=[bad]), ai_calls_log)
+    backend = FakeBackend(replies=[good_answer()])
+
+    bq.run(backend, ai_calls_log)
+
+    assert len(backend.calls) == 1
+
+
+def test_text_saved_during_the_call_is_not_marked_read(db_session, ai_calls_log):
+    document = add_document(db_session)
+
+    class ScrapeDuringCall(FakeBackend):
+        def complete(self, prompt, schema, timeout_s=300):
+            document.pages = [*PAGES, "A page the scraper saved meanwhile"]
+            db_session.commit()
+            return super().complete(prompt, schema, timeout_s)
+
+    bq.run(ScrapeDuringCall(replies=[good_answer()]), ai_calls_log)
+    backend = FakeBackend(replies=[good_answer()])
+
+    bq.run(backend, ai_calls_log)
+
+    assert len(backend.calls) == 1
+
+
+def test_main_exits_one_when_a_ballot_failed(db_session, ai_calls_log):
+    add_document(db_session)
+    backend = FakeBackend(replies=[AiCallFailed("boom")])
+
+    assert bq.main([], backend_factory=lambda: backend) == 1

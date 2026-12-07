@@ -1,5 +1,6 @@
 //! `elections.json`: turnout, city races and ballot questions, ward outlines, population and
-//! the officials, in the shape of `electionsFileSchema` in `frontend/shared/lib/schemas.ts`.
+//! the officials, in the shape of `electionsFileSchema` in `frontend/shared/lib/schemas.ts`
+//! (on the UI branch until it merges).
 //!
 //! The database keeps everything the clerk's sheets offer. This file decides what is
 //! published: turnout for every election, races and questions for city elections, the
@@ -204,7 +205,7 @@ pub async fn build(pool: &PgPool) -> Result<ElectionsFile> {
             .await?;
     let mut elections = elections_from(&sheets, &turnout, &races);
     ballots::attach(&mut elections, &ballot_rows)?;
-    let officials = officials::build(&elections, chrono::Utc::now().date_naive());
+    let officials = officials::build(&elections, officials::today_in_new_york(chrono::Utc::now()));
     Ok(ElectionsFile {
         elections,
         wards: serde_json::from_str(WARDS_JSON)?,

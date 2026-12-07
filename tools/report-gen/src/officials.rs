@@ -5,7 +5,7 @@
 //! appointed, so the block has no roles, appointments or vacancies. The page's roster and a file of
 //! overrides for those are deferred.
 
-use chrono::{Datelike, NaiveDate, Weekday};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc, Weekday};
 use serde::Serialize;
 
 use crate::elections::{Election, Race};
@@ -167,7 +167,7 @@ fn sum(votes: &[Option<i32>; 3]) -> i32 {
 /// it goes last and cannot win. The top `seats` of the others won, except those tied with the
 /// first to miss out.
 pub fn summarize_race(race: &Race) -> RaceSummary {
-    let seats = usize::try_from(race.seats).unwrap_or(1);
+    let seats = seats_of(race);
     let mut named: Vec<(&str, i32)> = Vec::new();
     let mut write_in_votes = 0;
     let mut write_in_rows = Vec::new();
@@ -237,7 +237,45 @@ fn seat_order(seat: &str) -> u8 {
     if seat == "At-large" { 9 } else { 0 }
 }
 
+/// The seats a race fills. A "(0)" cell on a sheet still means a seat was on the ballot.
+fn seats_of(race: &Race) -> usize {
+    usize::try_from(race.seats).unwrap_or(1).max(1)
+}
+
+/// The officials one race gives, and what is needed to tell whether a newer race replaces them.
+struct RaceOfficials {
+    body: Body,
+    seat: String,
+    term_ends: String,
+    date: NaiveDate,
+    seats: usize,
+    officials: Vec<Official>,
+}
+
 fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> {
+    let races = current_races(elections, as_of);
+    // A newer race for the same seat and the same term end replaces an older one that filled no
+    // more seats: the 2025 and 2026 Ward 2 moderator races both end in March 2027, and only the
+    // 2026 winner holds the seat. Staggered seats end in different years and both stay. A newer
+    // race with fewer seats, such as one vacancy among three trustees, replaces nobody, since the
+    // sheet does not say which holder it replaces.
+    let replaced = |race: &RaceOfficials| {
+        races.iter().any(|other| {
+            other.body == race.body
+                && other.seat == race.seat
+                && other.term_ends == race.term_ends
+                && other.date > race.date
+                && other.seats >= race.seats
+        })
+    };
+    races
+        .iter()
+        .filter(|race| !replaced(race))
+        .flat_map(|race| race.officials.iter().cloned())
+        .collect()
+}
+
+fn current_races(elections: &[Election], as_of: NaiveDate) -> Vec<RaceOfficials> {
     let mut found = Vec::new();
     for election in elections {
         let Ok(date) = election.date.parse::<NaiveDate>() else {
@@ -256,46 +294,64 @@ fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> 
             if term_has_ended(&term_ends, as_of) {
                 continue;
             }
-            let link = |summary: &RaceSummary| RaceLink {
+            let summary = summarize_race(race);
+            let link = RaceLink {
                 date: election.date.clone(),
                 office: race.office.clone(),
                 margin: summary.margin,
                 uncontested: summary.uncontested,
                 position: (position > 1).then_some(position),
             };
-            let summary = summarize_race(race);
+            let official = |holder: Option<String>, how: How| Official {
+                body,
+                seat: seat.clone(),
+                holder,
+                term_ends: Some(term_ends.clone()),
+                how,
+                race: Some(link.clone()),
+            };
+            let seats = seats_of(race);
             let winners: Vec<&CandidateRow> = summary.ordered.iter().filter(|c| c.won).collect();
-            let seats = usize::try_from(race.seats).unwrap_or(1);
-            for winner in &winners {
-                found.push(Official {
-                    body,
-                    seat: seat.clone(),
-                    holder: Some(holder_name(&winner.name)),
-                    term_ends: Some(term_ends.clone()),
-                    how: How::Elected,
-                    race: Some(link(&summary)),
-                });
-            }
+            let mut officials: Vec<Official> = winners
+                .iter()
+                .map(|w| official(Some(holder_name(&w.name)), How::Elected))
+                .collect();
             // A seat no named candidate won, with write-in votes cast, went to a write-in whose
             // name the clerk does not publish. A seat with none is not listed: the sheet cannot
             // say it is vacant.
-            let unfilled = winners.len()..seats;
             let tied = summary.ordered.iter().filter(|c| !c.write_in).count() > seats;
             if summary.write_in_votes > 0 && !tied {
-                for _ in unfilled {
-                    found.push(Official {
-                        body,
-                        seat: seat.clone(),
-                        holder: None,
-                        term_ends: Some(term_ends.clone()),
-                        how: How::WriteIn,
-                        race: Some(link(&summary)),
-                    });
-                }
+                officials.extend((winners.len()..seats).map(|_| official(None, How::WriteIn)));
             }
+            found.push(RaceOfficials {
+                body,
+                seat: seat.clone(),
+                term_ends: term_ends.clone(),
+                date,
+                seats,
+                officials,
+            });
         }
     }
     found
+}
+
+/// Today's date in New York, where the city is. The United States changes its clocks on the
+/// second Sunday of March and the first Sunday of November, at 2am local time.
+pub fn today_in_new_york(now: DateTime<Utc>) -> NaiveDate {
+    let year = now.year();
+    let change = |month: u32, nth: u8, hour: u32| {
+        NaiveDate::from_weekday_of_month_opt(year, month, Weekday::Sun, nth)
+            .and_then(|day| day.and_hms_opt(hour, 0, 0))
+            .map(|at| at.and_utc())
+    };
+    // 2am EST is 07:00 UTC, and 2am EDT is 06:00 UTC.
+    let summer = match (change(3, 2, 7), change(11, 1, 6)) {
+        (Some(start), Some(end)) => now >= start && now < end,
+        _ => false,
+    };
+    let offset = if summer { 4 } else { 5 };
+    (now - Duration::hours(offset)).date_naive()
 }
 
 #[cfg(test)]
@@ -657,5 +713,142 @@ mod tests {
                 .iter()
                 .any(|o| o["how"] == "write-in" && o["holder"].is_null())
         );
+    }
+
+    #[test]
+    fn a_newer_race_for_the_same_seat_and_term_end_replaces_the_older_one() {
+        // The 2025 race is two years and the 2026 one is one year, and both end in March 2027.
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![race(
+                    "Ward 2 Moderator",
+                    1,
+                    "2 year term",
+                    &[("Old Holder", [NONE, Some(9), NONE])],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![race(
+                    "Ward 2 Ward Moderator",
+                    1,
+                    "1 year term",
+                    &[("New Holder", [NONE, Some(9), NONE])],
+                )],
+            ),
+        ];
+
+        let officials = build(&elections, day("2026-12-07")).officials;
+
+        let holders: Vec<_> = officials.iter().map(|o| o.holder.as_deref()).collect();
+        assert_eq!(holders, [Some("New Holder")]);
+    }
+
+    #[test]
+    fn staggered_seats_of_one_office_with_different_term_ends_both_stay() {
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![race(
+                    "Councilors At-Large",
+                    2,
+                    "2 year term",
+                    &[
+                        ("First A", [Some(9), NONE, NONE]),
+                        ("First B", [Some(8), NONE, NONE]),
+                    ],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![race(
+                    "Councilors At-Large",
+                    1,
+                    "2 year term",
+                    &[("Second A", [Some(9), NONE, NONE])],
+                )],
+            ),
+        ];
+
+        let officials = build(&elections, day("2026-12-07")).officials;
+
+        assert_eq!(officials.len(), 3);
+    }
+
+    #[test]
+    fn a_newer_race_with_fewer_seats_does_not_replace_a_full_board() {
+        // Three trustees through 2028, then one vacancy filled to the same month.
+        let elections = vec![
+            election(
+                "2025-03-11",
+                vec![race(
+                    "Library Board of Trustees",
+                    3,
+                    "3 year term",
+                    &[
+                        ("A", [Some(9), NONE, NONE]),
+                        ("B", [Some(8), NONE, NONE]),
+                        ("C", [Some(7), NONE, NONE]),
+                    ],
+                )],
+            ),
+            election(
+                "2026-03-10",
+                vec![race(
+                    "Library Board of Trustees",
+                    1,
+                    "2 year term",
+                    &[("D", [Some(9), NONE, NONE])],
+                )],
+            ),
+        ];
+
+        let officials = build(&elections, day("2026-12-07")).officials;
+
+        assert_eq!(officials.len(), 4);
+    }
+
+    #[test]
+    fn two_races_of_one_office_in_the_same_election_both_stay() {
+        let council = |name: &str| {
+            race(
+                "Ward 1 Councilor",
+                1,
+                "2 year term",
+                &[(name, [Some(10), NONE, NONE])],
+            )
+        };
+        let elections = vec![election("2026-03-10", vec![council("A"), council("B")])];
+
+        assert_eq!(build(&elections, day("2026-12-07")).officials.len(), 2);
+    }
+
+    #[test]
+    fn a_zero_seat_cell_counts_as_one_seat() {
+        let r = race(
+            "Ward 1 Moderator",
+            0,
+            "2 year term",
+            &[("A", [Some(5), NONE, NONE]), ("B", [Some(4), NONE, NONE])],
+        );
+
+        let summary = summarize_race(&r);
+
+        assert_eq!(summary.margin, Some(1));
+    }
+
+    #[test]
+    fn the_date_in_new_york_follows_daylight_time() {
+        let at = |text: &str| today_in_new_york(text.parse::<DateTime<Utc>>().unwrap());
+
+        // 03:00 UTC on 10 March 2026 is 11pm the evening before in EDT, which began on the 8th.
+        assert_eq!(at("2026-03-10T03:00:00Z"), day("2026-03-09"));
+        // The same hour in January is 10pm EST the evening before.
+        assert_eq!(at("2026-01-10T03:00:00Z"), day("2026-01-09"));
+        // 04:30 UTC in summer is 12:30am EDT, the same day.
+        assert_eq!(at("2026-07-10T04:30:00Z"), day("2026-07-10"));
+        // The same time in winter is still the evening before.
+        assert_eq!(at("2026-12-10T04:30:00Z"), day("2026-12-09"));
     }
 }

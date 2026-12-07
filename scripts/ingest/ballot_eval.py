@@ -19,6 +19,7 @@ from typing import Any
 
 from scripts.ingest.ballot_questions import (
     CALL_TIMEOUT_SECONDS,
+    AnswerOffSchema,
     Checked,
     ReadQuestion,
     ballot_prompt,
@@ -117,7 +118,19 @@ def run_eval(backend: AiBackend, cases: Sequence[Case] | None = None) -> list[Sc
     for case in cases if cases is not None else load_cases():
         prompt = ballot_prompt(case.body, case.election_year, case.pages)
         answer = backend.complete(prompt, prompt_schema(), CALL_TIMEOUT_SECONDS)
-        scores.append(score(case, check_answer(answer, case.pages)))
+        try:
+            checked = check_answer(answer, case.pages)
+        except AnswerOffSchema as exc:
+            scores.append(
+                Score(
+                    case.name,
+                    expected=len(case.questions),
+                    missing=[collapse(q.text)[:50] for q in case.questions],
+                    wrong=[f"answer off schema: {str(exc)[:100]}"],
+                )
+            )
+            continue
+        scores.append(score(case, checked))
     return scores
 
 

@@ -127,6 +127,9 @@ It strains nothing: appointed boards stay out, as the vision leaves them undecid
   The unnamed write-in row cannot win.
   A seat with no named winner is `write-in` with no holder when write-ins got votes, and is not listed otherwise, since the sheet cannot say it is vacant.
   A tie for the last seat lists no one for it.
+- **One holder per seat.** A newer race for the same seat and term end replaces an older one that filled no more seats, so the 2025 and 2026 Ward 2 moderators, both ending in March 2027, show only the 2026 winner.
+  Seats that end in different years, such as at-large councilors elected in alternate years, all stay.
+  A newer race with fewer seats, such as one vacancy among three trustees, replaces no one, since the sheet does not say which holder it replaces.
 - **Current.** A winner is listed through the election day that ends the term, the second Tuesday of March, since the new results are not in the database until after it.
 - **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
   `position` is left out for the first, so the page's "-2" anchors land.
@@ -168,9 +171,10 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   Each label has the number, the wording, the threshold and the board's votes.
   A case passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
   A prompt or model change runs it before it is used, as the vision asks.
-  Titles and summaries are prose and are not scored.
+  The score covers the number, the wording, the threshold and the recommendation, not titles or summaries, which are prose.
 - **Reads.** A ballot's read is recorded with the text and prompt it was read on, so a ballot with no questions is not asked again until its text or the prompt changes, or `--redo`.
-  A read that finds fewer questions than are stored changes nothing, so a bad run cannot shrink what is published.
+  A read that finds fewer questions than are stored, or whose answers were all discarded, changes nothing and is not recorded, so a bad run cannot shrink what is published and is asked again.
+  The text is taken once before the call, so text saved during it is read on the next run.
 - **No review gate.** Titles and summaries publish labeled as AI-written and unverified, and only beside the original wording.
   The export drops them when the question has no text.
 - **Fields.** Rules first, as the vision asks: code reads the threshold ("(Majority vote required)", "(3/5 vote required)") and the board's recommendation from the wording, and the AI does not.

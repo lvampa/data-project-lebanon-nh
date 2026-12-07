@@ -122,3 +122,12 @@ def test_the_command_exits_one_when_a_call_fails():
     backend = FakeBackend(replies=[AiCallFailed("boom")])
 
     assert bq.main(["--eval"], backend_factory=lambda: backend) == 1
+
+
+def test_an_answer_of_the_wrong_shape_fails_the_case_instead_of_stopping_the_eval():
+    replies = [{"questions": [{"text": "x"}]}, *[answer_for(c) for c in CASES[1:]]]
+
+    scores = run_eval(FakeBackend(replies=replies))
+
+    assert not scores[0].passed
+    assert all(s.passed for s in scores[1:])

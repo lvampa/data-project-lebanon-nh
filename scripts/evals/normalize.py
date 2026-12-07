@@ -84,9 +84,7 @@ def load_incident_types(
 ) -> Dataset[IncidentTypeInputs, Checked[IncidentTypeItem], list[IncidentTypeLabel]]:
     """One case per JSON file: name, names_in_use, and items of raw and accept."""
     cases = [
-        Case[
-            IncidentTypeInputs, Checked[IncidentTypeItem], list[IncidentTypeLabel]
-        ](
+        Case[IncidentTypeInputs, Checked[IncidentTypeItem], list[IncidentTypeLabel]](
             name=case["name"],
             inputs=IncidentTypeInputs(
                 [item["raw"] for item in case["items"]], case["names_in_use"]

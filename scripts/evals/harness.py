@@ -141,7 +141,8 @@ def render(result: SuiteResult) -> str:
 
 def fingerprint[I, O, L](suite: Suite[I, O, L], model: str) -> str:
     """A sha256 of the model, the runs, needed and strict, and each case's prompt,
-    schema and labels (its metadata, as JSON).
+    schema and labels: `json.dumps` with sorted keys of the case metadata, with
+    dataclasses turned to dicts by `dataclasses.asdict`.
 
     It changes with any change to the prompt's wording, the schema, the cases, their
     labels, the pass rule or the model, whether or not the prompt version was bumped.

@@ -16,7 +16,7 @@ Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`),
 
 Vision lines served: "versioned prompts, evals against a labeled set that every prompt or model change must pass", "measured by evals and corrected by a person's decision", "Until the project can pay for API calls, AI runs on the maintainer's own plan" and "Real resident strings never go into the repo".
 Lines it strains:
-- "The labeled set is made from real examples with names and identifying details changed": location cases are built from placeholder templates, not from real rows. Connor approved this on 2026-12-07 as temporary, until a migration records who set each spelling's flag.
+- "The labeled set is made from real examples with names and identifying details changed": location cases are built from placeholder templates, not from real rows. The operator approved this on 2026-12-07 as temporary, until a migration records who set each spelling's flag.
 - "calls through the API": calls go through `claude -p` until the project can pay.
 - "no new tool, service or dependency comes in without the maintainer's direct approval": pydantic-evals was approved, but brings pydantic-ai-slim, pydantic-graph, genai-prices and griffelib with it.
 
@@ -136,11 +136,11 @@ No one labels a case by hand, and no AI answer becomes a label, since the AI wou
 A `human` spelling can still carry the AI's `names_person`: the admin keeps the AI's flag when it sends none, and nothing records who set a spelling's flag.
 So a real row's flag cannot be trusted as a person's decision, and rebuilding real text by rule could keep a name the AI wrongly called safe.
 Location cases are templates until a migration records who set a spelling's flag, and the location suite, the names-a-person flags included, gates on them.
-Connor decided this on 2026-12-07, as a temporary strain on the vision's "made from real examples" line.
+The operator decided this on 2026-12-07, as a temporary strain on the vision's "made from real examples" line.
 Rejected: scrubbing real rows against an allowlist of words, which a review showed can keep a surname that is also part of a street name, for about 4 usable rows.
 
 **What a place-match case holds.**
-The log name is kept only when it is one whole name from the OpenStreetMap snapshot plus words for parts of a place, with no digits and no words about a person.
+The log name is the part production sends, the text before the last ", ", and is kept only when it is one whole name from the OpenStreetMap snapshot plus words for parts of a place, with no digits and no words about a person.
 Candidates are the snapshot's features, which are public map data.
 The allowlist, `cases/normalize/allowlist.json`, holds only snapshot feature names and streets.
 
@@ -165,6 +165,7 @@ So decisions people already made cannot gate any normalization suite yet:
 - Incident types cannot be gated until about 30 type decisions accumulate from normal admin review. The suite exists, stays ungated until then, and gets no templates (decided 2026-12-07).
 - Location gates on templates alone.
 - Place match has at most 31 pins, fewer after the filters, plus templates.
+  The filters keep pins whose log name is already a whole map name, so real cases lean easy; abbreviations and misspellings come from templates. This is a known gap in the place-match gate.
 
 ## Testing
 

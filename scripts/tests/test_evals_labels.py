@@ -73,6 +73,38 @@ def test_a_case_named_after_its_content_is_refused():
     assert unknown_words(case, ALLOWLIST)
 
 
+def test_a_real_shaped_pin_case_passes_with_map_ids_tags_and_house_numbers():
+    case = {
+        "name": "pin-1",
+        "log_name": "Example Market",
+        "street": "Qxname Rd",
+        "candidates": [
+            {
+                "ref": "way/123456789",
+                "name": "Example Market",
+                "housenumber": "4821",
+                "street": "Qxname Rd",
+                "kind": "supermarket",
+                "building": True,
+                "lat": 43.64,
+                "lng": -72.25,
+                "meters_from_street": 18.5,
+                "score": 0.93,
+            }
+        ],
+        "expected_ref": "way/123456789",
+    }
+
+    assert unknown_words(case, ALLOWLIST) == []
+
+
+def test_an_item_kind_outside_the_location_kinds_is_refused():
+    case = location_case("EXAMPLE MARKET")
+    case["items"][0]["kind"] = "qxname"
+
+    assert unknown_words(case, ALLOWLIST)
+
+
 def test_a_log_name_is_public_only_as_a_whole_map_name_and_place_parts():
     assert is_public_log_name("Example Market Rear Entrance", ALLOWLIST)
     assert not is_public_log_name("Qxname Residence", ALLOWLIST)

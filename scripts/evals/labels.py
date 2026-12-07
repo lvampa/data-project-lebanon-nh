@@ -141,11 +141,13 @@ def unknown_words(case: dict[str, Any], allowlist: Allowlist) -> list[str]:
     """Where a location or place-match case holds a word that is not allowed, as
     "<field path>: word <n>", never the word itself.
 
-    Every string in the case is checked, except a candidate's `ref`. A word is allowed
-    when it is a generic word or a placeholder, or falls inside a whole allowlisted name.
-    Digits must be a placeholder number, except in a candidate's `housenumber`, which is
-    public map data. JSON numbers (coordinates, distances, scores) are not text and are
-    not checked. The case `name` must be `template-<n>` or `pin-<n>`.
+    Every string in the case is checked, except these fixed or map-made fields:
+    a candidate's `ref` and `kind` (OSM ids and tags) and the case's `expected_ref`. An
+    item's `kind` must be a `LocationKind`. Any other word is allowed when it is a
+    generic word or a placeholder, or falls inside a whole allowlisted name. Digits must
+    be a placeholder number, except in a candidate's `housenumber`, which is public map
+    data. JSON numbers (coordinates, distances, scores) are not text and are not
+    checked. The case `name` must be `template-<n>` or `pin-<n>`.
     """
     raise NotImplementedError
 
@@ -174,8 +176,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     - `human` incident type rows whose raw value is on at least 5 entries, with the
       human names as `names_in_use`;
     - `research` and `manual` pins whose location has `names_person` false and every
-      spelling of it `names_person` false, whose name passes `is_public_log_name`,
-      with the OSM snapshot's candidates for that name and street;
+      spelling of it `names_person` false. The log name is the part production sends,
+      taken as `osm_locate` does (the text before the last ", "), and must pass
+      `is_public_log_name`; the candidates are the snapshot's for that name and street;
     - the templates.
 
     It writes cases named by index and the allowlist to EXPORT_DIR only when

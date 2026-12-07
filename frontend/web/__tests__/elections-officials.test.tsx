@@ -210,7 +210,10 @@ describe('a ballot question page', () => {
     const summary = screen.getByRole('region', { name: 'AI summary' })
     expect(wording.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText(/To see if the school district/)).toBeVisible()
-    expect(within(summary).getByText('AI summary')).toBeInTheDocument()
+    // The mark is outside the fold-out, so it is read without opening anything.
+    const mark = within(summary).getByText('AI summary, unverified')
+    expect(mark.closest('details')).toBeNull()
+    expect(mark).toBeVisible()
     expect(summary).toHaveTextContent('Add $400,000 to the building reserve fund')
     expect(summary).toHaveTextContent(
       'AI summaries are not verified. Use the original wording above for the exact text.',
@@ -229,6 +232,11 @@ describe('a ballot question page', () => {
 
     expect(screen.queryByRole('region', { name: 'AI summary' })).not.toBeInTheDocument()
     expect(screen.queryByText(/building reserve fund/)).not.toBeInTheDocument()
+  })
+
+  it('puts the state sample on a state election, and the others on a city one', () => {
+    expect(findQuestion(data, 'sample-amendment')!.kind).toBe('general')
+    expect(findQuestion(data, 'sample-article')!.kind).toBe('city')
   })
 
   it("shows Lebanon's vote on a state question, and never passed or failed", () => {
@@ -320,7 +328,7 @@ describe('what voters decided', () => {
     render(<QuestionsList data={file} />)
 
     const school = screen.getByText('Question for school').closest('tr')!
-    expect(within(school).getByText('AI summary')).toBeInTheDocument()
+    expect(within(school).getByText('AI title, unverified')).toBeInTheDocument()
     expect(school.textContent!.indexOf('Question for school')).toBeLessThan(
       school.textContent!.indexOf('A plain title'),
     )

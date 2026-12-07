@@ -63,7 +63,8 @@ The page is reachable by URL only until the export writes it.
 The ballot's wording comes first.
 An AI title and summary follow, labeled and marked unverified, and only where there is wording to check them against.
 A state question shows Lebanon's vote and no passed or failed, since a statewide vote decides it.
-A result shows only when the share needed to pass is on record, and 2015 to 2019 keep "wording not on record".
+A result shows only when the share needed to pass is on record.
+A question with no wording on record, such as one from 2015 to 2019, says the clerk's results don't include it.
 
 The shapes are `electionsFileSchema` in `shared/lib/schemas.ts`.
 

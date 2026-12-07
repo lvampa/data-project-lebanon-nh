@@ -48,7 +48,8 @@ function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
   const rows = sample
     ? SAMPLE_QUESTIONS.map((s) => ({
         date: s.date,
-        kind: 'city' as ElectionKind,
+        // A state question is on the state's ballot.
+        kind: (s.question.body === 'state' ? 'general' : 'city') as ElectionKind,
         question: s.question,
       }))
     : data.elections.flatMap((e) =>

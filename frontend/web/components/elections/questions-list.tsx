@@ -110,7 +110,7 @@ export function QuestionsList({ data }: { data: ElectionsFile }) {
                     <BodyChip body={entry.question.body} />
                     {entry.question.text && entry.question.ai_title && (
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
-                        <AiChip />
+                        <AiChip what="title" />
                         {entry.question.ai_title}
                       </span>
                     )}

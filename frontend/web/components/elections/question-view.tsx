@@ -112,7 +112,7 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
       {summary && (
         <section aria-label="AI summary" className="flex flex-col gap-1.5">
           <div>
-            <AiChip />
+            <AiChip what="summary" />
           </div>
           {q.ai_title && <h2 className="text-base font-semibold">{q.ai_title}</h2>}
           {q.ai_summary && <p className="max-w-prose">{q.ai_summary}</p>}

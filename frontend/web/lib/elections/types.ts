@@ -1,5 +1,6 @@
 import type * as z from 'zod/mini'
 import type {
+  electionSchema,
   officialSchema,
   officialsBlockSchema,
   questionSchema,
@@ -7,7 +8,7 @@ import type {
   wardVotesSchema,
 } from '@project/ui/lib/schemas'
 
-export type ElectionKind = 'city' | 'primary' | 'general' | 'presidential'
+export type ElectionKind = z.infer<typeof electionSchema>['kind']
 
 // These shapes are the contract with the export, in shared/lib/schemas.ts.
 export type WardVotes = z.infer<typeof wardVotesSchema>
@@ -16,6 +17,10 @@ export type Question = z.infer<typeof questionSchema>
 export type Official = z.infer<typeof officialSchema>
 export type OfficialsBlock = z.infer<typeof officialsBlockSchema>
 export type QuestionBody = NonNullable<Question['body']>
+
+// The elections themselves stay written by hand, because the pages rely on something the schema
+// does not say: an election has ward counts or the reason it has none, never both. A test parses
+// the data with the schema, so the two cannot drift unnoticed.
 
 // One ward's count at one election.
 export interface WardCount {
@@ -45,8 +50,8 @@ export interface MissingElection {
   kind: ElectionKind
   missing: string
   wards?: undefined
-  note?: undefined
-  preliminary?: undefined
+  note?: string
+  preliminary?: boolean
   races?: Race[]
   questions?: Question[]
 }

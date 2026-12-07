@@ -5,12 +5,14 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
+from postgres.models.ballot import CouncilRosterMember
 from postgres.models.log_entry import LogEntry
 from postgres_testing.location_rows import add_row
 from sqlalchemy import text
 
 from scripts import privacy_holds
 from scripts.check_export import (
+    check_council_roster,
     check_coverage,
     check_elections,
     check_files,
@@ -34,6 +36,19 @@ def write(export: Path, name: str, data: object) -> None:
     path.write_text(json.dumps(data))
 
 
+def official(**changes: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "body": "City Council",
+        "seat": "Ward 1",
+        "holder": "Pat Example",
+        "role": "Mayor",
+        "term_ends": "2027-03",
+        "how": "elected",
+        "race": None,
+    }
+    return base | changes
+
+
 def valid_elections() -> dict[str, object]:
     ring = [[0, 0], [1, 0], [1, 1], [0, 0]]
     ward = {"checklist": 3000, "ballots": 300}
@@ -47,6 +62,7 @@ def valid_elections() -> dict[str, object]:
             "years": [2024, 2025],
             "places": [{"name": "Lebanon", "values": [15316, 15481]}],
         },
+        "officials": {"as_of": "2026-12-07", "officials": [official()]},
     }
 
 
@@ -284,6 +300,7 @@ def test_current_ai_and_rule_locations_pass(db_session):
     [
         ("source_url", "https://www.lebanonnh.gov/DocumentCenter/View/1/log.pdf"),
         ("detail_url", "https://gis.vgsi.com/lebanonnh/Parcel.aspx?pid=1"),
+        ("url", "https://www.lebanonnh.gov/DocumentCenter/View/23054"),
     ],
 )
 def test_a_link_to_an_expected_https_host_passes(export, field, url):
@@ -446,3 +463,143 @@ def test_a_flagged_spellings_raw_text_is_scanned(export, db_session):
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
     ]
+
+
+# --- elections: questions and officials ---
+
+
+def write_questions(export: Path, *questions: dict[str, object]) -> None:
+    data = valid_elections()
+    data["elections"][0]["questions"] = list(questions)  # type: ignore[index]
+    write(export, "elections.json", data)
+
+
+def question(**fields: object) -> dict[str, object]:
+    base: dict[str, object] = {"name": "ARTICLE 2", "text": None, "threshold": None}
+    return base | fields
+
+
+def test_a_question_with_wording_a_source_and_ai_text_passes(export):
+    write_questions(
+        export,
+        question(
+            text="Article 02 ...",
+            ai_title="A title",
+            ai_summary="A summary.",
+            threshold=0.5,
+            threshold_source="ballot",
+            body="school",
+            source={
+                "url": "https://www.lebanonnh.gov/DocumentCenter/View/1",
+                "page": 1,
+            },
+        ),
+    )
+
+    assert check_elections(export) == []
+
+
+def test_ai_text_without_the_ballot_wording_fails(export):
+    write_questions(export, question(ai_title="A title"))
+
+    assert check_elections(export) == [
+        "1 questions have AI wording but no ballot wording"
+    ]
+
+
+def test_wording_without_a_source_fails(export):
+    write_questions(export, question(text="Article 02 ..."))
+
+    assert check_elections(export) == ["1 questions have wording but no ballot link"]
+
+
+def test_a_threshold_with_no_source_fails(export):
+    write_questions(export, question(threshold=0.5))
+
+    assert check_elections(export) == ["1 questions have a threshold with no source"]
+
+
+def test_a_question_source_on_another_host_fails_the_link_check(export):
+    write_questions(
+        export,
+        question(
+            text="x", source={"url": "https://evil.example.test/ballot.pdf", "page": 1}
+        ),
+    )
+
+    assert check_links(export) == ["1 links are not https on an expected host"]
+
+
+def test_an_export_with_no_officials_block_fails(export):
+    data = valid_elections()
+    del data["officials"]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == ["elections.json has no officials block"]
+
+
+def test_an_elected_official_with_no_name_fails(export):
+    data = valid_elections()
+    data["officials"] = {"as_of": "2026-12-07", "officials": [official(holder=None)]}  # type: ignore[index]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == ["1 elected or appointed officials have no name"]
+
+
+def test_a_vacant_seat_may_have_no_name(export):
+    data = valid_elections()
+    vacant = official(holder=None, how="vacant", role=None)
+    data["officials"] = {"as_of": "2026-12-07", "officials": [vacant]}  # type: ignore[index]
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == []
+
+
+# --- the council roster ---
+
+
+def add_member(session, name, role="Councilor", seat="Ward 1", term_ends="2027-03"):
+    session.add(
+        CouncilRosterMember(
+            name=name, role=role, seat=seat, term_ends=term_ends, scraped_at=NOW
+        )
+    )
+    session.commit()
+
+
+def test_a_council_that_matches_the_page_passes(export, db_session):
+    add_member(db_session, "Patricia Q. Example", role="Mayor")
+
+    assert check_council_roster(export, db_session) == []
+
+
+def test_an_empty_roster_fails_closed(export, db_session):
+    assert check_council_roster(export, db_session) == [
+        "the council roster is empty: run scripts.scrape.council_roster"
+    ]
+
+
+def test_a_different_role_or_term_is_a_disagreement(export, db_session):
+    add_member(db_session, "Pat Example", role="Assistant Mayor", term_ends="2028-03")
+
+    (problem,) = check_council_roster(export, db_session)
+
+    assert "Assistant Mayor" in problem
+    assert "2028-03" in problem
+
+
+def test_a_councilor_on_the_page_but_not_in_the_export_is_flagged(export, db_session):
+    add_member(db_session, "Pat Example", role="Mayor")
+    add_member(db_session, "Sam Sample", seat="Ward 2")
+
+    assert check_council_roster(export, db_session) == [
+        "the council page lists Sam Sample, who is not in the officials"
+    ]
+
+
+def test_an_official_who_left_the_page_is_flagged(export, db_session):
+    add_member(db_session, "Sam Sample", seat="Ward 2")
+
+    problems = check_council_roster(export, db_session)
+
+    assert "Pat Example is in the officials but not on the council page" in problems

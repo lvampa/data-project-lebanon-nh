@@ -59,7 +59,9 @@ def upgrade() -> None:
             ["document_id"], ["ballot_documents.id"], ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("document_id", "ordinal", name="uq_ballot_question_ordinal"),
+        sa.UniqueConstraint(
+            "document_id", "ordinal", name="uq_ballot_question_ordinal"
+        ),
     )
     op.create_table(
         "council_roster",

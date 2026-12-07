@@ -131,6 +131,7 @@ It strains nothing: appointed boards stay out, as the vision leaves them undecid
   An override that matches nobody is printed as a warning and changes nothing.
 - **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
   `position` is left out for the first, so the page's "-2" anchors land.
+- **Schedule.** `sample_ballots` and `council_roster` run on Wednesdays, after `clerk_results`.
 - **Roster check.** `council_roster` scrapes the council page (www.lebanonnh.gov/337/City-Council) into `council_roster`: name, role, seat and term-end month.
   `check-export` compares it with the officials block for City Council and fails on a different holder, role or term-end month.
   The fix is an override, or a report to the clerk if the page is wrong.
@@ -154,8 +155,9 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   The 2018 state ballot image (id 8033) is archived and has no text.
   Every download goes in the raw archive.
 - **Text.** pypdf, one text per page.
-  A document where a page has under 200 characters is flagged as having pages with no text layer, and the AI skips those pages.
-  There is no OCR tool in the repo, so scans wait for a decision.
+  A page under 200 characters is logged as having no text layer.
+  A document with no text on any page is not sent to the AI.
+  There is no OCR tool in the repo, so those pages wait for a decision.
 - **Extraction.** `uv run ballot-questions` is built like `normalize`: a versioned prompt, answers stored with their provenance, reuse on the same text and prompt version, and a refusal to run when `ANTHROPIC_API_KEY` is set.
   The AI splits one document into questions, and writes a plain title and two sentences for each.
   The prompt says what is data, and the backend has no tools.
@@ -164,7 +166,10 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   The title and summary are the AI's, so only the wording is guarded.
 - **No review gate.** Titles and summaries publish labeled as AI-written and unverified, and only beside the original wording.
   The export drops them when the question has no text.
-- **Fields.** Threshold and `threshold_source` (the ballot's "(Majority vote required)" is `ballot`, the sheet's heading is `sheet`), `effective`, `cost` (only what the ballot prints), `recommendations` (board votes as printed) and `source` (the ballot's URL and page).
+- **Fields.** Rules first, as the vision asks: code reads the threshold ("(Majority vote required)", "(3/5 vote required)") and the board's recommendation from the wording, and the AI does not.
+  The AI gives `effective` and `cost` as phrases of the ballot, and a figure or phrase that is not a substring of the wording is dropped.
+  `threshold_source` is `ballot` for the ballot's, and `sheet` when only the sheet's heading says.
+  `source` is the ballot's URL and the page where the wording starts.
 - **Matching.** A sheet question matches a ballot question of the same year and body by number when the sheet's heading has one ("ARTICLE 2" is 2), and by order among the rest when both sides have the same count.
   Anything else stays unmatched and shows no wording.
   Questions are not matched by guessing.

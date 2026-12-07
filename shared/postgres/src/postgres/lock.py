@@ -7,7 +7,7 @@ together:
 
 - POLICE_LOG_PARSE: the process and reprocess jobs. Together they could let an old
   parse overwrite a new one on the same PDF.
-- NORMALIZE: two runs would spend the same AI calls. The publish run holds it too, so
+- NORMALIZE: two runs would spend the same AI calls, and `ballot-questions` takes it for the same reason. The publish run holds it too, so
   normalize cannot change a location between the privacy holds, the export and its check.
 - GEOCODE: two runs would double the request rate to Nominatim.
 - ELECTIONS: two runs of the clerk results job would replace the same sheet's rows at once.

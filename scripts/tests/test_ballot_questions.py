@@ -7,11 +7,10 @@ a question repeated on each ward's page, and a question that runs across a page.
 from datetime import datetime
 
 import pytest
+from mongo.ai_calls import AiCallLog
 from postgres.lock import NORMALIZE, advisory_lock
 from postgres.models.ballot import BallotDocument, BallotQuestion
 from sqlalchemy import select
-
-from mongo.ai_calls import AiCallLog
 
 from scripts.ingest import ballot_questions as bq
 from scripts.ingest.ballot_questions import (
@@ -34,7 +33,7 @@ RESERVE = (
 )
 PAGES = [
     f"FOR SCHOOL BOARD\nSAMPLE CANDIDATE\n{OPERATING}\nYES\nNO\nArticle  03 Reserve",
-    f"Fund To see if the District will put $50,000 in a fund. (3/5 vote required)\nYES\nNO",
+    "Fund To see if the District will put $50,000 in a fund. (3/5 vote required)\nYES\nNO",
     f"FOR SCHOOL BOARD\nOTHER CANDIDATE\n{OPERATING}\nYES\nNO",
 ]
 
@@ -77,7 +76,9 @@ def test_a_question_repeated_on_each_ward_page_is_kept_once():
 
 
 def test_questions_are_numbered_in_ballot_order_not_answer_order():
-    reserve = "Article 03 Reserve Fund To see if the District will put $50,000 in a fund."
+    reserve = (
+        "Article 03 Reserve Fund To see if the District will put $50,000 in a fund."
+    )
     answer = {"questions": [item(reserve, number=3), item()]}
 
     checked = check_answer(answer, PAGES)
@@ -138,7 +139,11 @@ def test_a_cost_with_a_figure_and_funding_from_the_ballot_is_kept():
 @pytest.mark.parametrize(
     "cost",
     [
-        {"amount": 999999, "funding": "This sum to come from the fund balance", "from_taxes": False},
+        {
+            "amount": 999999,
+            "funding": "This sum to come from the fund balance",
+            "from_taxes": False,
+        },
         {"amount": 1000000, "funding": "paid by a grant", "from_taxes": False},
     ],
 )

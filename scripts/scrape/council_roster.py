@@ -49,8 +49,9 @@ def parse_roster(page_html: str) -> list[RosterEntry]:
     """Each list item under the "City Councilors" heading: a name, then the role line."""
     soup = BeautifulSoup(page_html, "html.parser")
     heading = soup.find(
-        lambda tag: tag.name in ("h2", "h3")
-        and tag.get_text(strip=True) == "City Councilors"
+        lambda tag: (
+            tag.name in ("h2", "h3") and tag.get_text(strip=True) == "City Councilors"
+        )
     )
     items = heading.find_next("ul") if heading else None
     entries: list[RosterEntry] = []

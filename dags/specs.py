@@ -170,6 +170,24 @@ SPECS = [
         tags=("elections",),
     ),
     DagSpec(
+        dag_id="sample_ballots",
+        # The city posts a sample ballot a few weeks before an election. Unchanged PDFs are
+        # skipped, so reading weekly is cheap.
+        schedule="30 7 * * 3",  # 7:30am every Wednesday
+        command="python -m scripts.scrape.sample_ballots",
+        timeout=timedelta(minutes=30),
+        tags=("elections",),
+    ),
+    DagSpec(
+        dag_id="council_roster",
+        # The council page changes on a resignation or an appointment, and check-export
+        # compares it with the officials block.
+        schedule="45 7 * * 3",  # 7:45am every Wednesday
+        command="python -m scripts.scrape.council_roster",
+        timeout=timedelta(minutes=10),
+        tags=("elections",),
+    ),
+    DagSpec(
         dag_id="publish_data",
         # By hand: the location normalization and geocoding it depends on run outside the
         # police-log chain, so no clock time is right. The script refuses an old prompt.

@@ -9,10 +9,12 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from bootstrap import bootstrap
 from postgres import open_session
+from postgres.models.ballot import CouncilRosterMember
 from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
 from sqlalchemy import or_, select, text
@@ -25,6 +27,15 @@ from scripts.normalize.prompts import (
 from scripts.privacy_holds import is_plain_address, street_set
 
 DEFAULT_DIR = Path("data/export")
+THRESHOLD_SOURCES = ("ballot", "sheet")
+QUESTION_BODIES = ("city", "school", "state")
+OFFICIAL_BODIES = (
+    "City Council",
+    "School Board",
+    "Library Board of Trustees",
+    "Ward officers",
+)
+OFFICIAL_HOW = ("elected", "appointed", "write-in", "vacant")
 EXPECTED_FILES = (
     "stats.json",
     "incidents.json",
@@ -42,8 +53,9 @@ MIN_PERSON_TEXT = 8
 # text as a flagged location, so these two files are not scanned.
 NOT_POLICE_DATA = ("properties.json", "staff.json", "elections.json")
 # The data fields the site uses as a link target, and the only hosts they may point at: the
-# city's police log and the VGSI parcel records.
-LINK_FIELDS = ("source_url", "detail_url")
+# city's police log and sample ballots, and the VGSI parcel records.
+# `url` is a ballot question's source.
+LINK_FIELDS = ("source_url", "detail_url", "url")
 LINK_HOSTS = ("www.lebanonnh.gov", "lebanonnh.gov", "gis.vgsi.com")
 
 
@@ -88,6 +100,113 @@ def check_elections(export: Path) -> list[str]:
         problems.append("elections.json has no population series")
     elif any(len(place["values"]) != len(years) for place in places):
         problems.append("a population series does not match the years")
+    problems += _check_questions(elections)
+    problems += _check_officials(data.get("officials"))
+    return problems
+
+
+def _check_questions(elections: list[dict[str, Any]]) -> list[str]:
+    """AI wording only beside the ballot's own, and a threshold or wording only with a source."""
+    questions = [q for e in elections for q in e.get("questions", [])]
+    problems: list[str] = []
+    no_wording = sum(
+        1
+        for q in questions
+        if (q.get("ai_title") or q.get("ai_summary")) and not q.get("text")
+    )
+    if no_wording:
+        problems.append(f"{no_wording} questions have AI wording but no ballot wording")
+    no_source = sum(1 for q in questions if q.get("text") and not q.get("source"))
+    if no_source:
+        problems.append(f"{no_source} questions have wording but no ballot link")
+    unsourced = sum(
+        1
+        for q in questions
+        if q.get("threshold") is not None
+        and q.get("threshold_source") not in THRESHOLD_SOURCES
+    )
+    if unsourced:
+        problems.append(f"{unsourced} questions have a threshold with no source")
+    bad_body = sum(
+        1 for q in questions if q.get("body") not in (None, *QUESTION_BODIES)
+    )
+    if bad_body:
+        problems.append(f"{bad_body} questions have an unknown body")
+    return problems
+
+
+def _check_officials(block: dict[str, Any] | None) -> list[str]:
+    if block is None:
+        return ["elections.json has no officials block"]
+    officials = block.get("officials", [])
+    problems: list[str] = []
+    if not officials:
+        problems.append("the officials block lists nobody")
+    unknown = sum(
+        1
+        for o in officials
+        if o.get("body") not in OFFICIAL_BODIES or o.get("how") not in OFFICIAL_HOW
+    )
+    if unknown:
+        problems.append(
+            f"{unknown} officials have an unknown body or way of getting the seat"
+        )
+    nameless = sum(
+        1
+        for o in officials
+        if not o.get("holder") and o.get("how") in ("elected", "appointed")
+    )
+    if nameless:
+        problems.append(f"{nameless} elected or appointed officials have no name")
+    return problems
+
+
+def same_person(a: str, b: str) -> bool:
+    """The first letter of the first name and the last name agree: "Doug" and "Douglas"."""
+
+    def key(name: str) -> tuple[str, str] | None:
+        words = ["".join(c for c in w if c.isalpha()).lower() for w in name.split()]
+        words = [w for w in words if w]
+        return (words[0][0], words[-1]) if words else None
+
+    return key(a) is not None and key(a) == key(b)
+
+
+def check_council_roster(export: Path, session: Session) -> list[str]:
+    """The council in the export is the council on the city's page: holder, role, seat and
+    term-end month. A difference is fixed in the overrides file, or the page is wrong."""
+    block = json.loads((export / "elections.json").read_text()).get("officials")
+    if block is None:
+        return []
+    roster = session.scalars(select(CouncilRosterMember)).all()
+    if not roster:
+        return ["the council roster is empty: run scripts.scrape.council_roster"]
+    council = [
+        o for o in block["officials"] if o["body"] == "City Council" and o.get("holder")
+    ]
+    problems: list[str] = []
+    for member in roster:
+        official = next(
+            (o for o in council if same_person(o["holder"], member.name)), None
+        )
+        if official is None:
+            problems.append(
+                f"the council page lists {member.name}, who is not in the officials"
+            )
+            continue
+        role = official.get("role") or "Councilor"
+        found = (role.lower(), official["seat"], official.get("term_ends"))
+        if found != (member.role.lower(), member.seat, member.term_ends):
+            problems.append(
+                f"{member.name}: the page says {member.role}, {member.seat}, "
+                f"{member.term_ends}; the export says {role}, {official['seat']}, "
+                f"{official.get('term_ends')}"
+            )
+    for official in council:
+        if not any(same_person(official["holder"], m.name) for m in roster):
+            problems.append(
+                f"{official['holder']} is in the officials but not on the council page"
+            )
     return problems
 
 
@@ -274,6 +393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems += check_elections(args.export)
         problems += check_links(args.export)
         with open_session() as session:
+            problems += check_council_roster(args.export, session)
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
             problems += check_flagged_entries(args.export, session)

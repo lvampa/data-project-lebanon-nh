@@ -240,9 +240,7 @@ def _read(
 
 
 def _prints_number(text: str, number: int | None) -> bool:
-    return number is not None and bool(
-        re.search(rf"\b0*{number}\b", text[:60])
-    )
+    return number is not None and bool(re.search(rf"\b0*{number}\b", text[:60]))
 
 
 def _printed(phrase: str | None, text: str) -> str | None:
@@ -397,9 +395,7 @@ def _read_document(
             raw_values=[document.source_url],
             prompt=prompt,
             raw_answer=json.dumps(answer) if answer is not None else None,
-            accepted=[
-                {"ordinal": q.ordinal, "text": q.text} for q in checked.accepted
-            ]
+            accepted=[{"ordinal": q.ordinal, "text": q.text} for q in checked.accepted]
             if checked
             else [],
             ai_backend=backend.name,

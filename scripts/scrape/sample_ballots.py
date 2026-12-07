@@ -88,7 +88,9 @@ def page_texts(pdf: bytes) -> list[str]:
 
 def pages_without_text(pages: list[str]) -> list[int]:
     """The 1-based numbers of pages too short to hold a ballot's text."""
-    return [n for n, text in enumerate(pages, start=1) if len(text) < MIN_PAGE_CHARACTERS]
+    return [
+        n for n, text in enumerate(pages, start=1) if len(text) < MIN_PAGE_CHARACTERS
+    ]
 
 
 def run(

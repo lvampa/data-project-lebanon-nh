@@ -1,3 +1,4 @@
+from .ballot import BallotDocument, BallotQuestion, CouncilRosterMember
 from .budget_capital_project import BudgetCapitalProject
 from .budget_document import BudgetDocument
 from .budget_line_item import BudgetLineItem
@@ -23,6 +24,9 @@ from .property import Property
 from .property_sale import PropertySale
 
 __all__ = [
+    "BallotDocument",
+    "BallotQuestion",
+    "CouncilRosterMember",
     "BudgetCapitalProject",
     "BudgetDocument",
     "BudgetLineItem",

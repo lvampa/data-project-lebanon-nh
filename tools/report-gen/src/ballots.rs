@@ -383,6 +383,6 @@ mod tests {
         attach(&mut elections, &[free]).unwrap();
 
         assert!(elections[0].questions[0].cost.is_none());
-        assert!(elections[0].questions[0].recommendations.is_empty());
+        assert_eq!(elections[0].questions[0].recommendations, []);
     }
 }

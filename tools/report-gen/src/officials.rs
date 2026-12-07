@@ -652,7 +652,7 @@ mod tests {
         let after = build(&elections, day("2027-03-10"));
 
         assert_eq!(before.officials.len(), 1);
-        assert!(after.officials.is_empty());
+        assert_eq!(after.officials, []);
     }
 
     #[test]
@@ -667,7 +667,7 @@ mod tests {
             )],
         )];
 
-        assert!(build(&elections, day("2026-12-07")).officials.is_empty());
+        assert_eq!(build(&elections, day("2026-12-07")).officials, []);
     }
 
     #[test]

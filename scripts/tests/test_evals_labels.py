@@ -1,7 +1,5 @@
-"""Building normalization cases without hand labels, and the checks that keep real
-text out of them. Source rows here are made up; "Qxname" stands for a real name."""
-
-import json
+"""Building normalization cases without hand labels, and the check that keeps real
+text out of them. Names here are made up; "Qxname" stands for a real surname."""
 
 import pytest
 from locations.osm import Candidate, Feature
@@ -9,96 +7,94 @@ from locations.osm import Candidate, Feature
 from scripts.evals.cli import SUITES
 from scripts.evals.labels import (
     GATE_MINIMUMS,
-    PLACEHOLDER_NUMBERS,
     Allowlist,
-    LocationRow,
     check_cases,
     gate_shortfalls,
-    leaks,
+    is_public_log_name,
     location_template_items,
     place_match_label,
-    scrub_location,
-    unknown_tokens,
+    place_match_template_cases,
+    unknown_words,
 )
 
-ALLOWLIST = Allowlist(
-    streets=frozenset({"Example St", "Sample Ave"}),
-    places=frozenset({"Example Market"}),
-)
+# A street named after a person, and a business.
+ALLOWLIST = Allowlist(names=frozenset({"Qxname Rd", "Example Market"}))
+EMPTY = Allowlist(names=frozenset())
 
 
-def test_the_committed_cases_hold_no_unknown_token():
+def location_case(*raws):
+    return {
+        "name": "template-1",
+        "streets": ["Example St"],
+        "known_places": ["Example Market"],
+        "items": [
+            {
+                "raw": raw,
+                "kind": "place",
+                "accept": ["Example Market"],
+                "names_person": False,
+                "name_names_person": False,
+            }
+            for raw in raws
+        ],
+    }
+
+
+def test_the_committed_cases_hold_no_unknown_word():
     assert check_cases() == []
 
 
-def test_a_name_beside_a_street_becomes_a_placeholder_and_the_street_stays():
-    row = LocationRow(
-        raw="QXNAME RESIDENCE, SAMPLE AVE",
-        kind="place",
-        normalized="Qxname Residence",
-        street="Sample Ave",
-        names_person=True,
-        name_names_person=True,
-    )
-
-    scrubbed = scrub_location(row, ALLOWLIST)
-
-    assert scrubbed is not None
-    text = json.dumps(scrubbed.item)
-    assert "qxname" not in text.lower()
-    assert "SAMPLE AVE" in scrubbed.item["raw"]
-    assert scrubbed.item["names_person"] is True
-    assert leaks(text, scrubbed.replaced) == []
+def test_a_word_inside_a_whole_allowlisted_name_passes():
+    assert unknown_words(location_case("10 QXNAME RD"), ALLOWLIST) == []
 
 
-def test_a_house_number_becomes_a_placeholder_number():
-    row = LocationRow(
-        raw="4821 EXAMPLE ST",
-        kind="address",
-        normalized="4821 Example St",
-        street="Example St",
-        names_person=False,
-        name_names_person=False,
-    )
+def test_a_word_from_an_allowlisted_name_used_outside_it_is_unknown():
+    problems = unknown_words(location_case("QXNAME, EXAMPLE ST"), ALLOWLIST)
 
-    scrubbed = scrub_location(row, ALLOWLIST)
-
-    assert scrubbed is not None
-    assert "4821" not in json.dumps(scrubbed.item)
-    assert scrubbed.item["raw"].split()[0] in PLACEHOLDER_NUMBERS
+    assert len(problems) == 1
+    assert "qxname" not in problems[0].lower()
 
 
-def test_a_row_labeled_not_a_person_with_an_unknown_word_is_left_out():
-    row = LocationRow(
-        raw="QXNAME FORD, EXAMPLE ST",
-        kind="place",
-        normalized="Qxname Ford",
-        street="Example St",
-        names_person=False,
-        name_names_person=False,
-    )
+def test_an_unknown_word_anywhere_in_the_case_is_refused():
+    case = location_case("EXAMPLE MARKET")
+    case["known_places"].append("Qxname Residence")
 
-    assert scrub_location(row, ALLOWLIST) is None
+    assert unknown_words(case, ALLOWLIST)
 
 
-def test_a_swapped_token_left_in_a_case_is_a_leak():
-    assert leaks('{"raw": "Qxname Residence"}', {"qxname"}) == ["qxname"]
+def test_a_number_that_is_not_a_placeholder_is_refused():
+    assert unknown_words(location_case("4821 EXAMPLE ST"), EMPTY)
 
 
-def test_an_unknown_word_or_a_real_house_number_is_refused():
-    found = unknown_tokens('{"raw": "4821 Qxname St"}', ALLOWLIST)
+def test_a_case_named_after_its_content_is_refused():
+    case = location_case("EXAMPLE MARKET")
+    case["name"] = "qxname-house"
 
-    assert set(found) == {"4821", "qxname"}
+    assert unknown_words(case, ALLOWLIST)
 
 
-def test_template_items_cover_the_privacy_rules_and_use_only_placeholders():
+def test_a_log_name_is_public_only_as_a_whole_map_name_and_place_parts():
+    assert is_public_log_name("Example Market Rear Entrance", ALLOWLIST)
+    assert not is_public_log_name("Qxname Residence", ALLOWLIST)
+    assert not is_public_log_name("Example Market Lot 9", ALLOWLIST)
+    assert not is_public_log_name("Qxname", ALLOWLIST)
+
+
+def test_location_templates_cover_the_privacy_rules_and_use_only_placeholders():
     items = location_template_items()
 
-    assert any(item["names_person"] for item in items)
-    assert any(item["name_names_person"] for item in items)
-    assert any(item["kind"] == "place" and not item["names_person"] for item in items)
-    empty = Allowlist(streets=frozenset(), places=frozenset())
-    assert unknown_tokens(json.dumps(items), empty) == []
+    assert any(i["names_person"] and not i["name_names_person"] for i in items)
+    assert any(i["name_names_person"] for i in items)
+    assert any(i["kind"] == "place" and not i["names_person"] for i in items)
+    case = {"name": "template-1", "streets": [], "known_places": [], "items": items}
+    assert unknown_words(case, EMPTY) == []
+
+
+def test_place_match_templates_include_a_list_with_no_right_candidate():
+    cases = place_match_template_cases()
+
+    assert any(case["expected_ref"] is None for case in cases)
+    assert all(unknown_words(case, EMPTY) == [] for case in cases)
 
 
 def candidate(ref, lat, lng):
@@ -125,13 +121,11 @@ def test_a_pin_between_near_and_far_is_ambiguous():
         place_match_label(PIN, [candidate("way/1", 43.6409, -72.25)])
 
 
-@pytest.mark.parametrize(
-    "suite",
-    [s for s in SUITES.values() if s.gated and s.name in GATE_MINIMUMS],
-    ids=lambda s: s.name,
-)
-def test_a_gated_normalization_suite_has_enough_cases(suite):
-    assert gate_shortfalls(suite.name) == []
+def test_every_gated_normalization_suite_has_enough_cases():
+    gated = [s for s in SUITES.values() if s.gated and s.name in GATE_MINIMUMS]
+
+    for suite in gated:
+        assert gate_shortfalls(suite.name) == [], suite.name
 
 
 def test_the_placeholder_location_cases_are_not_enough_to_gate():

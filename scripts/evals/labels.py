@@ -3,49 +3,38 @@
     uv run ai-eval-cases export     # writes tmp/eval-cases/<suite>/*.json
     uv run ai-eval-cases check      # checks scripts/evals/cases/normalize/; CI runs it too
 
-Labels come from two places, and never from an AI answer:
+No AI answer ever becomes a label, and no case is labeled by hand:
 
-- Decisions a person already made: `human` spellings and incident types, location flags
-  set by a person, and researched or hand-placed pins. Their text is rebuilt by rule from
-  an allowlist, and a row whose label might not survive the rebuild is left out.
-- Templates: raw values built from placeholder parts, so the label holds by construction.
+- Incident types: `human` rows, for codes on at least 5 log entries.
+- Locations: templates only, built from placeholder parts, so each label holds by
+  construction. No real location text is used in this version.
+- Place matches: templates, and researched or hand-placed pins on locations that name
+  no one, whose log name is a public map name.
 
-`export` refuses to write a case that still holds a token it swapped out of a source
-row, and `check` refuses a committed case with a token that is not on the allowlist or
-a placeholder. The operator copies the files from tmp/ into `scripts/evals/cases/` and
-commits them; the diff is the only look a person takes.
+`check` refuses a committed location or place-match case with any word that is not a
+generic word, a placeholder, or inside a whole public name on the allowlist. The operator
+copies the files from tmp/ into `scripts/evals/cases/` and commits them; the diff is the
+only look a person takes.
 """
 
 import sys
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from locations.osm import Candidate
 
-from scripts.normalize.prompts import LocationKind
-
 CASES_DIR = Path(__file__).parent / "cases" / "normalize"
-# Public names a case may hold as they are: the street list, and places a person
-# decided are not a person. Written by `export`, committed, read by `check`.
+# Whole public names a case may hold: OpenStreetMap feature names and streets from the
+# snapshot the place-match cases were built from. Written by `export`, committed, read by
+# `check`. Public map data, never text from the police log.
 ALLOWLIST_FILE = CASES_DIR / "allowlist.json"
 EXPORT_DIR = Path("tmp") / "eval-cases"
 
-# Words that never name anyone: kinds of place, parts of a place, relations, ages and
-# sexes as the log writes them, and the joining words. Reviewed like code.
-GENERIC_WORDS: frozenset[str] = frozenset(
+# Parts and sides of a place. A pin's log name may hold these beside a public name.
+PLACE_PART_WORDS: frozenset[str] = frozenset(
     {
-        "and",
-        "at",
-        "of",
-        "the",
-        "residence",
-        "house",
-        "home",
-        "apartment",
-        "apt",
-        "unit",
         "lot",
         "aisle",
         "level",
@@ -56,6 +45,21 @@ GENERIC_WORDS: frozenset[str] = frozenset(
         "behind",
         "entrance",
         "lobby",
+        "parking",
+        "bus",
+        "stop",
+        "building",
+        "unit",
+    }
+)
+# Words the log uses about a person. Templates use them; a pin's log name never may.
+PERSON_WORDS: frozenset[str] = frozenset(
+    {
+        "residence",
+        "house",
+        "home",
+        "apartment",
+        "apt",
         "yo",
         "child",
         "f",
@@ -64,17 +68,19 @@ GENERIC_WORDS: frozenset[str] = frozenset(
         "father",
         "son",
         "daughter",
-        "parking",
-        "bus",
-        "stop",
-        "building",
     }
 )
+STREET_SUFFIXES: frozenset[str] = frozenset(
+    {"st", "ave", "rd", "ln", "dr", "hwy", "route", "way", "ct", "pl", "ter", "cir"}
+)
+JOINING_WORDS: frozenset[str] = frozenset({"and", "at", "of", "the", "near"})
+GENERIC_WORDS = PLACE_PART_WORDS | PERSON_WORDS | STREET_SUFFIXES | JOINING_WORDS
+
 PLACEHOLDER_SURNAMES = ("Doe", "Roe", "Moe", "Poe", "Loe")
 PLACEHOLDER_INITIALS = ("A", "B", "C", "J", "K")
 PLACEHOLDER_STREETS = ("Example St", "Sample Ave", "Placeholder Rd", "Test Ln")
 PLACEHOLDER_PLACES = ("Example Market", "Sample Clinic", "Placeholder School")
-# Every house number in a case is one of these, so a real one cannot pass `check`.
+# Every number in a case's text is one of these, except a candidate's OSM housenumber.
 PLACEHOLDER_NUMBERS = ("1", "2", "3", "10", "12", "99", "100")
 
 # How many labeled items a suite needs before it may be gated.
@@ -92,50 +98,24 @@ GATE_MINIMUMS: dict[str, dict[str, int]] = {
 
 @dataclass(frozen=True)
 class Allowlist:
-    streets: frozenset[str]
-    places: frozenset[str]
-
-
-@dataclass(frozen=True)
-class LocationRow:
-    """A location decision a person made, as read from the database. Never committed."""
-
-    raw: str
-    kind: LocationKind
-    normalized: str
-    street: str
-    names_person: bool
-    name_names_person: bool
-
-
-@dataclass(frozen=True)
-class Scrubbed:
-    # A label item in the case file's shape: raw, kind, accept, and the two flags.
-    item: dict[str, Any]
-    # The source tokens swapped out, for the leak check. Never written anywhere.
-    replaced: frozenset[str]
-
-
-def scrub_location(row: LocationRow, allowlist: Allowlist) -> Scrubbed | None:
-    """Rebuild a row's raw value and accepted address from allowed parts, by rule.
-
-    House numbers become placeholder numbers. In a row labeled as naming a person, the
-    street phrase is kept and every other token that is not a generic word becomes a
-    placeholder initial or surname. A row labeled as not naming anyone is kept only
-    when every token is a generic word, a number, or part of an allowlisted street or
-    place; otherwise it returns None, since a swapped token could change what the
-    label means. Swaps are consistent within one case, so a name and its address agree.
-    """
-    raise NotImplementedError
+    # Whole names, matched only as a whole phrase at word boundaries, folded for case.
+    names: frozenset[str]
 
 
 def location_template_items() -> list[dict[str, Any]]:
     """Label items built from placeholder parts, with labels that hold by construction.
 
     One family per rule in the location prompt: a house number on a street, an
-    intersection, a part of a place, a name or a relation beside a street, a residence
-    named for a person, and a business or institution named after a person.
+    intersection, a part of a place, a name or a relation beside a street (names a
+    person in the raw text only), a residence named for a person (the clean name names
+    a person too), and a business or institution named after a person (a place).
     """
+    raise NotImplementedError
+
+
+def place_match_template_cases() -> list[dict[str, Any]]:
+    """Cases from placeholder features: the place among its parking lot and bus stop,
+    a part of a site that is not the site, and a list with no right candidate."""
     raise NotImplementedError
 
 
@@ -151,43 +131,58 @@ def place_match_label(
     raise NotImplementedError
 
 
-def place_match_template_cases() -> list[dict[str, Any]]:
-    """Cases from placeholder features: the place among its parking lot and bus stop,
-    a part of a site that is not the site, and a list with no right candidate."""
+def is_public_log_name(name: str, allowlist: Allowlist) -> bool:
+    """A pin's log name may go in a case only when it is one whole allowlisted name,
+    plus place-part and joining words, with no digits and no person words."""
     raise NotImplementedError
 
 
-def leaks(case_text: str, replaced: Collection[str]) -> list[str]:
-    """The swapped-out source tokens that still appear in a case file, folded for case."""
-    raise NotImplementedError
+def unknown_words(case: dict[str, Any], allowlist: Allowlist) -> list[str]:
+    """Where a location or place-match case holds a word that is not allowed, as
+    "<field path>: word <n>", never the word itself.
 
-
-def unknown_tokens(case_text: str, allowlist: Allowlist) -> list[str]:
-    """Tokens in a case's raw values and labels that are not generic words, placeholders,
-    or allowlisted streets and places. Any number not in PLACEHOLDER_NUMBERS counts."""
+    Every string in the case is checked, except a candidate's `ref`. A word is allowed
+    when it is a generic word or a placeholder, or falls inside a whole allowlisted name.
+    Digits must be a placeholder number, except in a candidate's `housenumber`, which is
+    public map data. JSON numbers (coordinates, distances, scores) are not text and are
+    not checked. The case `name` must be `template-<n>` or `pin-<n>`.
+    """
     raise NotImplementedError
 
 
 def gate_shortfalls(suite_name: str, cases_dir: Path = CASES_DIR) -> list[str]:
     """What a suite's committed cases lack against GATE_MINIMUMS, such as
-    "names_person: 4 of 10". Empty when the suite may be gated."""
+    "names_person: 4 of 10". Empty when the suite may be gated, and for a suite with
+    no minimums."""
     raise NotImplementedError
 
 
 def check_cases(cases_dir: Path = CASES_DIR) -> list[str]:
-    """Every problem with the committed location and place-match cases, one line each:
-    an unknown token, by file and field, never by its text. Empty when all are clean.
+    """Every problem with the committed location and place-match cases, one line each,
+    by file and field path. Empty when all are clean.
 
-    Incident type cases are not token-checked: their raw values are the log's category
-    codes, and `export` takes only codes used on at least 5 entries, never free text.
+    Reads `allowlist.json` when it exists, and an empty allowlist otherwise. Incident
+    type cases are not word-checked: their raw values are the log's category codes, and
+    `export` takes only codes on at least 5 entries, never free text.
     """
     raise NotImplementedError
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """`export` reads the database (read-only) and writes to EXPORT_DIR only when the
-    leak check and `check_cases` pass. `check` exits 1 on any problem. Neither prints
-    a location's text, only counts and file names."""
+    """`export` reads the database read-only, in one session:
+
+    - `human` incident type rows whose raw value is on at least 5 entries, with the
+      human names as `names_in_use`;
+    - `research` and `manual` pins whose location has `names_person` false and every
+      spelling of it `names_person` false, whose name passes `is_public_log_name`,
+      with the OSM snapshot's candidates for that name and street;
+    - the templates.
+
+    It writes cases named by index and the allowlist to EXPORT_DIR only when
+    `check_cases` passes on what it wrote, and leaves out a row that fails rather than
+    stopping. `check` exits 1 on any problem. Neither prints a location's text, only
+    counts and file names.
+    """
     raise NotImplementedError
 
 

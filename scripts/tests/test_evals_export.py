@@ -81,6 +81,7 @@ def test_export_takes_a_safe_pin_and_leaves_out_the_rest(
     add_pin(db_session, "Example Market House, Sample Ave")
     add_pin(db_session, "Qxname, Sample Ave")
     add_pin(db_session, "Example Market Front, Sample Ave", geocoded_via="osm")
+    add_pin(db_session, "Example Market Floor, Sample Ave", privacy_hold=True)
 
     assert labels.main(["export"]) == 0
 
@@ -91,7 +92,7 @@ def test_export_takes_a_safe_pin_and_leaves_out_the_rest(
     assert pins[0].metadata is not None and pins[0].metadata.ref == "way/1"
     assert labels.check_cases(export_dir) == []
     printed = capsys.readouterr().out
-    # The flagged locations and the map pin are not read at all.
+    # The flagged and held locations and the map pin are not read at all.
     assert "1 pins used, 2 left out." in printed
     assert "Example Market" not in printed
     written = " ".join(path.read_text() for path in export_dir.rglob("*.json"))
@@ -119,6 +120,8 @@ def test_export_leaves_out_a_code_that_may_describe_a_person(
     add_code(db_session, "SAMPLE CODE", entries=5)
     add_code(db_session, "99 YO SAMPLE", entries=5)
     add_code(db_session, "CHILD SAMPLE", entries=5)
+    add_code(db_session, "SAMPLE FEMALE", entries=5)
+    add_code(db_session, "JUVENILE SAMPLE", entries=5)
 
     assert labels.main(["export"]) == 0
 
@@ -126,7 +129,7 @@ def test_export_leaves_out_a_code_that_may_describe_a_person(
     assert case.inputs.raw_values == ["SAMPLE CODE"]
     assert case.inputs.names_in_use == ["Name of SAMPLE CODE"]
     printed = capsys.readouterr().out
-    assert "2 incident types left out." in printed
+    assert "4 incident types left out." in printed
     assert "SAMPLE" not in printed
 
 

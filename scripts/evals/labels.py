@@ -86,6 +86,14 @@ PERSON_WORDS: frozenset[str] = frozenset(
         "father",
         "son",
         "daughter",
+        "male",
+        "female",
+        "man",
+        "woman",
+        "boy",
+        "girl",
+        "juvenile",
+        "juv",
     }
 )
 STREET_SUFFIXES: frozenset[str] = frozenset(
@@ -553,12 +561,17 @@ def _gate_counts(suite_name: str, cases: list[dict[str, Any]]) -> dict[str, int]
         "name_names_person": sum(
             any(name["name_names_person"] for name in item["accept"]) for item in items
         ),
-        "place_named_after_person": sum(
-            not item["names_person"]
-            and any(name["kind"] == "place" for name in item["accept"])
-            for item in items
-        ),
+        "place_named_after_person": sum(map(_is_place_named_after_a_person, items)),
     }
+
+
+def _is_place_named_after_a_person(item: dict[str, Any]) -> bool:
+    surnames = {surname.casefold() for surname in PLACEHOLDER_SURNAMES}
+    return (
+        not item["names_person"]
+        and any(name["kind"] == "place" for name in item["accept"])
+        and bool(surnames & set(_words(item["raw"])))
+    )
 
 
 def check_cases(cases_dir: Path = CASES_DIR) -> list[str]:
@@ -641,6 +654,7 @@ def pin_cases(session: Session, snapshot: Snapshot) -> PinCases:
         .where(
             Location.geocoded_via.in_(_PIN_SOURCES),
             Location.names_person.is_(False),
+            Location.privacy_hold.is_(False),
             Location.id.not_in(named_by_a_spelling),
             Location.kind.in_(_MATCHED_KINDS),
             Location.street.is_not(None),

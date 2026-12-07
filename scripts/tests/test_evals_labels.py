@@ -1,12 +1,15 @@
 """Building normalization cases without hand labels, and the check that keeps real
 text out of them. Names here are made up; "Qxname" stands for a real surname."""
 
+import json
+
 import pytest
 from locations.osm import Candidate, Feature
 
 from scripts.evals.cli import SUITES
 from scripts.evals.labels import (
     GATE_MINIMUMS,
+    PLACEHOLDER_PLACES,
     Allowlist,
     check_cases,
     gate_shortfalls,
@@ -163,6 +166,21 @@ def test_every_gated_normalization_suite_has_enough_cases():
 
     for suite in gated:
         assert gate_shortfalls(suite.name) == [], suite.name
+
+
+def test_parts_of_a_place_are_not_places_named_after_a_person(tmp_path):
+    parts = [
+        item
+        for item in location_template_items()
+        if all(a["address"] in PLACEHOLDER_PLACES for a in item["accept"])
+    ]
+    (tmp_path / "location").mkdir()
+    (tmp_path / "location" / "template-1.json").write_text(json.dumps({"items": parts}))
+
+    assert len(parts) >= 5
+    assert "place_named_after_person: 0 of 5" in gate_shortfalls(
+        "normalize-location", tmp_path
+    )
 
 
 def test_the_placeholder_location_cases_are_not_enough_to_gate():

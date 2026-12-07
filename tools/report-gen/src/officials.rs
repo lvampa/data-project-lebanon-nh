@@ -2,7 +2,7 @@
 //! the city's races.
 //!
 //! The sheets say who won. They do not say who is the mayor, who resigned, or who was
-//! appointed, so the block has no roles and no appointments. The page's roster and a file of
+//! appointed, so the block has no roles, appointments or vacancies. The page's roster and a file of
 //! overrides for those are deferred.
 
 use chrono::{Datelike, NaiveDate, Weekday};
@@ -30,7 +30,6 @@ pub enum Body {
 pub enum How {
     Elected,
     WriteIn,
-    Vacant,
 }
 
 #[derive(Debug, Serialize, PartialEq, Clone)]
@@ -50,13 +49,10 @@ pub struct Official {
     pub body: Body,
     pub seat: String,
     pub holder: Option<String>,
-    pub role: Option<String>,
     /// YYYY-MM.
     pub term_ends: Option<String>,
     pub how: How,
     pub race: Option<RaceLink>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -270,44 +266,32 @@ fn elected_officials(elections: &[Election], as_of: NaiveDate) -> Vec<Official> 
             let summary = summarize_race(race);
             let winners: Vec<&CandidateRow> = summary.ordered.iter().filter(|c| c.won).collect();
             let seats = usize::try_from(race.seats).unwrap_or(1);
-            let tied = summary.ordered.iter().filter(|c| !c.write_in).count() > seats
-                && winners.len() < seats;
             for winner in &winners {
                 found.push(Official {
                     body,
                     seat: seat.clone(),
                     holder: Some(holder_name(&winner.name)),
-                    role: None,
                     term_ends: Some(term_ends.clone()),
                     how: How::Elected,
                     race: Some(link(&summary)),
-                    note: None,
                 });
             }
-            for _ in winners.len()..seats {
-                let (how, note) = if tied {
-                    (
-                        How::Vacant,
-                        Some("The vote was tied, and the sheet does not say how it was settled."),
-                    )
-                } else if summary.write_in_votes > 0 {
-                    (
-                        How::WriteIn,
-                        Some("Filled by write-in. The clerk does not publish the name."),
-                    )
-                } else {
-                    (How::Vacant, None)
-                };
-                found.push(Official {
-                    body,
-                    seat: seat.clone(),
-                    holder: None,
-                    role: None,
-                    term_ends: Some(term_ends.clone()),
-                    how,
-                    race: Some(link(&summary)),
-                    note: note.map(str::to_string),
-                });
+            // A seat no named candidate won, with write-in votes cast, went to a write-in whose
+            // name the clerk does not publish. A seat with none is not listed: the sheet cannot
+            // say it is vacant.
+            let unfilled = winners.len()..seats;
+            let tied = summary.ordered.iter().filter(|c| !c.write_in).count() > seats;
+            if summary.write_in_votes > 0 && !tied {
+                for _ in unfilled {
+                    found.push(Official {
+                        body,
+                        seat: seat.clone(),
+                        holder: None,
+                        term_ends: Some(term_ends.clone()),
+                        how: How::WriteIn,
+                        race: Some(link(&summary)),
+                    });
+                }
             }
         }
     }
@@ -552,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn a_seat_with_no_named_winner_is_write_in_or_vacant() {
+    fn a_seat_with_no_named_winner_is_write_in_and_a_seat_with_no_votes_is_not_listed() {
         let elections = vec![election(
             "2026-03-10",
             vec![
@@ -575,7 +559,7 @@ mod tests {
 
         assert_eq!(officials[0].how, How::WriteIn);
         assert_eq!(officials[0].holder, None);
-        assert_eq!(officials[1].how, How::Vacant);
+        assert_eq!(officials.len(), 1);
     }
 
     #[test]
@@ -624,8 +608,54 @@ mod tests {
         let first = &json["officials"][0];
         assert_eq!(first["body"], "City Council");
         assert_eq!(first["how"], "elected");
-        assert!(first["role"].is_null());
         assert!(first["race"].get("position").is_none());
         assert_eq!(json["as_of"], "2026-12-07");
+    }
+
+    #[test]
+    fn every_official_has_only_the_keys_and_values_the_page_schema_accepts() {
+        let mut elections = council_of_two();
+        elections[0].races.push(race(
+            "Ward 3 Moderator",
+            1,
+            "2 year term",
+            &[("Write-in", [NONE, NONE, Some(4)])],
+        ));
+        let block = build(&elections, day("2026-12-07"));
+
+        let json = serde_json::to_value(&block).unwrap();
+
+        // officialSchema in frontend/shared/lib/schemas.ts: how is elected or write-in, role
+        // since and note are left out, and the rest is always present.
+        let allowed_how = ["elected", "write-in"];
+        let allowed_bodies = [
+            "City Council",
+            "School Board",
+            "Library Board of Trustees",
+            "Ward officers",
+        ];
+        for official in json["officials"].as_array().unwrap() {
+            let keys: Vec<&str> = official
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect();
+            for key in ["body", "seat", "holder", "term_ends", "how", "race"] {
+                assert!(keys.contains(&key), "{key} is missing");
+            }
+            for key in ["role", "since", "note"] {
+                assert!(!keys.contains(&key), "{key} must be left out");
+            }
+            assert!(allowed_how.contains(&official["how"].as_str().unwrap()));
+            assert!(allowed_bodies.contains(&official["body"].as_str().unwrap()));
+        }
+        assert!(
+            json["officials"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|o| o["how"] == "write-in" && o["holder"].is_null())
+        );
     }
 }

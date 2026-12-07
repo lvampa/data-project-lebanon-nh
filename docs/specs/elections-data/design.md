@@ -125,13 +125,14 @@ It strains nothing: appointed boards stay out, as the vision leaves them undecid
 - **Winners.** The rule the page's `summarizeRace` used moved into the export, so the page and the officials cannot disagree.
   The top `seats` named candidates win, except those tied with the first one out.
   The unnamed write-in row cannot win.
-  A seat with no named winner is `write-in` with no holder when write-ins got votes, and `vacant` otherwise.
+  A seat with no named winner is `write-in` with no holder when write-ins got votes, and is not listed otherwise, since the sheet cannot say it is vacant.
+  A tie for the last seat lists no one for it.
 - **Current.** A winner is listed through the election day that ends the term, the second Tuesday of March, since the new results are not in the database until after it.
 - **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
   `position` is left out for the first, so the page's "-2" anchors land.
 - **Deferred.** The council page's roster (roles such as Mayor, who resigned, who was appointed), a hand-kept overrides file and a roster check in `check-export` are not built here.
   The city council is separate work and comes back as its own feature, kept on the branch `feat/council-roster`.
-  Until then the block has no roles, appointments or resignations: `role` is null and `how` is `elected`, `write-in` or `vacant`.
+  Until then the block has no roles, appointments, resignations or vacancies: `role`, `since` and `note` are left out, and `how` is `elected` or `write-in`, as the page's schema allows.
   `check-export` checks the block's shape when it is there and does not require it.
 
 ## Ballot questions

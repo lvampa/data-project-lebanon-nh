@@ -39,7 +39,6 @@ def official(**changes: object) -> dict[str, object]:
         "body": "City Council",
         "seat": "Ward 1",
         "holder": "Pat Example",
-        "role": "Mayor",
         "term_ends": "2027-03",
         "how": "elected",
         "race": None,
@@ -536,17 +535,30 @@ def test_an_export_with_no_officials_block_still_passes(export):
     assert check_elections(export) == []
 
 
+def test_a_vacant_or_appointed_official_is_not_in_the_schema(export):
+    data = valid_elections()
+    data["officials"] = {  # type: ignore[index]
+        "as_of": "2026-12-07",
+        "officials": [official(how="vacant"), official(how="appointed")],
+    }
+    write(export, "elections.json", data)
+
+    assert check_elections(export) == [
+        "2 officials have an unknown body or way of getting the seat"
+    ]
+
+
 def test_an_elected_official_with_no_name_fails(export):
     data = valid_elections()
     data["officials"] = {"as_of": "2026-12-07", "officials": [official(holder=None)]}  # type: ignore[index]
     write(export, "elections.json", data)
 
-    assert check_elections(export) == ["1 elected or appointed officials have no name"]
+    assert check_elections(export) == ["1 elected officials have no name"]
 
 
-def test_a_vacant_seat_may_have_no_name(export):
+def test_a_write_in_seat_may_have_no_name(export):
     data = valid_elections()
-    vacant = official(holder=None, how="vacant", role=None)
+    vacant = official(holder=None, how="write-in")
     data["officials"] = {"as_of": "2026-12-07", "officials": [vacant]}  # type: ignore[index]
     write(export, "elections.json", data)
 

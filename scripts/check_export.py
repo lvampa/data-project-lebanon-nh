@@ -34,7 +34,7 @@ OFFICIAL_BODIES = (
     "Library Board of Trustees",
     "Ward officers",
 )
-OFFICIAL_HOW = ("elected", "appointed", "write-in", "vacant")
+OFFICIAL_HOW = ("elected", "write-in")
 EXPECTED_FILES = (
     "stats.json",
     "incidents.json",
@@ -151,12 +151,10 @@ def _check_officials(block: dict[str, Any] | None) -> list[str]:
             f"{unknown} officials have an unknown body or way of getting the seat"
         )
     nameless = sum(
-        1
-        for o in officials
-        if not o.get("holder") and o.get("how") in ("elected", "appointed")
+        1 for o in officials if not o.get("holder") and o.get("how") == "elected"
     )
     if nameless:
-        problems.append(f"{nameless} elected or appointed officials have no name")
+        problems.append(f"{nameless} elected officials have no name")
     return problems
 
 

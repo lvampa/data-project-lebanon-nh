@@ -113,6 +113,36 @@ def test_export_takes_a_persons_incident_type_names_for_common_codes(
     assert case.inputs.names_in_use == ["Name of COMMON"]
 
 
+def test_export_leaves_out_a_code_that_may_describe_a_person(
+    db_session, export_dir, capsys
+):
+    add_code(db_session, "SAMPLE CODE", entries=5)
+    add_code(db_session, "99 YO SAMPLE", entries=5)
+    add_code(db_session, "CHILD SAMPLE", entries=5)
+
+    assert labels.main(["export"]) == 0
+
+    [case] = load_incident_types(export_dir / "incident_type").cases
+    assert case.inputs.raw_values == ["SAMPLE CODE"]
+    assert case.inputs.names_in_use == ["Name of SAMPLE CODE"]
+    printed = capsys.readouterr().out
+    assert "2 incident types left out." in printed
+    assert "SAMPLE" not in printed
+
+
+def test_check_refuses_a_code_that_may_describe_a_person(tmp_path):
+    (tmp_path / "incident_type").mkdir()
+    (tmp_path / "incident_type" / "human-1.json").write_text(
+        '{"name": "human-1", "items": [{"raw": "SAMPLE CODE"}, {"raw": "SAMPLE 99"},'
+        ' {"raw": "SAMPLE CHILD"}]}'
+    )
+
+    assert labels.check_cases(tmp_path) == [
+        "incident_type/human-1.json: items[1].raw: word 2",
+        "incident_type/human-1.json: items[2].raw: word 2",
+    ]
+
+
 def test_the_exported_templates_load_and_meet_the_location_minimums(
     db_session, export_dir
 ):

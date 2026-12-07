@@ -12,7 +12,8 @@ No AI answer ever becomes a label, and no case is labeled by hand:
   no one, whose log name is a public map name.
 
 `check` refuses a committed location or place-match case with any word that is not a
-generic word, a placeholder, or inside a whole public name on the allowlist. The operator
+generic word, a placeholder, or inside a whole public name on the allowlist, and an
+incident type with a digit or a person word. The operator
 copies the files from tmp/ into `scripts/evals/cases/` and commits them; the diff is the
 only look a person takes.
 """
@@ -398,7 +399,7 @@ def is_public_log_name(name: str, allowlist: Allowlist) -> bool:
 def _public_name_in(log_name: str, allowlist: Allowlist) -> str | None:
     """The allowlisted name a public log name is built on, or None."""
     words = _words(log_name)
-    if any(word in PERSON_WORDS or _has_digit(word) for word in words):
+    if any(map(_may_describe_a_person, words)):
         return None
     extra = PLACE_PART_WORDS | JOINING_WORDS
     for name in sorted(allowlist.names):
@@ -406,6 +407,25 @@ def _public_name_in(log_name: str, allowlist: Allowlist) -> str | None:
             if all(word in extra for i, word in enumerate(words) if i not in span):
                 return name
     return None
+
+
+def _may_describe_a_person(word: str) -> bool:
+    """A digit can be an age or a house number."""
+    return word in PERSON_WORDS or _has_digit(word)
+
+
+def incident_type_problems(raw: str) -> list[int]:
+    """The positions of the words that keep a raw incident type out of a case.
+
+    A call type can be typed by hand and say who it is about, so one with a digit or a
+    person word is refused. The codes are not on any list of public words, so the rest
+    of the word check does not fit them.
+    """
+    return [
+        position
+        for position, word in enumerate(_words(raw), start=1)
+        if _may_describe_a_person(word)
+    ]
 
 
 def _words(text: str) -> list[str]:
@@ -542,29 +562,38 @@ def _gate_counts(suite_name: str, cases: list[dict[str, Any]]) -> dict[str, int]
 
 
 def check_cases(cases_dir: Path = CASES_DIR) -> list[str]:
-    """Every problem with the committed location and place-match cases, one line each,
-    by file and field path. Empty when all are clean.
+    """Every problem with the committed cases, one line each, by file and field path.
+    Empty when all are clean.
 
-    Reads `allowlist.json` when it exists, and an empty allowlist otherwise. Incident
-    type cases are not word-checked: their raw values are the log's category codes, and
-    `export` takes only codes on at least 5 entries, never free text.
+    Location and place-match cases get the word check, with `allowlist.json` when it
+    exists and an empty allowlist otherwise. Incident type raw values get
+    `incident_type_problems`.
     """
     allowlist_file = cases_dir / ALLOWLIST_FILE.name
     names = json.loads(allowlist_file.read_text()) if allowlist_file.exists() else []
     allowlist = Allowlist(names=frozenset(names))
-    return [
+    problems = [
         f"{folder}/{path.name}: {problem}"
         for folder in _WORD_CHECKED_FOLDERS
         for path in sorted((cases_dir / folder).glob("*.json"))
         for problem in unknown_words(json.loads(path.read_text()), allowlist)
     ]
+    for path in sorted((cases_dir / "incident_type").glob("*.json")):
+        items = json.loads(path.read_text())["items"]
+        problems += [
+            f"incident_type/{path.name}: items[{index}].raw: word {position}"
+            for index, item in enumerate(items)
+            for position in incident_type_problems(item["raw"])
+        ]
+    return problems
 
 
 # --- export ---
 
 
-def incident_type_cases(session: Session) -> list[dict[str, Any]]:
-    """The names a person decided, for codes on enough entries to be no one's own text."""
+def incident_type_cases(session: Session) -> tuple[list[dict[str, Any]], int]:
+    """The names a person decided, for codes on enough entries to be no one's own text,
+    and the number left out because the code may describe a person."""
     common_codes = (
         select(LogEntry.incident_type)
         .group_by(LogEntry.incident_type)
@@ -582,12 +611,15 @@ def incident_type_cases(session: Session) -> list[dict[str, Any]]:
         )
         .order_by(IncidentTypeCategory.raw_incident_type)
     ).all()
-    names_in_use = sorted({name for _, name in decided if name})
-    items = [{"raw": raw, "accept": [name]} for raw, name in decided]
-    return [
+    kept = [(raw, name) for raw, name in decided if not incident_type_problems(raw)]
+    # Only the kept rows' names: a left out code's name could say what the code said.
+    names_in_use = sorted({name for _, name in kept if name})
+    items = [{"raw": raw, "accept": [name]} for raw, name in kept]
+    cases = [
         {"name": f"human-{number}", "names_in_use": names_in_use, "items": list(batch)}
         for number, batch in enumerate(batched(items, BATCH_SIZE), start=1)
     ]
+    return cases, len(decided) - len(kept)
 
 
 @dataclass(frozen=True)
@@ -711,7 +743,7 @@ def _export() -> int:
         print(f"Cannot export: {exc}", file=sys.stderr)
         return 1
     with open_session() as session:
-        incident_types = incident_type_cases(session)
+        incident_types, codes_left_out = incident_type_cases(session)
         pins = pin_cases(session, snapshot)
     cases = {
         "incident_type": incident_types,
@@ -729,6 +761,7 @@ def _export() -> int:
     for folder, folder_cases in cases.items():
         print(f"{EXPORT_DIR / folder}: {len(folder_cases)} cases")
     print(f"{len(pins.cases)} pins used, {pins.left_out} left out.")
+    print(f"{codes_left_out} incident types left out.")
     print(
         f"Copy the files over {CASES_DIR.relative_to(Path(__file__).parents[2])}, "
         "delete each placeholder.json, and read the diff before you commit."

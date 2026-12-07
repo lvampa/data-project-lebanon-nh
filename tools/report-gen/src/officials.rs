@@ -117,9 +117,10 @@ pub fn classify(office: &str) -> Option<(Body, String)> {
     }
 }
 
-/// How many people hold a seat at once, from the city's charter and the sheets: a ward has two
-/// council seats, three councilors serve at large, and a ward has one moderator, one clerk and
-/// three supervisors of the checklist.
+/// How many people hold a seat at once, as the clerk's results show it: a ward has two council
+/// seats, three councilors serve at large, and a ward has one moderator, one clerk and three
+/// supervisors of the checklist. The School Board's 9 and the Library trustees' 7 are observed
+/// from the results, not taken from the charter or the library's page.
 pub fn office_size(body: Body, seat: &str) -> usize {
     match body {
         Body::CityCouncil if seat == "At-large" => 3,

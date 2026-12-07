@@ -99,12 +99,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned, because clippy runs with -D warnings: a new stable release that adds
-      # a lint would otherwise fail PRs that did not touch Rust. Bump it by hand.
-      - name: Install Rust 1.100.0
-        run: |
-          rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
-          rustup default 1.100.0
+      # The version is pinned in rust-toolchain.toml, so CI and local builds match.
+      # Pinned because clippy runs with -D warnings: a new stable release that adds
+      # a lint would otherwise fail PRs that did not touch Rust.
+      - name: Install Rust from rust-toolchain.toml
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 

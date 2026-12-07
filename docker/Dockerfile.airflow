@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # report-gen, built here so the Airflow image needs no Rust toolchain. Trixie matches the
-# Airflow image's libc. Keep the version the same as the Rust job in ci.yml.
+# Airflow image's libc. Keep the version the same as rust-toolchain.toml.
 FROM rust:1.100.0-trixie AS report-gen
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./

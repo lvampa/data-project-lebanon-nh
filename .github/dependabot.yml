@@ -1,10 +1,15 @@
 version: 2
 
+# Every ecosystem runs on the first of the month, so the updates arrive together.
+# Each ecosystem opens at most two PRs: one for minor and patch updates, and one for majors,
+# which can need code changes.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+      time: "06:00"
+      timezone: America/New_York
     cooldown:
       default-days: 7
     groups:
@@ -15,25 +20,33 @@ updates:
     directory: /
     schedule:
       interval: monthly
+      time: "06:00"
+      timezone: America/New_York
     cooldown:
       default-days: 7
     groups:
-      # Majors come as their own PRs, since they can need code changes.
       python:
         patterns: ["*"]
         update-types: [minor, patch]
+      python-major:
+        patterns: ["*"]
+        update-types: [major]
 
   - package-ecosystem: bun
     directory: /frontend
     schedule:
       interval: monthly
+      time: "06:00"
+      timezone: America/New_York
     cooldown:
       default-days: 7
     groups:
-      # Majors come as their own PRs, since they can need code changes.
       frontend:
         patterns: ["*"]
         update-types: [minor, patch]
+      frontend-major:
+        patterns: ["*"]
+        update-types: [major]
     ignore:
       # typescript-eslint supports TypeScript below 6.1 as of 8.72.1. Drop this once it supports 7.
       - dependency-name: typescript
@@ -46,13 +59,17 @@ updates:
     directory: /docker
     schedule:
       interval: monthly
+      time: "06:00"
+      timezone: America/New_York
     cooldown:
       default-days: 7
     groups:
-      # Majors come as their own PRs, since they can need code changes.
       docker:
         patterns: ["*"]
         update-types: [minor, patch]
+      docker-major:
+        patterns: ["*"]
+        update-types: [major]
     ignore:
       # Rust and uv are pinned in ci.yml too. Bump them together by hand.
       # Python stays on 3.12 with .python-version, ruff's target-version and the Airflow
@@ -66,12 +83,16 @@ updates:
     directory: /
     schedule:
       interval: monthly
+      time: "06:00"
+      timezone: America/New_York
     cooldown:
       default-days: 7
     groups:
-      # Majors come as their own PRs. A Postgres major needs a dump and restore,
-      # and `postgresql-client-16` in docker/Dockerfile.airflow bumped with it, or pg_dump
-      # refuses the newer server.
       compose:
         patterns: ["*"]
         update-types: [minor, patch]
+      # A Postgres major needs a dump and restore, and `postgresql-client-16` in
+      # docker/Dockerfile.airflow bumped with it, or pg_dump refuses the newer server.
+      compose-major:
+        patterns: ["*"]
+        update-types: [major]

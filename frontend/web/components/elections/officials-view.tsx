@@ -1,6 +1,7 @@
 'use client'
 import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
+import { AboutTheseNumbers } from '@project/ui/components/site/about-these-numbers'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import {
   Table,
@@ -149,6 +150,24 @@ export function OfficialsView({ block, now }: { block: OfficialsBlock; now?: Dat
         </a>{' '}
         are on the city&apos;s page.
       </p>
+      <AboutTheseNumbers
+        source={{
+          name: "City Clerk's election results",
+          href: 'https://www.lebanonnh.gov/592/Election-Results',
+        }}
+        aboutHref="/about#elections"
+      >
+        <p className="mt-2">
+          Who won a seat, and by how much, comes from the City Clerk&apos;s results. The margin is
+          the last winner&apos;s votes over the first candidate to miss out. Time left is whole
+          months from this month to the month the term ends. Roles, appointments and resignations
+          come from the{' '}
+          <a href="https://www.lebanonnh.gov/337/City-Council" className={LINK}>
+            City Council page
+          </a>
+          , kept by hand.
+        </p>
+      </AboutTheseNumbers>
     </div>
   )
 }

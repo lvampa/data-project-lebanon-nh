@@ -92,6 +92,20 @@ describe('the officials page', () => {
     expect(row(mayor).slice(0, 5)).toEqual(['Ward 1', 'Councilor A', 'Mayor', 'March 2027', '3 mo'])
   })
 
+  it('names its sources in a fold-out that links to About the data', () => {
+    render(<OfficialsView block={getOfficials()} now={NOW} />)
+
+    const about = screen.getByText('About these numbers').closest('details')!
+    const links = within(about)
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href'))
+    expect(links).toEqual([
+      'https://www.lebanonnh.gov/337/City-Council',
+      'https://www.lebanonnh.gov/592/Election-Results',
+      '/about#elections',
+    ])
+  })
+
   it('says Ended for a term whose month has passed', () => {
     const block = {
       ...getOfficials(),

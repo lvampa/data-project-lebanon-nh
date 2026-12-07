@@ -245,8 +245,8 @@ Read it before designing a feature, reviewing a branch, or making a call the req
   Quote the line in the review.
 - **Decisions:** when the vision settles a choice, follow it and cite the line.
   When it doesn't, or a request conflicts with it, stop and ask the maintainer. Don't stretch a line to fit.
-- **Changes to the vision:** only with the maintainer's approval.
-  Propose line edits with the evidence behind them, and update the approval date when approved.
+- **Never edit `VISION.md`** unless the maintainer directly tells you to.
+  If a line seems wrong or out of date, say so and let the maintainer decide.
 
 ---
 

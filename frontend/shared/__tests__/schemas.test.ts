@@ -3,7 +3,6 @@ import {
   addressesSchema,
   incidentsSchema,
   placeCardSchema,
-  propertiesSchema,
   staffSchema,
   statsSchema,
 } from '../lib/schemas'
@@ -25,22 +24,6 @@ const incident = {
   officer: null,
   reference_number: null,
   source_url: 'https://example.com/log.pdf',
-}
-
-const property = {
-  parcel_id: '001-2-3',
-  location: '1 Main St',
-  owner: 'Owner LLC',
-  owner_address: null,
-  land_use: 'Single Family',
-  lot_size_acres: 0.25,
-  year_built: 1980,
-  building_sqft: 1200,
-  assessed_land: 50000,
-  assessed_building: 150000,
-  assessed_total: 200000,
-  assessment_year: 2025,
-  detail_url: null,
 }
 
 const address = {
@@ -119,19 +102,6 @@ describe('incidentsSchema', () => {
 
   it('rejects a file that is not a list', () => {
     expect(incidentsSchema.safeParse({ rows: [] }).success).toBe(false)
-  })
-})
-
-describe('propertiesSchema', () => {
-  it('accepts a row from the exporter, with nulls and a fractional lot size', () => {
-    expect(propertiesSchema.parse([property, { ...property, lot_size_acres: null }])).toHaveLength(
-      2,
-    )
-  })
-
-  it('rejects a fractional year_built', () => {
-    const result = propertiesSchema.safeParse([{ ...property, year_built: 1980.5 }])
-    expect(firstIssuePath(result)).toEqual([0, 'year_built'])
   })
 })
 

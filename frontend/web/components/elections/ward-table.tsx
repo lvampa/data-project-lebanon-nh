@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { Badge } from '@project/ui/components/ui/badge'
 import {
   Table,
@@ -17,19 +18,17 @@ import {
   percent,
   rampColor,
   shading,
-  type Scale,
 } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
 
 interface Props {
   election: CountedElection
-  scale: Scale
   hovered: number | null
 }
 
 // The headline, the three wards and the city, and the legend for the map's shading.
-export function WardTable({ election, scale, hovered }: Props) {
-  const { lo, hi, t } = shading(election, scale)
+export function WardTable({ election, hovered }: Props) {
+  const { lo, hi, t } = shading(election)
   const city = cityTotals(election)
   return (
     <div className="p-4.5">
@@ -85,8 +84,12 @@ export function WardTable({ election, scale, hovered }: Props) {
         <span>{percent(Math.min(1, hi)).replace('.0', '')}</span>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">
-        Source: City of Lebanon, City Clerk, {election.date.slice(0, 4)} election results. The
-        denominator is the names on each ward&apos;s checklist.
+        Source:{' '}
+        <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
+          City of Lebanon, City Clerk
+        </Link>
+        , {election.date.slice(0, 4)} election results. The denominator is the names on each
+        ward&apos;s checklist.
       </p>
     </div>
   )

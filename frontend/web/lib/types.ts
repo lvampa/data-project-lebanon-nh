@@ -4,7 +4,6 @@ import type {
   hourStatSchema,
   placeCallSchema,
   placeCardSchema,
-  propertySchema,
   staffMemberSchema,
   statsSchema,
 } from '@project/ui/lib/schemas'
@@ -17,4 +16,3 @@ export type Address = z.infer<typeof addressSchema>
 export type PlaceCall = z.infer<typeof placeCallSchema>
 export type PlaceCard = z.infer<typeof placeCardSchema>
 export type StaffMember = z.infer<typeof staffMemberSchema>
-export type PropertyRecord = z.infer<typeof propertySchema>

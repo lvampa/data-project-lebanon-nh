@@ -1,52 +1,55 @@
-import type { SampleQuestion, SampleRace } from './sample'
+import type { Question, Race, WardVotes } from './types'
 
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
+const WRITE_IN = 'Write-in'
+
+const sum = (votes: WardVotes) => votes.reduce<number>((total, v) => total + (v ?? 0), 0)
 
 export interface CandidateRow {
   name: string
-  wards: [number, number, number]
+  wards: WardVotes
   total: number
-  share: number
   writeIn: boolean
   won: boolean
 }
 
-// A race's candidates, most votes first with write-ins last. The top `seats` named candidates won.
-export function summarizeRace(race: SampleRace) {
+// A race's candidates, most votes first. The unnamed write-in row is a sum of many names, so it
+// goes last and cannot win. The top `seats` of the others won, except those tied with the first
+// to miss out.
+export function summarizeRace(race: Race) {
   const rows = race.candidates.map(([name, wards]) => ({
     name,
     wards,
     total: sum(wards),
-    writeIn: name === 'Write-in',
+    writeIn: name === WRITE_IN,
   }))
   const named = rows.filter((row) => !row.writeIn).sort((a, b) => b.total - a.total)
-  const everyone = sum(rows.map((row) => row.total))
-  const winners = new Set(named.slice(0, race.seats).map((row) => row.name))
+  const firstOut = named.at(race.seats)
   const ordered: CandidateRow[] = [...named, ...rows.filter((row) => row.writeIn)].map((row) => ({
     ...row,
-    share: row.total / everyone,
-    won: winners.has(row.name),
+    won:
+      !row.writeIn &&
+      named.slice(0, race.seats).some((winner) => winner.name === row.name) &&
+      (!firstOut || row.total > firstOut.total),
   }))
-  const uncontested = named.length <= race.seats
+  // A race with only write-ins had nobody on the ballot, which is not the same as uncontested.
+  const uncontested = named.length > 0 && named.length <= race.seats
   // How far the last seat was won by: the last winner against the first loser.
-  const margin = uncontested
-    ? null
-    : {
-        votes: named[race.seats - 1].total - named[race.seats].total,
-        points: ((named[race.seats - 1].total - named[race.seats].total) / everyone) * 100,
-      }
-  return { ordered, uncontested, margin, mostVotes: Math.max(...rows.map((row) => row.total)) }
+  const margin = firstOut ? named[race.seats - 1].total - firstOut.total : null
+  return { ordered, uncontested, margin }
 }
 
-export function summarizeQuestion(question: SampleQuestion) {
+export function summarizeQuestion(question: Question) {
   const yes = sum(question.yes)
   const no = sum(question.no)
-  const share = yes / (yes + no)
-  return {
-    yes,
-    no,
-    share,
-    passed: share > question.threshold,
-    yesByWard: question.yes.map((y, i) => y / (y + question.no[i])),
-  }
+  const share = yes + no > 0 ? yes / (yes + no) : null
+  // A statewide vote decides a state question, so Lebanon's votes alone pass or fail nothing.
+  const threshold = question.body === 'state' ? null : question.threshold
+  // A majority is more than half. A larger share, such as three fifths, passes when it is met.
+  const passed =
+    share === null || threshold === null
+      ? null
+      : threshold === 0.5
+        ? share > threshold
+        : share >= threshold
+  return { yes, no, share, passed }
 }

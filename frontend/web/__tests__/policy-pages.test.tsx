@@ -74,12 +74,18 @@ describe('the terms page', () => {
   })
 })
 
+const UPDATED = {
+  'ai-policy': 'December 7, 2026',
+  privacy: 'December 1, 2026',
+  terms: 'December 1, 2026',
+}
+
 describe.each(POLICIES)('the %s page', (route) => {
   it('carries the update date', async () => {
     const { default: Page } = await load(route)
     const { container } = render(<Page />)
 
-    expect(container).toHaveTextContent('Last updated: December 1, 2026')
+    expect(container).toHaveTextContent(`Last updated: ${UPDATED[route]}`)
   })
 })
 
@@ -98,5 +104,20 @@ describe('the about page', () => {
         '/privacy',
       ]),
     )
+  })
+})
+
+describe('the AI policy page', () => {
+  it('says how ballot summaries are made, labeled and not reviewed', async () => {
+    const { default: Page } = await load('ai-policy')
+    const { container } = render(<Page />)
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: '4.4 Summarizing ballot questions' }),
+    ).toBeInTheDocument()
+    expect(container).toHaveTextContent("from the question's own wording")
+    expect(container).toHaveTextContent('labeled as AI-written and unverified')
+    expect(container).toHaveTextContent('No person reviews a summary before it is published.')
+    expect(container).toHaveTextContent('cleaned values and ballot question summaries')
   })
 })

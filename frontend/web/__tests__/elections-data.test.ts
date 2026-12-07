@@ -8,7 +8,6 @@ import {
   shading,
   wardRates,
 } from '@/lib/elections/turnout'
-import { growthSince, niceStep, popFor, signed } from '@/lib/elections/population'
 
 const data = getElectionsData()
 const counted = data.elections.filter(isCounted)
@@ -74,15 +73,12 @@ describe('turnout', () => {
     expect(city.rate).toBeCloseTo(city.ballots / city.checklist, 6)
   })
 
-  it('fits the scale to whole points around the wards, or spans 0 to 100%', () => {
-    const fit = shading(nov2026, 'fit')
-    expect(fit.lo).toBeLessThan(Math.min(...fit.rates))
-    expect(fit.hi).toBeGreaterThan(Math.max(...fit.rates))
-    expect(Math.min(...fit.t)).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...fit.t)).toBeLessThanOrEqual(1)
-    const fixed = shading(nov2026, 'fixed')
-    expect([fixed.lo, fixed.hi]).toEqual([0, 1])
-    expect(fixed.t[0]).toBeCloseTo(fixed.rates[0], 6)
+  it('fits the scale to whole points around the wards', () => {
+    const { rates, lo, hi, t } = shading(nov2026)
+    expect(lo).toBeLessThan(Math.min(...rates))
+    expect(hi).toBeGreaterThan(Math.max(...rates))
+    expect(Math.min(...t)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...t)).toBeLessThanOrEqual(1)
   })
 
   it('runs the ramp from the lightest to the darkest blue', () => {
@@ -98,36 +94,5 @@ describe('turnout', () => {
     expect(lng).toBeLessThan(Math.max(...lngs))
     expect(lat).toBeGreaterThan(Math.min(...lats))
     expect(lat).toBeLessThan(Math.max(...lats))
-  })
-})
-
-describe('population', () => {
-  const lebanon = popFor(data.population, 'Lebanon')
-
-  it('has 2010 to 2025 for the five places', () => {
-    expect(data.population.years).toHaveLength(16)
-    expect(data.population.places.map((p) => p.name)).toEqual([
-      'Lebanon',
-      'Grafton County',
-      'New Hampshire',
-      'Hanover',
-      'Claremont',
-    ])
-    for (const place of data.population.places) expect(place.values).toHaveLength(16)
-    expect(lebanon[0]).toBe(13154)
-    expect(lebanon.at(-1)).toBe(15481)
-  })
-
-  it('indexes growth to the chosen year, which starts at zero', () => {
-    const since2020 = growthSince(lebanon, data.population.years.indexOf(2020))
-    expect(since2020).toHaveLength(6)
-    expect(since2020[0]).toBe(0)
-    expect(since2020.at(-1)).toBeCloseTo((15481 / 14309 - 1) * 100, 6)
-  })
-
-  it('picks tick steps and signs numbers', () => {
-    expect(niceStep(12)).toBe(2)
-    expect(signed(8.24)).toBe('+8.2')
-    expect(signed(-3)).toBe('−3.0')
   })
 })

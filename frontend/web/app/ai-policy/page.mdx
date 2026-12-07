@@ -8,7 +8,7 @@ export const metadata = {
 
 **Effective:** March 18, 2026
 
-**Last updated:** December 1, 2026
+**Last updated:** December 7, 2026
 
 ## 1. Why this page exists
 
@@ -61,7 +61,15 @@ When AI cleans a location, it also says whether the text names or describes a pe
 A flagged location is published as its street only.
 Some are held off the map until a person has looked at them.
 
-### 4.4 Building the site
+### 4.4 Summarizing ballot questions
+
+AI may write a plain title and a short summary of a ballot question, from the question's own wording.
+The ballot's wording is shown first, and the summary after it.
+Each is labeled as AI-written and unverified.
+No person reviews a summary before it is published.
+A question with no wording on record gets no summary.
+
+### 4.5 Building the site
 
 The site and its scripts are written with help from AI coding tools.
 A person reviews every change before it is merged.
@@ -69,7 +77,7 @@ A person reviews every change before it is merged.
 ## 5. Where the project does not use AI
 
 - AI does not write summaries, commentary or labels about anyone on the police cards.
-- AI does not write anything a reader sees, beyond the cleaned values described above.
+- AI does not write anything a reader sees, beyond the cleaned values and ballot question summaries described above.
 - There is no chatbot on the site.
 - AI does not decide what the city's records say.
   Each call links to the city's PDF, where the city's own wording is the record.
@@ -125,6 +133,7 @@ The project assumes it will, and is built around that.
 
 This page is the notice.
 The site does not mark each cleaned value as AI-made.
+A ballot question's AI title and summary are each marked "unverified".
 If a cleaned value and the city's PDF seem to disagree, the city's PDF is the record.
 
 ## 10. Corrections

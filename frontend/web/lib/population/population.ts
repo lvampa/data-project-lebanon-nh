@@ -1,4 +1,4 @@
-import type { ElectionsFile } from './types'
+import type { ElectionsFile } from '@/lib/elections/types'
 
 export type Population = ElectionsFile['population']
 
@@ -16,3 +16,9 @@ export const niceStep = (span: number): number =>
 
 export const signed = (value: number, digits = 1): string =>
   (value >= 0 ? '+' : '−') + Math.abs(value).toFixed(digits)
+
+// Which years to label on an x axis, so the labels never crowd. The last year is always one.
+export function yearTicks(years: number[]): number[] {
+  const every = years.length > 10 ? 3 : years.length > 6 ? 2 : 1
+  return years.filter((_, k) => k % every === 0 || k === years.length - 1)
+}

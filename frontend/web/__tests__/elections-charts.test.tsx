@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 import { cloneElement, type ReactElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 
 // Recharts measures its container, and jsdom has no layout. This stand-in gives the chart a size.
 vi.mock('recharts', async (importOriginal) => ({
@@ -26,8 +25,6 @@ vi.mock('maplibre-gl', () => {
 })
 
 import { ElectionsView } from '@/components/elections/elections-view'
-import { GrowthChart } from '@/components/elections/growth-chart'
-import { PopulationSection } from '@/components/elections/population-section'
 import { RegisteredChart } from '@/components/elections/registered-chart'
 import { RegisteredVsResidents } from '@/components/elections/registered-vs-residents'
 import { TurnoutChart } from '@/components/elections/turnout-chart'
@@ -106,22 +103,7 @@ describe('the registered voters chart', () => {
   })
 })
 
-describe('the population charts', () => {
-  it('compares growth since the chosen year, with a labelled line for each place', () => {
-    const { container } = render(<GrowthChart population={data.population} since={2020} />)
-
-    expect(screen.getByRole('heading', { name: 'Growth since 2020, compared' })).toBeInTheDocument()
-    for (const label of [
-      'Lebanon +8.2%',
-      'New Hampshire +',
-      'Grafton County +',
-      'Hanover',
-      'Claremont',
-    ]) {
-      expect(text(container)).toContain(label)
-    }
-  })
-
+describe('registered voters and residents', () => {
   it('shows registered voters beside residents, with the end year in each label and a gap for 2026', () => {
     const { container } = render(
       <RegisteredVsResidents population={data.population} elections={counted} />,
@@ -138,41 +120,6 @@ describe('the population charts', () => {
   })
 })
 
-describe('the population section', () => {
-  it('starts at 2020, and a preset moves the headline, the sentence and the chart title', async () => {
-    const user = userEvent.setup()
-    render(<PopulationSection data={data} />)
-    expect(screen.getByText('15,481')).toBeInTheDocument()
-    expect(screen.getByText(/up 8\.2%/)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Since 2010' }))
-
-    expect(screen.getByText(/up 17\.7%/)).toBeInTheDocument()
-    expect(screen.getByText(/a gain of 2,327 residents/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Growth since 2010, compared' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Since 2010' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-  })
-
-  it('moves the start year with the keyboard on the slider', async () => {
-    const user = userEvent.setup()
-    render(<PopulationSection data={data} />)
-    // Base UI hides the thumb until it has measured the track, and jsdom has no layout.
-    const slider = screen.getByRole('slider', { hidden: true })
-    expect(document.getElementById(slider.getAttribute('aria-labelledby')!)).toHaveTextContent(
-      'Growth since',
-    )
-    expect(slider).toHaveValue('2020')
-
-    slider.focus()
-    await user.keyboard('{ArrowLeft}{ArrowLeft}')
-
-    expect(screen.getByRole('heading', { name: 'Growth since 2018, compared' })).toBeInTheDocument()
-  })
-})
-
 describe('the selection', () => {
   it('moves the map picker and the headline when a chart point is clicked', () => {
     const { container } = render(<ElectionsView data={data} />)
@@ -184,5 +131,17 @@ describe('the selection', () => {
 
     expect(screen.getByText(/turnout in the March 13, 2018 city election/)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '2018', selected: true })).toBeInTheDocument()
+  })
+})
+
+describe('the elections page', () => {
+  it('keeps registered voters beside residents, and leaves growth to the population page', () => {
+    render(<ElectionsView data={data} />)
+
+    expect(
+      screen.getByRole('heading', { name: 'Registered voters and residents' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('slider', { hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Growth since/ })).not.toBeInTheDocument()
   })
 })

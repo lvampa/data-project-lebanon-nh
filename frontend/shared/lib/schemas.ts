@@ -18,22 +18,6 @@ export const incidentSchema = z.object({
   source_url: z.string(),
 })
 
-export const propertySchema = z.object({
-  parcel_id: z.string(),
-  location: nullableString,
-  owner: nullableString,
-  owner_address: nullableString,
-  land_use: nullableString,
-  lot_size_acres: z.nullable(z.number()),
-  year_built: nullableInt,
-  building_sqft: nullableInt,
-  assessed_land: nullableInt,
-  assessed_building: nullableInt,
-  assessed_total: nullableInt,
-  assessment_year: nullableInt,
-  detail_url: nullableString,
-})
-
 const placeKind = z.enum(['place', 'road'])
 
 export const addressSchema = z.object({
@@ -144,6 +128,292 @@ export const placeCardSchema = z.object({
 })
 
 export const incidentsSchema = z.array(incidentSchema)
-export const propertiesSchema = z.array(propertySchema)
 export const addressesSchema = z.array(addressSchema)
 export const staffSchema = z.array(staffMemberSchema)
+
+// Properties: the files the export will write under properties/.
+//
+// For the export: a parcel's file is named by its MBLU with each "/" turned into "-", so
+// "00/00/000//" is properties/00-00-000--.json. Every URL field is a link the page shows, so
+// check_export's LINK_FIELDS needs them: record_url, ordinance_url, state_record_url and the
+// url of a board mention.
+const nullableNumber = z.nullable(z.number())
+
+export const propertyIndexRowSchema = z.object({
+  mblu: z.string(),
+  location: z.string(),
+  // The assessor's land-use code, such as "ONE FAM". `typeLabel` makes it readable.
+  land_use: nullableString,
+  assessed: nullableNumber,
+})
+
+export const propertyIndexSchema = z.array(propertyIndexRowSchema)
+
+export const taxRateSchema = z.object({
+  year: z.number(),
+  // Dollars per $1,000 of assessed value.
+  county: z.number(),
+  city: z.number(),
+  local_school: z.number(),
+  state_school: z.number(),
+  total: z.number(),
+  // The city's assessment ratio, in percent, when the table gives one.
+  ratio: nullableNumber,
+})
+
+const yearlySalesSchema = z.object({ year: z.number(), median: z.number(), count: z.number() })
+
+export const ownerRowSchema = z.object({
+  name: z.string(),
+  parcels: z.number(),
+  kind: z.enum(['company', 'institution', 'government']),
+})
+
+export const propertiesSummarySchema = z.object({
+  // The day the assessor's database was read, YYYY-MM-DD.
+  read_on: z.string(),
+  assessment_year: z.number(),
+  revaluation_year: z.number(),
+  median_home: z.object({ value: z.number(), previous_value: nullableNumber }),
+  // Oldest first.
+  tax_rates: z.array(taxRateSchema),
+  fairness: z.object({
+    median_ratio: z.number(),
+    sales: z.number(),
+    // For example "Oct 2024 to Sep 2025".
+    period: z.string(),
+    // Assessed value over sale price, in percent, in equal-width bands.
+    bands: z.array(z.object({ low: z.number(), high: z.number(), count: z.number() })),
+  }),
+  sales: z.object({
+    single_family: z.array(yearlySalesSchema),
+    condo: z.array(yearlySalesSchema),
+    all: z.array(yearlySalesSchema),
+  }),
+  owners: z.object({
+    company_share: z.number(),
+    multi_family_company_share: nullableNumber,
+    owners_with_5_plus: z.number(),
+    mailing: z.object({ in_town: z.number(), elsewhere: z.number() }),
+    largest: z.array(ownerRowSchema),
+  }),
+  // Five groups plus "Other".
+  land_use: z.array(z.object({ group: z.string(), parcels: z.number(), value: z.number() })),
+})
+
+export const permitSchema = z.object({
+  permit_number: z.string(),
+  mblu: z.string(),
+  location: z.string(),
+  type: z.string(),
+  description: z.string(),
+  applied: z.string(),
+  issued: nullableString,
+  value: nullableNumber,
+})
+
+// A block the export has not built yet is marked `stub: true`, and the page labels it.
+const stubbed = <T extends z.ZodMiniType>(shape: T) =>
+  z.intersection(z.object({ stub: z.boolean() }), shape)
+
+const floodSchema = z.object({
+  in_sfha: z.boolean(),
+  zones: z.array(z.string()),
+  share_of_lot: nullableNumber,
+  source_date: z.string(),
+})
+
+const boardMentionSchema = z.object({
+  date: z.string(),
+  board: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  url: z.string(),
+})
+
+const ownerCompanySchema = z.object({
+  name: z.string(),
+  status: z.string(),
+  formed: nullableString,
+  state_record_url: z.string(),
+  other_parcels: nullableNumber,
+})
+
+export const saleSchema = z.object({
+  date: z.string(),
+  // Under $100 is a transfer with no sale price.
+  price: nullableNumber,
+  deed: nullableString,
+})
+
+export const parcelDetailSchema = z.object({
+  mblu: z.string(),
+  location: z.string(),
+  land_use: nullableString,
+  zone: nullableString,
+  neighborhood: nullableString,
+  assessed: z.object({
+    year: z.number(),
+    land: nullableNumber,
+    building: nullableNumber,
+    total: z.number(),
+  }),
+  value_history: z.array(z.object({ year: z.number(), total: z.number() })),
+  owner: nullableString,
+  co_owner: nullableString,
+  // Town and state only, never a street address.
+  mailing: z.nullable(z.object({ town: z.string(), state: z.string() })),
+  sales: z.array(saleSchema),
+  year_built: nullableNumber,
+  acres: nullableNumber,
+  building_sqft: nullableNumber,
+  bedrooms: nullableNumber,
+  bathrooms: nullableNumber,
+  features: z.array(z.string()),
+  // The city assessor's page for this parcel.
+  record_url: nullableString,
+  read_on: z.string(),
+  permits: z.optional(stubbed(z.object({ rows: z.array(permitSchema) }))),
+  flood: z.optional(stubbed(floodSchema)),
+  board_mentions: z.optional(stubbed(z.object({ rows: z.array(boardMentionSchema) }))),
+  owner_company: z.optional(stubbed(ownerCompanySchema)),
+})
+
+export const zonesFileSchema = z.object({
+  stub: z.boolean(),
+  zones: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      summary: z.string(),
+      ordinance_url: z.string(),
+    }),
+  ),
+})
+
+// Section 8, "What's being built", until the permit data is exported.
+export const permitsByYearSchema = z.object({
+  stub: z.boolean(),
+  years: z.array(
+    z.object({
+      year: z.number(),
+      by_type: z.object({
+        residential: z.number(),
+        commercial: z.number(),
+        demolition: z.number(),
+        solar: z.number(),
+        other: z.number(),
+      }),
+      total_value: z.number(),
+    }),
+  ),
+})
+
+// Elections: elections.json. The export writes turnout, races and questions today. The fields
+// from the sample ballots and the `officials` block are what it will add. A field the export has
+// nothing for may be left out or null.
+
+// Votes in Ward 1, 2 and 3. A ward the race was not on is null, not 0 votes.
+export const wardVotesSchema = z.tuple([nullableNumber, nullableNumber, nullableNumber])
+
+export const raceSchema = z.object({
+  office: z.string(),
+  seats: z.number(),
+  term: z.string(),
+  // Candidate name and votes. The sheets' unnamed write-in row is spelled "Write-in".
+  candidates: z.array(z.tuple([z.string(), wardVotesSchema])),
+})
+
+const maybe = <T extends z.ZodMiniType>(shape: T) => z.optional(z.nullable(shape))
+
+export const questionSchema = z.object({
+  // The heading in the clerk's sheet, such as "ARTICLE 2".
+  name: z.string(),
+  // The ballot's own wording, word for word.
+  text: nullableString,
+  // The share of yes votes needed, when a source says. For a state question it is not used.
+  threshold: nullableNumber,
+  threshold_source: maybe(z.enum(['ballot', 'sheet'])),
+  // Lebanon's votes. For a state question this is only how Lebanon voted.
+  yes: wardVotesSchema,
+  no: wardVotesSchema,
+  // Names the question's page. Without one the page builds it from the date, body and name.
+  id: maybe(z.string()),
+  body: maybe(z.enum(['city', 'school', 'state'])),
+  // Written by AI and not verified. The page labels both and shows them after `text`.
+  ai_title: maybe(z.string()),
+  ai_summary: maybe(z.string()),
+  effective: maybe(z.string()),
+  // Only figures printed on the ballot.
+  cost: maybe(z.object({ amount: z.number(), funding: z.string(), from_taxes: z.boolean() })),
+  recommendations: maybe(z.array(z.object({ by: z.string(), yes: z.number(), no: z.number() }))),
+  // The sample ballot. The page links `url`, so check_export's LINK_FIELDS needs it.
+  source: maybe(z.object({ url: z.string(), page: nullableNumber })),
+  // Placeholder data, which the page labels. The export never writes it.
+  stub: z.optional(z.boolean()),
+})
+
+export const officialSchema = z.object({
+  body: z.enum(['City Council', 'School Board', 'Library Board of Trustees', 'Ward officers']),
+  // "Ward 2" or "At-large" for council seats. A ward officer's seat starts with "Ward N".
+  seat: z.string(),
+  // Null when a write-in won and the clerk did not publish the name.
+  holder: nullableString,
+  // `role` and `since` wait for the city council data, which is separate from elections.
+  role: maybe(z.string()),
+  // YYYY-MM.
+  term_ends: nullableString,
+  // The officials come from election winners only. Appointments and vacancies are council data.
+  how: z.enum(['elected', 'write-in']),
+  // YYYY-MM.
+  since: maybe(z.string()),
+  race: z.nullable(
+    z.object({
+      // The election's date and the race's office, as in `elections`.
+      date: z.string(),
+      office: z.string(),
+      margin: nullableNumber,
+      uncontested: z.boolean(),
+      // Which race it is when the election has several with the same office name, counting
+      // from 1. Left out for the first.
+      position: z.optional(z.number()),
+    }),
+  ),
+  note: maybe(z.string()),
+})
+
+export const officialsBlockSchema = z.object({
+  // Placeholder data, which the page labels. The export never writes it.
+  stub: z.optional(z.boolean()),
+  // YYYY-MM-DD.
+  as_of: z.string(),
+  officials: z.array(officialSchema),
+})
+
+const wardCountSchema = z.object({ checklist: z.number(), ballots: z.number() })
+
+export const electionSchema = z.object({
+  date: z.string(),
+  kind: z.enum(['city', 'primary', 'general', 'presidential']),
+  preliminary: z.optional(z.boolean()),
+  note: z.optional(z.string()),
+  wards: z.optional(z.tuple([wardCountSchema, wardCountSchema, wardCountSchema])),
+  missing: z.optional(z.string()),
+  races: z.optional(z.array(raceSchema)),
+  questions: z.optional(z.array(questionSchema)),
+  sources: z.optional(
+    z.array(z.object({ label: z.string(), source_url: z.string(), fetched_at: z.string() })),
+  ),
+})
+
+const ringSchema = z.array(z.tuple([z.number(), z.number()]))
+
+export const electionsFileSchema = z.object({
+  elections: z.array(electionSchema),
+  wards: z.object({ '1': ringSchema, '2': ringSchema, '3': ringSchema }),
+  population: z.object({
+    years: z.array(z.number()),
+    places: z.array(z.object({ name: z.string(), values: z.array(z.number()) })),
+  }),
+  officials: z.optional(officialsBlockSchema),
+})

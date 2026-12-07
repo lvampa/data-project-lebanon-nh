@@ -137,17 +137,6 @@ describe('the elections page', () => {
     expect(screen.getByText('Preliminary')).toBeInTheDocument()
   })
 
-  it('switches the scale labels between fitted and 0 to 100%', async () => {
-    const user = userEvent.setup()
-    render(<ElectionsView data={data} />)
-    const before = document.body.textContent
-
-    await user.click(screen.getByRole('tab', { name: '0 to 100%' }))
-
-    expect(screen.getByRole('tab', { name: '0 to 100%' })).toHaveAttribute('aria-selected', 'true')
-    expect(document.body.textContent).not.toBe(before)
-  })
-
   it('shows the map error state when the map does not load, with a way to retry', () => {
     render(<ElectionsView data={data} />)
 

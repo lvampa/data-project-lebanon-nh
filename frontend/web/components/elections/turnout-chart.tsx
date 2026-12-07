@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, TipBox, type DotProps } from '@/components/elections/chart-parts'
@@ -79,7 +80,15 @@ export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
     <ChartCard
       title="Turnout over the years"
       sub="Ballots cast as a share of voters on the checklist, citywide. Click a point to put it on the map."
-      notes={<p>Hollow points are preliminary results. Source: City of Lebanon, City Clerk.</p>}
+      notes={
+        <p>
+          Hollow points are preliminary results. Source:{' '}
+          <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
+            City of Lebanon, City Clerk
+          </Link>
+          .
+        </p>
+      }
     >
       <ChartContainer
         config={config}

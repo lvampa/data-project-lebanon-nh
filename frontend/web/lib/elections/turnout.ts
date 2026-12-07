@@ -64,19 +64,12 @@ export function cityTotals(election: CountedElection) {
   return { checklist, ballots, rate: ballots / checklist }
 }
 
-export type Scale = 'fit' | 'fixed'
-
-// Each ward's turnout placed on 0 to 1 within the chosen scale. "Fit" rounds out to whole points
-// around this election's lowest and highest ward, so the palest ward is never blank.
-export function shading(election: CountedElection, scale: Scale) {
+// Each ward's turnout placed on 0 to 1. The scale rounds out to whole points around this election's
+// lowest and highest ward, so the palest ward is never blank.
+export function shading(election: CountedElection) {
   const rates = wardRates(election)
-  const [lo, hi] =
-    scale === 'fixed'
-      ? [0, 1]
-      : [
-          Math.floor(Math.min(...rates) * 100 - 1) / 100,
-          Math.ceil(Math.max(...rates) * 100 + 1) / 100,
-        ]
+  const lo = Math.floor(Math.min(...rates) * 100 - 1) / 100
+  const hi = Math.ceil(Math.max(...rates) * 100 + 1) / 100
   const t = rates.map((rate) => Math.min(1, Math.max(0, (rate - lo) / (hi - lo))))
   return { rates, lo, hi, t }
 }

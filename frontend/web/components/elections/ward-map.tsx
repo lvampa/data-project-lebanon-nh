@@ -6,21 +6,20 @@ import { MapControls } from '@project/ui/components/map/MapControls'
 import { MapErrorState } from '@project/ui/components/map/MapErrorState'
 import { MapLoadingState } from '@project/ui/components/map/MapLoadingState'
 import { LEBANON_CENTER, LEBANON_ZOOM } from '@project/ui/lib/constants'
-import { RAMP, centroid, percent, shading, type Scale } from '@/lib/elections/turnout'
+import { RAMP, centroid, percent, shading } from '@/lib/elections/turnout'
 import type { CountedElection, ElectionsFile, WardId } from '@/lib/elections/types'
 
 interface Props {
   wards: ElectionsFile['wards']
   election: CountedElection
-  scale: Scale
   onHover: (ward: number | null) => void
 }
 
 type Status = 'loading' | 'ready' | 'error'
 const WARDS: WardId[] = ['1', '2', '3']
 
-function wardCollection(wards: Props['wards'], election: CountedElection, scale: Scale) {
-  const { rates, t } = shading(election, scale)
+function wardCollection(wards: Props['wards'], election: CountedElection) {
+  const { rates, t } = shading(election)
   return {
     type: 'FeatureCollection' as const,
     features: WARDS.map((id, i) => ({
@@ -34,14 +33,14 @@ function wardCollection(wards: Props['wards'], election: CountedElection, scale:
 
 // Each ward shaded by turnout on the police map's basemap. The shading sits under the basemap's
 // labels, so street names stay readable.
-export function WardMap({ wards, election, scale, onHover }: Props) {
+export function WardMap({ wards, election, onHover }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const labelsRef = useRef<Record<string, HTMLDivElement>>({})
   const hoveredRef = useRef<number | null>(null)
   const onHoverRef = useRef(onHover)
   // What the map starts with. Later elections go into its source in place.
-  const startRef = useRef({ wards, election, scale })
+  const startRef = useRef({ wards, election })
   const [status, setStatus] = useState<Status>('loading')
   const [attempt, setAttempt] = useState(0)
 
@@ -51,7 +50,7 @@ export function WardMap({ wards, election, scale, onHover }: Props) {
 
   useEffect(() => {
     if (!containerRef.current) return
-    const { wards: ringsAtStart, election: first, scale: firstScale } = startRef.current
+    const { wards: ringsAtStart, election: first } = startRef.current
 
     // MapLibre 6 finds its worker next to its own script, which breaks once Next bundles it.
     maplibregl.setWorkerUrl(
@@ -86,7 +85,7 @@ export function WardMap({ wards, election, scale, onHover }: Props) {
       const firstSymbol = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
       map.addSource('wards', {
         type: 'geojson',
-        data: wardCollection(ringsAtStart, first, firstScale),
+        data: wardCollection(ringsAtStart, first),
       })
       const stops = RAMP.flatMap((color, i) => [i / (RAMP.length - 1), color])
       // Color and opacity both rise with turnout: a low-turnout ward is pale and lets the map
@@ -145,14 +144,14 @@ export function WardMap({ wards, election, scale, onHover }: Props) {
     }
   }, [attempt])
 
-  // A new election or scale goes into the source, and each ward's label follows.
+  // A new election goes into the source, and each ward's label follows.
   useEffect(() => {
     const map = mapRef.current
     if (!map || status !== 'ready') return
     ;(map.getSource('wards') as maplibregl.GeoJSONSource | undefined)?.setData(
-      wardCollection(wards, election, scale),
+      wardCollection(wards, election),
     )
-    const { rates } = shading(election, scale)
+    const { rates } = shading(election)
     WARDS.forEach((id, i) => {
       const label = labelsRef.current[id]
       if (!label) return
@@ -165,7 +164,7 @@ export function WardMap({ wards, election, scale, onHover }: Props) {
       rate.textContent = percent(rates[i])
       label.append(small, rate)
     })
-  }, [wards, election, scale, status])
+  }, [wards, election, status])
 
   return (
     <div className="relative h-full w-full">

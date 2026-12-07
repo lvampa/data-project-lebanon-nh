@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from bootstrap import bootstrap
 from locations.osm import Candidate
 
 CASES_DIR = Path(__file__).parent / "cases" / "normalize"
@@ -186,6 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stopping. `check` exits 1 on any problem. Neither prints a location's text, only
     counts and file names.
     """
+    bootstrap("ai-eval-cases")
     # The case builder lands in the implementation PR; see docs/specs/ai-evals/tasks.md.
     print("ai-eval-cases is not implemented yet.", file=sys.stderr)
     return 1

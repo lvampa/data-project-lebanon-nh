@@ -16,6 +16,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from bootstrap import bootstrap
+
 from scripts.evals.ballot_questions import BALLOT_SUITE
 from scripts.evals.harness import PASSED_FILE, Suite
 from scripts.evals.normalize import (
@@ -46,6 +48,7 @@ def main(
     exits 1 before any call; one that becomes unavailable mid-run exits 1 with
     "Eval stopped" and records nothing.
     """
+    bootstrap("ai-eval")
     # The harness lands in the implementation PR; see docs/specs/ai-evals/tasks.md.
     print(
         "ai-eval is not implemented yet. Use `uv run ballot-questions --eval` for now.",

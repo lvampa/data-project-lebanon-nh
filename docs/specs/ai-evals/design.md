@@ -66,7 +66,7 @@ def record_pass(result: SuiteResult, today: date, path: Path = PASSED_FILE) -> N
 The pass record is one entry per gated suite:
 
 ```json
-{"ballot-questions": {"prompt_version": "ballot-questions-1", "model": "haiku",
+{"ballot-questions": {"prompt_version": "ballot-questions-1", "model": "claude-haiku-5-5",
   "fingerprint": "<sha256>", "runs": 3, "needed": 2, "strict": [], "passed_on": "2026-12-07"}}
 ```
 
@@ -75,7 +75,7 @@ The ballot files keep their shape.
 A location case looks like this, with placeholders only:
 
 ```json
-{"name": "placeholder", "streets": ["Example St"], "known_places": ["Example Market"],
+{"name": "template-1", "streets": ["Example St"], "known_places": ["Example Market"],
  "items": [{"raw": "J DOE RESIDENCE, PLACEHOLDER RD", "kind": "place",
             "accept": ["J Doe Residence"], "names_person": true, "name_names_person": true}]}
 ```
@@ -91,9 +91,12 @@ A location case looks like this, with placeholders only:
   That is simpler than a count per assertion: one set of names, and one rule, "no run that answered failed a strict assertion".
   The strict ones are `names_person` and `name_names_person` in the location suite, the only checks today that decide whether a resident is hidden.
   A run whose call failed counts against `needed` but is not a strict failure, since the job stores nothing from a failed call.
-  For the same reason, a location value the answer left out or the check discarded fails `answered` and is not judged by the flags.
+  For the same reason, a location value the answer left out or the check discarded fails `answered` and is not judged by the flags; a value with no spelling joins nothing in the public views.
+  An evaluator that raises did see an answer, so in a suite with strict assertions it is a strict failure, and a bug there cannot skip the privacy check.
+  `names_person` scores the flag the job acts on, `names_person or name_names_person`, so a run that hides the entry by the other flag is not a false alarm.
   The counts live in code, not on the command line, so a run cannot lower the bar.
   No retries: a retry hides the variance the runs are there to show.
+  A backend that logs out or hits its limit mid-run stops the suite, instead of printing a page of failed runs.
 - **Reasons come from the evaluators.**
   Each suite has one `Evaluator` that returns named assertions with an `EvaluationReason`.
   A failed reason lists the items at fault and then the check's discard reasons, so a question dropped by the substring guard shows up as the cause of the miss.
@@ -101,9 +104,12 @@ A location case looks like this, with placeholders only:
   The report is our own plain text, built from the `EvaluationReport`, because pydantic-evals' table does not show which of three runs failed, how many were needed, or which failures were strict.
 - **A wrong place pick is reported apart from a miss**, because a wrong pin is worse than none.
 - **The gate is a pass record and a fingerprint test.**
-  `ai-eval` writes `passed.json` when a gated suite passes, and the operator commits it with the prompt change.
+  `ai-eval` writes `passed.json` when a gated suite passes on the default model, and the operator commits it with the prompt change.
+  A pass on another model is reported and not recorded, since the record is what CI checks.
   A CI test recomputes the fingerprint with the default model and fails when it differs, at no cost.
-  The fingerprint covers the prompt text and the pass rule, so a wording change without a version bump, or a lowered bar, still trips it.
+  The fingerprint covers each case's prompt, schema and labels, the pass rule and the model, so a wording change without a version bump, an edited label, or a lowered bar still trips it.
+  The default model is a full ID, `claude-haiku-5-5`, not the `haiku` alias, which could move to a new model with no change in the repo.
+  Known gaps: the fingerprint does not cover the check or evaluator code, which the unit tests cover instead; a model set by `NORMALIZE_AI_MODEL` runs unevaluated; and a new production street list does not trip the location gate, since each case carries its own.
   Rejected: a convention only, which is the rule today and is not enforced; and a pre-push hook, which can be skipped and would need the model.
 - **Cases stay plain JSON in `scripts/evals/cases/<suite>/`.**
   The loader builds pydantic-evals `Case`s, with the labels as metadata, since a check's output and a label are different shapes.
@@ -123,22 +129,25 @@ No one labels a case by hand, and no AI answer becomes a label, since the AI wou
 | Suite | From decisions a person made | From templates |
 | --- | --- | --- |
 | incident type | `human` incident type rows, for codes on at least 5 entries | none: a plain name is a judgment, so it cannot hold by construction |
-| location | `human` spellings, and location flags set by a person | one family per rule in the prompt: an address, an intersection, a part of a place, a name or relation beside a street, a residence named for a person, a business named after a person |
-| place match | researched and hand-placed pins: the only candidate within 50 m is the answer, none within 150 m is no match, and anything between is left out | the place among its parking lot and bus stop, a part of a site, a list with no right candidate |
+| location | none in this version | one family per rule in the prompt: an address, an intersection, a part of a place, a name or relation beside a street, a residence named for a person, a business named after a person |
+| place match | researched and hand-placed pins on locations whose flags all say no one is named, and whose log name is a public map name: the only candidate within 50 m is the answer, none within 150 m is no match, anything between is left out | the place among its parking lot and bus stop, a part of a site, a list with no right candidate |
 
-**Rebuilding real rows by rule.**
-Every house number becomes one from a fixed placeholder list.
-In a row labeled as naming a person, the street phrase stays, and every other token that is not a generic word becomes a placeholder initial or surname; a fake name in place of a real one still names a person, so the label holds.
-A row labeled as not naming a person is kept only when every token is a generic word, a number, or part of an allowlisted street or place, since swapping an unknown word could change what the label means.
-The allowlist, `cases/normalize/allowlist.json`, holds the street list and places a person decided do not name anyone.
-Generic words and placeholders are constants in `labels.py`, reviewed like code.
+**No real location text in location cases.**
+A `human` spelling can still carry the AI's `names_person`: the admin keeps the AI's flag when it sends none, and nothing records who set a spelling's flag.
+So a real row's flag cannot be trusted as a person's decision, and rebuilding real text by rule could keep a name the AI wrongly called safe.
+Location cases are templates until a migration records who set a spelling's flag.
+Rejected: scrubbing real rows against an allowlist of words, which a review showed can keep a surname that is also part of a street name, for about 4 usable rows.
 
-**Two checks, both failing closed.**
-At export, a case that still holds any token swapped out of its source rows is refused.
-In CI, `check_cases` refuses a committed location or place-match case holding a token that is not a generic word, a placeholder or on the allowlist, or a house number not on the placeholder list.
-So a real name can reach the repo only by being added to the allowlist or the generic words, which shows in review.
-This is safe without a person reading each case.
-What is left is the allowlist itself: street names are public, and the places on it are ones a person decided are places.
+**What a place-match case holds.**
+The log name is kept only when it is one whole name from the OpenStreetMap snapshot plus words for parts of a place, with no digits and no words about a person.
+Candidates are the snapshot's features, which are public map data.
+The allowlist, `cases/normalize/allowlist.json`, holds only snapshot feature names and streets.
+
+**One check, failing closed.**
+`check_cases` runs in CI and refuses a committed location or place-match case when any string in it, other than a candidate's `ref`, holds a word that is not a generic word, a placeholder, or inside a whole allowlisted name.
+Numbers in text must be placeholders, except a candidate's OSM house number.
+Case names are `template-<n>` or `pin-<n>`.
+So a word from the police log reaches the repo only as part of a public map name, and this is safe without a person reading each case.
 
 **Gate minimums.**
 A suite may be gated only when its committed cases meet these, and a test enforces it:
@@ -153,12 +162,12 @@ A suite may be gated only when its committed cases meet these, and a test enforc
 The dev database has 0 `human` incident type rows, 4 `human` spellings (none naming a person), no flag a person set to true, and 31 researched pins.
 So decisions people already made cannot gate any normalization suite yet:
 - Incident types cannot be gated at all until 30 decisions exist.
-- Location's privacy flags depend on templates alone.
-- Place match relies on 31 pins, fewer once ambiguous ones are left out, plus templates.
+- Location depends on templates alone.
+- Place match has at most 31 pins, fewer after the filters, plus templates.
 
 ## Testing
 
-Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring ported from `test_ballot_eval.py`, the normalization evaluators on placeholder cases, the scrubbing rules on made-up rows, the token check on every committed case, and the fingerprint gate.
+Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring ported from `test_ballot_eval.py`, the normalization evaluators on placeholder cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
 Real-model runs are by hand: `uv run ai-eval <suite>`.
 A real run costs `runs` calls per case on the operator's plan, so 9 for the ballot suite today.
 
@@ -167,7 +176,7 @@ A real run costs `runs` calls per case on the operator's plan, so 9 for the ball
 - **May the location suite be gated on template cases?**
   The vision says the labeled set is made from real examples with names changed.
   Templates are placeholder parts arranged in the shapes the prompt names, not real rows.
-  Today they are the only source for the privacy flags, so without them the location suite cannot be gated until a person has set enough flags in the normal course of work.
+  In this version they are the only source for location cases, so without them the location suite cannot be gated until a migration records who set a spelling's flag and enough flags are set by a person.
 - **How do incident types get decisions?**
   There are none, and templates cannot make them.
   Either the operator's ordinary corrections in the admin build up to 30 over time, or the incident type suite stays ungated.

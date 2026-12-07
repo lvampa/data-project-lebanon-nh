@@ -9,6 +9,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from bootstrap import bootstrap
@@ -25,6 +26,15 @@ from scripts.normalize.prompts import (
 from scripts.privacy_holds import is_plain_address, street_set
 
 DEFAULT_DIR = Path("data/export")
+THRESHOLD_SOURCES = ("ballot", "sheet")
+QUESTION_BODIES = ("city", "school", "state")
+OFFICIAL_BODIES = (
+    "City Council",
+    "School Board",
+    "Library Board of Trustees",
+    "Ward officers",
+)
+OFFICIAL_HOW = ("elected", "write-in")
 EXPECTED_FILES = (
     "stats.json",
     "incidents.json",
@@ -42,8 +52,9 @@ MIN_PERSON_TEXT = 8
 # text as a flagged location, so these two files are not scanned.
 NOT_POLICE_DATA = ("properties.json", "staff.json", "elections.json")
 # The data fields the site uses as a link target, and the only hosts they may point at: the
-# city's police log and the VGSI parcel records.
-LINK_FIELDS = ("source_url", "detail_url")
+# city's police log and sample ballots, and the VGSI parcel records.
+# `url` is a ballot question's source.
+LINK_FIELDS = ("source_url", "detail_url", "url")
 LINK_HOSTS = ("www.lebanonnh.gov", "lebanonnh.gov", "gis.vgsi.com")
 
 
@@ -88,7 +99,84 @@ def check_elections(export: Path) -> list[str]:
         problems.append("elections.json has no population series")
     elif any(len(place["values"]) != len(years) for place in places):
         problems.append("a population series does not match the years")
+    problems += _check_questions(elections)
+    problems += _check_officials(data.get("officials"))
     return problems
+
+
+def _check_questions(elections: list[dict[str, Any]]) -> list[str]:
+    """AI wording only beside the ballot's own, and a threshold or wording only with a source."""
+    questions = [q for e in elections for q in e.get("questions", [])]
+    problems: list[str] = []
+    no_wording = sum(
+        1
+        for q in questions
+        if (q.get("ai_title") or q.get("ai_summary")) and not q.get("text")
+    )
+    if no_wording:
+        problems.append(f"{no_wording} questions have AI wording but no ballot wording")
+    no_source = sum(1 for q in questions if q.get("text") and not q.get("source"))
+    if no_source:
+        problems.append(f"{no_source} questions have wording but no ballot link")
+    unsourced = sum(
+        1
+        for q in questions
+        if q.get("threshold") is not None
+        and q.get("threshold_source") not in THRESHOLD_SOURCES
+    )
+    if unsourced:
+        problems.append(f"{unsourced} questions have a threshold with no source")
+    bad_body = sum(
+        1 for q in questions if q.get("body") not in (None, *QUESTION_BODIES)
+    )
+    if bad_body:
+        problems.append(f"{bad_body} questions have an unknown body")
+    return problems
+
+
+def _check_officials(block: dict[str, Any] | None) -> list[str]:
+    if block is None:
+        return []
+    officials = block.get("officials", [])
+    problems: list[str] = []
+    if not officials:
+        problems.append("the officials block lists nobody")
+    unknown = sum(
+        1
+        for o in officials
+        if o.get("body") not in OFFICIAL_BODIES or o.get("how") not in OFFICIAL_HOW
+    )
+    if unknown:
+        problems.append(
+            f"{unknown} officials have an unknown body or way of getting the seat"
+        )
+    nameless = sum(
+        1 for o in officials if not o.get("holder") and o.get("how") == "elected"
+    )
+    if nameless:
+        problems.append(f"{nameless} elected officials have no name")
+    return problems
+
+
+def check_officials_capacity(export: Path) -> list[str]:
+    """Warnings, not failures: a seat that lists more holders than the office has.
+
+    The sheets do not always say whose seat a later race refilled, so the export shows every
+    winner and notes the newer ones. The sizes come from the export's own office table.
+    """
+    block = json.loads((export / "elections.json").read_text()).get("officials")
+    if not block:
+        return []
+    sizes = {(s["body"], s["seat"]): s["size"] for s in block.get("seat_sizes", [])}
+    counts: dict[tuple[str, str], int] = {}
+    for official in block.get("officials", []):
+        key = (official["body"], official["seat"])
+        counts[key] = counts.get(key, 0) + 1
+    return [
+        f"{body}, {seat}: {counts[body, seat]} holders listed for {size} seats"
+        for (body, seat), size in sizes.items()
+        if counts.get((body, seat), 0) > size
+    ]
 
 
 def _has_counts_or_reason(election: dict[str, object]) -> bool:
@@ -277,6 +365,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)
             problems += check_flagged_entries(args.export, session)
+    if not problems:
+        for warning in check_officials_capacity(args.export):
+            print(f"check-export: warning: {warning}", file=sys.stderr)
     for problem in problems:
         print(f"check-export: {problem}", file=sys.stderr)
     if problems:

@@ -6,6 +6,7 @@ The queries live in files that report-gen includes, so this is the same SQL.
 from datetime import date, datetime
 from pathlib import Path
 
+from postgres.models.ballot import BallotDocument, BallotQuestion
 from postgres.models.election import (
     Election,
     ElectionRace,
@@ -119,6 +120,126 @@ def test_races_are_city_only_in_sheet_order_and_carry_no_party(db_session):
         ("Second", "C"),
     ]
     assert "party" not in result[0]
+
+
+def add_question(session, sheet, position: int, office: str) -> None:
+    race = ElectionRace(
+        sheet_id=sheet.id, position=position, kind="question", office=office
+    )
+    session.add(race)
+    session.flush()
+    session.add_all(
+        ElectionResult(race_id=race.id, position=index, candidate=answer, ward_1=1)
+        for index, answer in enumerate(["Yes", "No"])
+    )
+    session.flush()
+
+
+def test_a_state_election_gives_its_questions_and_no_races(db_session):
+    (general,) = add_election(db_session, date(2024, 11, 5), "general", "G")
+    add_race(db_session, general, 0, "Governor", "D")
+    add_question(db_session, general, 1, "Question 1")
+
+    result = rows(db_session, "election_races.sql")
+
+    assert {(r["office"], r["kind"], r["election_kind"]) for r in result} == {
+        ("Question 1", "question", "general")
+    }
+
+
+def test_a_school_sheets_questions_say_so(db_session):
+    (city, school) = add_election(
+        db_session, date(2024, 3, 12), "city", "MUNICIPAL", "SCHOOL ELECTION"
+    )
+    add_question(db_session, city, 0, "Charter Amendment")
+    add_question(db_session, school, 0, "ARTICLE 2")
+
+    result = rows(db_session, "election_races.sql")
+
+    assert {(r["office"], r["is_school"]) for r in result} == {
+        ("Charter Amendment", False),
+        ("ARTICLE 2", True),
+    }
+
+
+def test_ballot_questions_come_out_by_year_body_and_order(db_session):
+    document = BallotDocument(
+        election_year=2025,
+        body="school",
+        source_url="https://www.lebanonnh.gov/DocumentCenter/View/1",
+        label="School Ballot",
+        pages=["x"],
+        content_hash="h",
+        scraped_at=NOW,
+    )
+    db_session.add(document)
+    db_session.flush()
+    db_session.add_all(
+        BallotQuestion(
+            document_id=document.id,
+            ordinal=ordinal,
+            text=f"Wording {ordinal}",
+            ai_title="Title",
+            ai_summary="Summary.",
+            recommendations=[{"by": "School Board", "yes": 9, "no": 0}],
+            text_hash="t",
+            prompt_version="p",
+            ai_backend="fake",
+            model="m",
+            extracted_at=NOW,
+        )
+        for ordinal in (2, 1)
+    )
+    db_session.flush()
+
+    result = rows(db_session, "ballot_questions.sql")
+
+    assert [r["text"] for r in result] == ["Wording 1", "Wording 2"]
+    assert '"yes": 9' in result[0]["recommendations"]
+
+
+def test_each_ballots_questions_stay_together(db_session):
+    def add(url: str, *ordinals: int) -> None:
+        document = BallotDocument(
+            election_year=2025,
+            body="city",
+            source_url=url,
+            label="City Ballot",
+            pages=["x"],
+            content_hash="h",
+            scraped_at=NOW,
+        )
+        db_session.add(document)
+        db_session.flush()
+        db_session.add_all(
+            BallotQuestion(
+                document_id=document.id,
+                ordinal=n,
+                text=f"{url} {n}",
+                ai_title="T",
+                ai_summary="S.",
+                text_hash="t",
+                prompt_version="p",
+                ai_backend="fake",
+                model="m",
+                extracted_at=NOW,
+            )
+            for n in ordinals
+        )
+        db_session.flush()
+
+    add("https://x/a", 1, 2)
+    add("https://x/b", 1, 2)
+
+    result = rows(db_session, "ballot_questions.sql")
+
+    assert [r["text"] for r in result] == [
+        "https://x/a 1",
+        "https://x/a 2",
+        "https://x/b 1",
+        "https://x/b 2",
+    ]
+    assert len({r["document_id"] for r in result}) == 2
 
 
 def estimate(

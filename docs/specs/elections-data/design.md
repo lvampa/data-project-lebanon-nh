@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-12-01
-**Updated:** 2026-12-01
+**Updated:** 2026-12-07
 
 ## What it is
 
@@ -110,7 +110,98 @@ They are the 2020 Census voting districts from TIGERweb, Legislative layer 15, w
 - **One parser for every layout.** Rejected: a parser per year, which is about 12 files for one shape.
 - **Static ward shapes.** Rejected: a TIGERweb job.
 
+## Officials
+
+`elections.json` gets an optional `officials` block: who holds each elected seat now, and how they got it.
+It serves "Elected officials are fair subjects for pages about their public record" and "Every figure names its source, links to it and says how it was counted".
+It strains nothing: appointed boards stay out, as the vision leaves them undecided.
+
+- **Bodies.** City Council, School Board, Library Board of Trustees, and "Ward officers" (ward moderators, ward clerks, supervisors of the checklist).
+  The School District moderator, clerk and treasurer are not listed.
+- **Office table.** The sheets spell an office many ways ("Councilors At-Large", "Ward 1 Sup. Of Checklist").
+  One table in `tools/report-gen/src/officials.rs` maps a spelling to a body and a seat, and an office it does not know is not an official.
+- **Term.** `term_ends` is the election's year plus the years in the race's term text, in the election's month.
+  A race with no term text is not listed, since the end is not known.
+- **Winners.** The rule the page's `summarizeRace` used moved into the export, so the page and the officials cannot disagree.
+  The top `seats` named candidates win, except those tied with the first one out.
+  The unnamed write-in row cannot win.
+  A seat with no named winner is `write-in` with no holder when write-ins got votes, and is not listed otherwise, since the sheet cannot say it is vacant.
+  A tie for the last seat lists no one for it.
+- **One holder per seat.** An office table gives each seat a size: a ward has one moderator, one clerk and three supervisors of the checklist, and two ward council seats, with three at large, nine on the School Board and seven trustees.
+  - A one-seat office has the winner of the newest election, whatever the term end.
+  - Otherwise a newer race for the same term end replaces an older one that filled no more seats.
+    Seats that end in different years, such as ward councilors elected in alternate years, all stay.
+  - If a seat still has more holders than its size, a newer race with fewer seats replaces the older races' unnamed write-in holders first.
+  - If it is still over, every winner is shown and the newer ones carry a `note`: "Elected in 2026 to refill one seat. The clerk's results don't say whose."
+    The sheet does not say which holder a later race replaced, so the export does not guess.
+  - The block also lists each seat's size as `seat_sizes`, which the page does not read.
+    `check-export` prints a warning, and publishing goes on, when a seat lists more holders than its size.
+- **Current.** A winner is listed through the election day that ends the term, the second Tuesday of March, since the new results are not in the database until after it.
+- **Race link.** Each elected official carries its race: date, office, margin, whether it was uncontested, and `position`, the 1-based place among the races with the same office in that election.
+  `position` is left out for the first, so the page's "-2" anchors land.
+- **Deferred.** The council page's roster (roles such as Mayor, who resigned, who was appointed), a hand-kept overrides file and a roster check in `check-export` are not built here.
+  The city council is separate work and comes back as its own feature, kept on the branch `feat/council-roster`.
+  Until then the block has no roles, appointments, resignations or vacancies: `role` and `since` are left out, `note` only says a race refilled a seat, and `how` is `elected` or `write-in`, as the page's schema allows.
+  `check-export` checks the block's shape when it is there and does not require it.
+
+## Ballot questions
+
+The sheets give the votes and not the wording.
+The wording comes from the city's sample ballots, 2020 to 2026, which the city posts on its year pages.
+It serves "Summarizing writes plain prose about a record, such as a ballot question; the original wording comes first, and the summary is labeled as AI-written and unverified".
+
+```
+year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF in the archive)
+                                        │
+                      ballot-questions (AI, by hand) ─► ballot_questions (text, ai_title, ai_summary, ...)
+                                                                 │
+                         election_races (questions) ─────────────┴─► report-gen ─► question fields
+```
+
+- **Discovery.** `sample_ballots` reads the year pages, keeps links to `/DocumentCenter/View/<id>` whose text says "ballot", and reads school, city (or municipal) or state from the text.
+  A ballot of another kind is a failure, never filed as a city ballot.
+  The 2018 state ballot image (id 8033) is archived and has no text.
+  Every download goes in the raw archive.
+- **Archive first.** Each download is archived as it arrived before it is parsed, so a PDF pypdf cannot read is kept.
+  A response that is not a PDF, from a link that gave one, is a failure and leaves the saved pages as they were.
+- **Text.** pypdf, one text per page.
+  A page under 200 characters is logged as having no text layer.
+  A document with no text on any page is not sent to the AI.
+  There is no OCR tool in the repo, so those pages wait for a decision.
+- **Extraction.** `uv run ballot-questions` is built like `normalize`: a versioned prompt, answers stored with their provenance, reuse on the same text and prompt version, and a refusal to run when `ANTHROPIC_API_KEY` is set.
+  The AI splits one document into questions, and writes a plain title and two sentences for each.
+  Wording that stops before the question's printed threshold, recommendation or effective date is discarded.
+  The prompt says what is data, and the backend has no tools.
+- **Verbatim guard.** A question's `text` must be a substring of the page text, compared with whitespace collapsed.
+  An answer that fails is discarded, and its question is not stored.
+  The title and summary are the AI's, so only the wording is guarded.
+- **Evals.** `uv run ballot-questions --eval` scores the prompt on a small labeled set in `scripts/ingest/ballot_eval_cases/`: the 2025 and 2026 school ballots and the 2026 city questions page, public text with the candidate names left out.
+  Each label has the number, the wording, the threshold and the board's votes.
+  A case passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
+  A prompt or model change runs it before it is used, as the vision asks.
+  The score covers the number, the wording, the threshold and the recommendation, not titles or summaries, which are prose.
+- **Reads.** A ballot's read is recorded with the text and prompt it was read on, so a ballot with no questions is not asked again until its text or the prompt changes, or `--redo`.
+  A read that finds fewer questions than are stored, or whose answers were all discarded, changes nothing and is not recorded, so a bad run cannot shrink what is published and is asked again.
+  The text is taken once before the call, so text saved during it is read on the next run.
+- **No review gate.** Titles and summaries publish labeled as AI-written and unverified, and only beside the original wording.
+  The export drops them when the question has no text.
+- **Fields.** Rules first, as the vision asks: code reads the threshold ("(Majority vote required)", "(3/5 vote required)") and the board's recommendation from the wording, and the AI does not.
+  The AI gives `effective` and `cost` as phrases of the ballot, and a figure or phrase that is not a substring of the wording is dropped.
+  `threshold_source` is `ballot` for the ballot's, and `sheet` when only the sheet's heading says.
+  `source` is the ballot's URL and the page where the wording starts.
+- **Matching.** A sheet question matches a ballot question of the same year and body, for the year's first city election only.
+  - By number, when the sheet's heading has one ("ARTICLE 2" is 2) and its words are in the wording.
+  - Then by the heading's own words, leaving out "ballot" and "question", when exactly one ballot question has them all: "Ballot Question: KENO" matches the Keno question.
+  - Then by order among the rest, when both sides have the same count and the heading's words are in the wording.
+  Anything else stays unmatched and shows no wording.
+  A year and body with two ballots match nothing.
+- **State questions.** A question on a state general election's sheet is `body: "state"`.
+  Its votes are Lebanon's only.
+  No state ballot text is read yet.
+- **2015 to 2019.** No ballots survive on the city's site, so those questions export with no wording.
+
 ## Open questions
 
-- Ballot question wording is not in the sheets.
-  It would come from the sample ballot PDFs.
+- 2020 to 2024 scans: a few pages have no text layer (2022 city, 2024 school, and one school page in 2022).
+  The AI could read the page images, which needs the maintainer's approval.
+- State question wording: no source is chosen.

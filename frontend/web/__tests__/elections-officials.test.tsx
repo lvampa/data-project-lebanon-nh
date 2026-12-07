@@ -15,7 +15,7 @@ import {
   allQuestions,
   findQuestion,
   raceAnchor,
-  raceAnchorAt,
+  raceAnchorFor,
   raceAnchors,
 } from '@/lib/elections/questions'
 import type { Official, Question } from '@/lib/elections/types'
@@ -62,6 +62,13 @@ describe('how they got the seat', () => {
     expect(
       howTheyGotTheSeat({ ...base, race: { ...base.race!, uncontested: false, margin: 1158 } }),
     ).toBe('Won March 2025 by 1,158 votes')
+    const close = { ...base.race!, uncontested: false }
+    expect(howTheyGotTheSeat({ ...base, race: { ...close, margin: 0 } })).toBe(
+      'Tied for the last seat in March 2025',
+    )
+    expect(howTheyGotTheSeat({ ...base, race: { ...close, margin: 1 } })).toBe(
+      'Won March 2025 by 1 vote',
+    )
     expect(howTheyGotTheSeat({ ...base, how: 'write-in', holder: null, race: null })).toBe(
       'Filled by write-in, name not published by the clerk',
     )
@@ -70,7 +77,7 @@ describe('how they got the seat', () => {
 
 describe('the officials page', () => {
   it('is labeled sample data, with a write-in said in words and the time left per seat', () => {
-    render(<OfficialsView block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Who represents Lebanon' })).toBeVisible()
     expect(screen.getByText('Sample data')).toBeInTheDocument()
@@ -87,7 +94,7 @@ describe('the officials page', () => {
   })
 
   it('names its sources in a fold-out that links to About the data', () => {
-    render(<OfficialsView block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
 
     const about = screen.getByText('About these numbers').closest('details')!
     const links = within(about)
@@ -100,7 +107,7 @@ describe('the officials page', () => {
   })
 
   it('shows the note under the holder it belongs to, in muted text, in the fold-out too', () => {
-    render(<OfficialsView block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
 
     const note = screen.getByText(
       "Elected in 2026 to refill one seat. The clerk's results don't say whose.",
@@ -113,7 +120,13 @@ describe('the officials page', () => {
   it('shows a note in the main tables as well', () => {
     const block = getOfficials()
     const official = { ...block.officials[0], note: 'A placeholder note.' }
-    render(<OfficialsView block={{ ...block, officials: [official] }} now={NOW} />)
+    render(
+      <OfficialsView
+        elections={data.elections}
+        block={{ ...block, officials: [official] }}
+        now={NOW}
+      />,
+    )
 
     expect(screen.getByText('A placeholder note.').closest('td')).toHaveTextContent(/^Councilor A/)
   })
@@ -123,13 +136,13 @@ describe('the officials page', () => {
       ...getOfficials(),
       officials: [{ ...getOfficials().officials[0], term_ends: '2026-03' }],
     }
-    render(<OfficialsView block={block} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={block} now={NOW} />)
 
     expect(screen.getByText('Ended')).toBeInTheDocument()
   })
 
   it('links an elected seat to its race on the Elections page', () => {
-    render(<OfficialsView block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
 
     expect(screen.getByRole('link', { name: 'Won March 2025, unopposed' })).toHaveAttribute(
       'href',
@@ -140,7 +153,9 @@ describe('the officials page', () => {
 
   it("highlights the picked ward's seats and the at-large seats", async () => {
     const user = userEvent.setup()
-    const { container } = render(<OfficialsView block={getOfficials()} now={NOW} />)
+    const { container } = render(
+      <OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />,
+    )
     expect(container.querySelectorAll('[data-mine]')).toHaveLength(0)
 
     await user.click(screen.getByRole('tab', { name: 'Ward 2' }))
@@ -154,7 +169,7 @@ describe('the officials page', () => {
   })
 
   it('keeps ward officers in a closed fold-out, and links state and federal to the city', () => {
-    render(<OfficialsView block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
 
     const fold = screen.getByText('Ward officers', { selector: 'summary' }).closest('details')!
     expect(fold).not.toHaveAttribute('open')
@@ -358,6 +373,28 @@ describe('what voters decided', () => {
 })
 
 describe('race anchors', () => {
+  it('follow the card when two spellings of an office slug alike', () => {
+    const race = (office: string) => ({ office, seats: 1, term: '', candidates: [] })
+    const elections = [
+      {
+        date: '2090-03-10',
+        kind: 'city' as const,
+        missing: 'x',
+        races: [race('Ward 1 Sup. Of Checklist'), race('Ward 1 Sup. of Checklist')],
+      },
+    ]
+
+    expect(
+      raceAnchorFor(elections, { date: '2090-03-10', office: 'Ward 1 Sup. of Checklist' }),
+    ).toBe('race-2090-03-10-ward-1-sup-of-checklist-2')
+  })
+
+  it('never hand out a suffix another office already has', () => {
+    const anchors = raceAnchors('2090-03-10', ['Article 2', 'Article 2', 'Article 2 2'])
+
+    expect(new Set(anchors).size).toBe(3)
+  })
+
   it('give the second race of one office name the same anchor the page gives it', () => {
     const twice = data.elections.find((e) => {
       const offices = (e.races ?? []).map((r) => raceAnchor(e.date, r.office))
@@ -369,9 +406,10 @@ describe('race anchors', () => {
     )
     const secondAt = anchors.findIndex((a) => a.endsWith('-2'))
 
-    expect(raceAnchorAt(twice.date, twice.races![secondAt].office, 2)).toBe(anchors[secondAt])
-    expect(raceAnchorAt(twice.date, twice.races![secondAt].office)).toBe(
-      anchors[secondAt].slice(0, -2),
+    const office = twice.races![secondAt].office
+    const position = twice.races!.slice(0, secondAt + 1).filter((r) => r.office === office).length
+    expect(raceAnchorFor(data.elections, { date: twice.date, office, position })).toBe(
+      anchors[secondAt],
     )
   })
 
@@ -387,7 +425,13 @@ describe('race anchors', () => {
         position: 2,
       },
     }
-    render(<OfficialsView block={{ ...block, officials: [official] }} now={NOW} />)
+    const race = { office: 'Ward 1 Councilor', seats: 1, term: '', candidates: [] }
+    const elections = [
+      { date: '2025-03-11', kind: 'city' as const, missing: 'x', races: [race, race] },
+    ]
+    render(
+      <OfficialsView elections={elections} block={{ ...block, officials: [official] }} now={NOW} />,
+    )
 
     expect(screen.getByRole('link', { name: /Won March 2025/ })).toHaveAttribute(
       'href',

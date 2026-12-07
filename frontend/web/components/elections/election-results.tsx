@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@project/ui/components/ui/table'
 import { BodyChip } from '@/components/elections/body-chip'
-import { questionId, raceAnchors, uniqueIds } from '@/lib/elections/questions'
+import { questionIds, raceAnchors } from '@/lib/elections/questions'
 import { summarizeQuestion, summarizeRace } from '@/lib/elections/results'
 import { count, electionName, percent } from '@/lib/elections/turnout'
 import type { Election, Question, Race, WardVotes } from '@/lib/elections/types'
@@ -151,7 +151,7 @@ function QuestionCard({ question, id }: { question: Question; id: string }) {
 export function ElectionResults({ election }: { election: Election }) {
   const races = election.races ?? []
   const questions = election.questions ?? []
-  const questionIds = uniqueIds(questions.map((q) => questionId(election.date, q)))
+  const ids = questionIds(election.date, questions)
   const anchors = raceAnchors(
     election.date,
     races.map((race) => race.office),
@@ -167,7 +167,11 @@ export function ElectionResults({ election }: { election: Election }) {
         </p>
       </div>
       {races.length === 0 && questions.length === 0 && (
-        <p className="text-sm">Results for this election aren&apos;t published here yet.</p>
+        <p className="text-sm">
+          {election.kind === 'city'
+            ? "Results for this election aren't published here yet."
+            : 'Race results are published here for city elections only.'}
+        </p>
       )}
       {races.length > 0 && (
         <div className={GRID}>
@@ -179,7 +183,7 @@ export function ElectionResults({ election }: { election: Election }) {
       {questions.length > 0 && (
         <div className={GRID}>
           {questions.map((question, i) => (
-            <QuestionCard key={`${i}-${question.name}`} question={question} id={questionIds[i]} />
+            <QuestionCard key={`${i}-${question.name}`} question={question} id={ids[i]} />
           ))}
         </div>
       )}

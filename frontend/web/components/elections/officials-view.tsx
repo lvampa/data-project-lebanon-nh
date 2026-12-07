@@ -13,9 +13,9 @@ import {
 } from '@project/ui/components/ui/table'
 import { cn } from '@project/ui/lib/utils'
 import { SampleBadge } from '@/components/sample-badge'
-import { raceAnchorAt } from '@/lib/elections/questions'
+import { raceAnchorFor } from '@/lib/elections/questions'
 import { howTheyGotTheSeat, longMonthYear, monthsLeft, wardOf } from '@/lib/elections/officials'
-import type { Official, OfficialsBlock } from '@/lib/elections/types'
+import type { Election, Official, OfficialsBlock } from '@/lib/elections/types'
 
 const WARDS = [
   { id: 'all', label: 'All wards' },
@@ -29,11 +29,13 @@ const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-und
 function SeatTable({
   title,
   rows,
+  elections,
   ward,
   today,
 }: {
   title: string
   rows: Official[]
+  elections: Election[]
   ward: string
   today: Date
 }) {
@@ -77,7 +79,7 @@ function SeatTable({
                 <TableCell className="whitespace-normal">
                   {official.race ? (
                     <Link
-                      href={`/elections#${raceAnchorAt(official.race.date, official.race.office, official.race.position)}`}
+                      href={`/elections#${raceAnchorFor(elections, official.race)}`}
                       className={LINK}
                     >
                       {howTheyGotTheSeat(official)}
@@ -96,7 +98,16 @@ function SeatTable({
 }
 
 // Who holds each seat, and how long is left. `now` is for tests.
-export function OfficialsView({ block, now }: { block: OfficialsBlock; now?: Date }) {
+export function OfficialsView({
+  block,
+  elections,
+  now,
+}: {
+  block: OfficialsBlock
+  // For the link to each race's card.
+  elections: Election[]
+  now?: Date
+}) {
   const [ward, setWard] = useState('all')
   // The month is read in the browser, so a page built last month does not show last month's count.
   // Until then, and in the built page, it is the month the data is as of.
@@ -129,6 +140,7 @@ export function OfficialsView({ block, now }: { block: OfficialsBlock; now?: Dat
       </div>
       {bodies.map((body) => (
         <SeatTable
+          elections={elections}
           key={body}
           title={body}
           rows={block.officials.filter((o) => o.body === body)}
@@ -140,7 +152,13 @@ export function OfficialsView({ block, now }: { block: OfficialsBlock; now?: Dat
         <details className="border-t border-border pt-3 text-sm">
           <summary className="cursor-pointer font-medium text-primary">Ward officers</summary>
           <div className="mt-3">
-            <SeatTable title="Ward officers" rows={wardOfficers} ward={ward} today={today} />
+            <SeatTable
+              elections={elections}
+              title="Ward officers"
+              rows={wardOfficers}
+              ward={ward}
+              today={today}
+            />
           </div>
         </details>
       )}

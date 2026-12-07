@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { OfficialsView } from '@/components/elections/officials-view'
-import { getOfficials } from '@/lib/elections'
+import { getElectionsData, getOfficials } from '@/lib/elections'
 
 export const metadata: Metadata = {
   title: 'Who represents Lebanon - Lebanon Data Project',
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 }
 
 export default function OfficialsPage() {
-  return <OfficialsView block={getOfficials()} />
+  return <OfficialsView block={getOfficials()} elections={getElectionsData().elections} />
 }

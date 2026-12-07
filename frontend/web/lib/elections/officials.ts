@@ -25,8 +25,10 @@ export function howTheyGotTheSeat(official: Official): string {
   if (!race) return 'Elected'
   const when = longMonthYear(race.date.slice(0, 7))
   if (race.uncontested) return `Won ${when}, unopposed`
-  if (race.margin) return `Won ${when} by ${race.margin.toLocaleString('en-US')} votes`
-  return `Won ${when}`
+  if (race.margin === null) return `Won ${when}`
+  if (race.margin === 0) return `Tied for the last seat in ${when}`
+  const votes = race.margin === 1 ? 'vote' : 'votes'
+  return `Won ${when} by ${race.margin.toLocaleString('en-US')} ${votes}`
 }
 
 // "Ward 2" is ward 2, and "At-large" is every ward. Any other seat belongs to no one ward.

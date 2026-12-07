@@ -162,10 +162,18 @@ describe('the results section', () => {
     expect(article).toHaveTextContent('60.0% yes · needed 60% yes')
   })
 
+  it('says a city election with nothing on file is not published yet', () => {
+    render(<ElectionResults election={{ date: '2090-03-10', kind: 'city', missing: 'x' }} />)
+
+    expect(screen.getByText("Results for this election aren't published here yet.")).toBeVisible()
+  })
+
   it('says so when the election has no races or questions', () => {
     render(<ElectionResults election={{ date: '2026-09-08', kind: 'primary', missing: 'x' }} />)
 
-    expect(screen.getByText("Results for this election aren't published here yet.")).toBeVisible()
+    expect(
+      screen.getByText('Race results are published here for city elections only.'),
+    ).toBeVisible()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 })

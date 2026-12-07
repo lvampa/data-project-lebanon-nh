@@ -357,14 +357,15 @@ export const officialSchema = z.object({
   body: z.enum(['City Council', 'School Board', 'Library Board of Trustees', 'Ward officers']),
   // "Ward 2" or "At-large" for council seats. A ward officer's seat starts with "Ward N".
   seat: z.string(),
-  // Null when the seat is vacant, or a write-in won and the clerk did not publish the name.
+  // Null when a write-in won and the clerk did not publish the name.
   holder: nullableString,
-  role: nullableString,
+  // `role` and `since` wait for the city council data, which is separate from elections.
+  role: maybe(z.string()),
   // YYYY-MM.
   term_ends: nullableString,
-  // "appointed" is someone appointed to an elected seat.
-  how: z.enum(['elected', 'appointed', 'write-in', 'vacant']),
-  // YYYY-MM, for an appointment or a vacancy.
+  // The officials come from election winners only. Appointments and vacancies are council data.
+  how: z.enum(['elected', 'write-in']),
+  // YYYY-MM.
   since: maybe(z.string()),
   race: z.nullable(
     z.object({

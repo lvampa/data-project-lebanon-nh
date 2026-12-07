@@ -57,39 +57,33 @@ describe('how they got the seat', () => {
     race: { date: '2025-03-11', office: 'Ward 1 Councilor', margin: null, uncontested: true },
   }
 
-  it('says unopposed, the margin, appointed, write-in and vacant in words', () => {
+  it('says unopposed, the margin and a write-in in words', () => {
     expect(howTheyGotTheSeat(base)).toBe('Won March 2025, unopposed')
     expect(
       howTheyGotTheSeat({ ...base, race: { ...base.race!, uncontested: false, margin: 1158 } }),
     ).toBe('Won March 2025 by 1,158 votes')
-    expect(howTheyGotTheSeat({ ...base, how: 'appointed', since: '2026-11', race: null })).toBe(
-      'Appointed Nov 2026 (not elected)',
-    )
     expect(howTheyGotTheSeat({ ...base, how: 'write-in', holder: null, race: null })).toBe(
       'Filled by write-in, name not published by the clerk',
-    )
-    expect(howTheyGotTheSeat({ ...base, how: 'vacant', since: '2026-10', race: null })).toBe(
-      'Vacant since Oct 2026',
     )
   })
 })
 
 describe('the officials page', () => {
-  it('is labeled sample data, with the empty seats said in words and the time left per seat', () => {
+  it('is labeled sample data, with a write-in said in words and the time left per seat', () => {
     render(<OfficialsView block={getOfficials()} now={NOW} />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Who represents Lebanon' })).toBeVisible()
     expect(screen.getByText('Sample data')).toBeInTheDocument()
-    expect(screen.getByText('Vacant since Oct 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Role' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /School Board/ })).toHaveTextContent('1 seat')
     expect(
       screen.getByText('Filled by write-in, name not published by the clerk'),
     ).toBeInTheDocument()
     const council = screen.getByRole('heading', { name: /City Council/ }).closest('section')!
-    const mayor = within(council)
+    const first = within(council)
       .getAllByRole('row')
       .find((r) => r.textContent?.includes('Councilor A'))!
-    expect(row(mayor).slice(0, 5)).toEqual(['Ward 1', 'Councilor A', 'Mayor', 'March 2027', '3 mo'])
+    expect(row(first).slice(0, 4)).toEqual(['Ward 1', 'Councilor A', 'March 2027', '3 mo'])
   })
 
   it('names its sources in a fold-out that links to About the data', () => {
@@ -99,11 +93,10 @@ describe('the officials page', () => {
     const links = within(about)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(links).toEqual([
-      'https://www.lebanonnh.gov/337/City-Council',
-      'https://www.lebanonnh.gov/592/Election-Results',
-      '/about#elections',
-    ])
+    expect(about).toHaveTextContent(
+      'A resignation or an appointment since the election is not shown.',
+    )
+    expect(links).toEqual(['https://www.lebanonnh.gov/592/Election-Results', '/about#elections'])
   })
 
   it('says Ended for a term whose month has passed', () => {

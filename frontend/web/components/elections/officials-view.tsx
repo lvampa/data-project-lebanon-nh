@@ -50,7 +50,6 @@ function SeatTable({
           <TableRow>
             <TableHead>Seat</TableHead>
             <TableHead>Holder</TableHead>
-            <TableHead>Role</TableHead>
             <TableHead>Term ends</TableHead>
             <TableHead>Time left</TableHead>
             <TableHead>How they got the seat</TableHead>
@@ -65,7 +64,6 @@ function SeatTable({
               <TableRow key={i} className={cn(mine && 'bg-accent')} data-mine={mine || undefined}>
                 <TableCell>{official.seat}</TableCell>
                 <TableCell className="font-medium">{official.holder}</TableCell>
-                <TableCell>{official.role}</TableCell>
                 <TableCell>{official.term_ends && longMonthYear(official.term_ends)}</TableCell>
                 <TableCell className="tabular-nums">
                   {left !== null &&
@@ -81,9 +79,6 @@ function SeatTable({
                     </Link>
                   ) : (
                     howTheyGotTheSeat(official)
-                  )}
-                  {official.note && (
-                    <span className="block text-sm text-muted-foreground">{official.note}</span>
                   )}
                 </TableCell>
               </TableRow>
@@ -160,12 +155,8 @@ export function OfficialsView({ block, now }: { block: OfficialsBlock; now?: Dat
         <p className="mt-2">
           Who won a seat, and by how much, comes from the City Clerk&apos;s results. The margin is
           the last winner&apos;s votes over the first candidate to miss out. Time left is whole
-          months from this month to the month the term ends. Roles, appointments and resignations
-          come from the{' '}
-          <a href="https://www.lebanonnh.gov/337/City-Council" className={LINK}>
-            City Council page
-          </a>
-          , kept by hand.
+          months from this month to the month the term ends. A resignation or an appointment since
+          the election is not shown.
         </p>
       </AboutTheseNumbers>
     </div>

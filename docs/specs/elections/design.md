@@ -56,7 +56,8 @@ interface ElectionsFile {
 
 `/elections/officials` lists elected seats only: the City Council, School Board and Library Trustees, with ward officers in a fold-out.
 State and federal representatives are a link to the city's page.
-Roles, appointments and resignations come from a hand-kept overrides file.
+It is built from election winners only, so roles, appointments and resignations are not shown.
+City council data is separate from elections and comes later.
 The page is reachable by URL only until the export writes it.
 
 `/elections/question` shows one ballot question: city, school district or state constitution.

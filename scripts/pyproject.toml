@@ -15,6 +15,7 @@ dependencies = [
     "playwright-stealth>=2.0.3",
     "postgres",
     "pydantic>=2.12.5",
+    "pydantic-evals==2.79.0",
     "pypdf>=6.9.1",
     "sqlalchemy>=2.0.50",
 ]

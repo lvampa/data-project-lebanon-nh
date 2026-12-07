@@ -20,6 +20,15 @@ def labels_of(case):
     return case.metadata
 
 
+def raw_only_flagged(case):
+    """A value that names a person in its raw text but not in its clean name."""
+    return next(
+        label.raw
+        for label in labels_of(case)
+        if label.names_person and not label.name_names_person
+    )
+
+
 def one_run(suite):
     return replace(suite, runs=1, needed=1)
 
@@ -112,7 +121,7 @@ def test_a_location_answer_that_copies_the_labels_passes():
 
 def test_a_missed_person_flag_fails_the_names_person_assertion():
     case = load_locations().cases[0]
-    flagged = next(label.raw for label in labels_of(case) if label.names_person)
+    flagged = raw_only_flagged(case)
     reply = location_answer(labels_of(case), flip_names_person=flagged)
 
     result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
@@ -131,7 +140,7 @@ def test_most_runs_decide_a_case_and_the_privacy_flags_need_every_run():
 
 def test_a_missed_person_flag_in_one_of_three_runs_fails_the_case():
     case = load_locations().cases[0]
-    flagged = next(label.raw for label in labels_of(case) if label.names_person)
+    flagged = raw_only_flagged(case)
     good = location_answer(labels_of(case))
     bad = location_answer(labels_of(case), flip_names_person=flagged)
 
@@ -143,7 +152,7 @@ def test_a_missed_person_flag_in_one_of_three_runs_fails_the_case():
 
 def test_a_value_left_out_fails_answered_and_not_the_privacy_flags():
     case = load_locations().cases[0]
-    flagged = next(label.raw for label in labels_of(case) if label.names_person)
+    flagged = raw_only_flagged(case)
     reply = location_answer(labels_of(case))
     reply["items"] = [item for item in reply["items"] if item["raw"] != flagged]
 
@@ -154,6 +163,16 @@ def test_a_value_left_out_fails_answered_and_not_the_privacy_flags():
     assert "answered" in why
     assert "names_person" not in why
     assert result.cases[0].strict_failures == 0
+
+
+def test_names_person_scores_the_flag_production_acts_on():
+    case = load_locations().cases[0]
+    both = next(label.raw for label in labels_of(case) if label.name_names_person)
+    reply = location_answer(labels_of(case), flip_names_person=both)
+
+    result = run_suite(one_run(LOCATION_SUITE), FakeBackend(replies=[reply]))
+
+    assert result.passed
 
 
 def test_the_labeled_place_match_passes():

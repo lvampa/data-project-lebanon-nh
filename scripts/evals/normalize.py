@@ -133,7 +133,9 @@ class LocationMatches(
 
     The two privacy flags are their own assertions, and strict in the suite, so a flag
     the model missed is never hidden behind an address that was right, nor outvoted by
-    two good runs. Each reason lists the raw values at fault with what the model gave.
+    two good runs. `names_person` scores the flag production acts on, `names_person or
+    name_names_person` on both the answer and the label, since the job hides an entry
+    when either is true. Each reason lists the raw values at fault with what the model gave.
     A raw value that was discarded or missing fails `answered`, with the check's
     discard reasons and missing values, and is left out of the other four: the job
     stores nothing for it, so it cannot leak.
@@ -150,7 +152,8 @@ class LocationMatches(
 
 LOCATION_SUITE = Suite[LocationInputs, Checked[LocationItem], list[LocationLabel]](
     name="normalize-location",
-    # The production version adds the street list's hash, which the fingerprint covers.
+    # Production adds the street list's hash to this version. The fingerprint covers each
+    # case's own street list, not production's, so a new street list does not trip the gate.
     prompt_version=LOCATION_PROMPT_VERSION,
     runs=3,
     needed=2,

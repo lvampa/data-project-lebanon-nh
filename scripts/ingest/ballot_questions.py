@@ -152,7 +152,7 @@ _RECOMMENDATION = re.compile(
 )
 _REQUIRED = re.compile(
     r"\(\s*(?:a\s+)?(?P<kind>majority|3/5|three-fifths|2/3|two-thirds)"
-    r"(?:\s+vote)?(?:\s+is)?\s+required\s*\)",
+    r"(?:\s+ballot)?(?:\s+vote)?(?:\s+is)?\s+required\s*\)",
     re.IGNORECASE,
 )
 _SIMPLE_MAJORITY = re.compile(

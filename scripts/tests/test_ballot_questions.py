@@ -109,6 +109,7 @@ def test_the_threshold_and_the_recommendation_are_read_by_code():
     [
         ("(Majority vote required)", 0.5),
         ("(3/5 vote required)", 0.6),
+        ("(3/5 ballot vote required)", 0.6),
         ("(Two-Thirds vote required)", 2 / 3),
         ("approved by a majority of voters at the election", 0.5),
         ("an override of two-thirds (2/3) of the councilors", None),

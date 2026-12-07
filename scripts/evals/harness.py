@@ -15,7 +15,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -148,7 +148,8 @@ def run_suite[I, O, L](suite: Suite[I, O, L], backend: AiBackend) -> SuiteResult
         runs=suite.runs,
         needed=suite.needed,
         strict=sorted(suite.strict),
-        fingerprint=fingerprint(suite, backend.model),
+        # Of the cases that ran: a case file edited mid-run must not count as passed.
+        fingerprint=fingerprint(replace(suite, dataset=lambda: dataset), backend.model),
         cases=sorted(verdicts, key=lambda verdict: order.index(verdict.name)),
     )
 
@@ -259,9 +260,12 @@ def render(result: SuiteResult) -> str:
             lines += [f"  {why}" for why in case.why]
     failed = sum(not case.passed for case in result.cases)
     total = len(result.cases)
-    lines.append(
-        f"{failed} of {total} cases failed." if failed else f"All {total} cases passed."
-    )
+    if not total:
+        lines.append("No cases.")
+    elif failed:
+        lines.append(f"{failed} of {total} cases failed.")
+    else:
+        lines.append(f"All {total} cases passed.")
     return "\n".join(lines)
 
 

@@ -196,6 +196,33 @@ def test_the_fingerprint_changes_with_a_label():
     )
 
 
+def test_a_case_edited_mid_run_is_not_what_gets_fingerprinted():
+    labels = iter(["A", "B", "B"])
+
+    def edited_after_the_first_read() -> Dataset[str, str, str]:
+        return Dataset[str, str, str](
+            name="tiny",
+            cases=[Case(name="one", inputs="a", metadata=next(labels))],
+            evaluators=[SameAsLabel()],
+        )
+
+    suite = replace(tiny_suite(), dataset=edited_after_the_first_read)
+
+    result = run_suite(suite, FakeBackend(replies=replies("A", "A", "A")))
+
+    assert result.fingerprint == fingerprint(tiny_suite(), "fake-model")
+
+
+def test_a_suite_with_no_cases_says_so_and_does_not_pass():
+    def empty() -> Dataset[str, str, str]:
+        return Dataset[str, str, str](name="tiny", cases=[])
+
+    result = run_suite(replace(tiny_suite(), dataset=empty), FakeBackend())
+
+    assert not result.passed
+    assert render(result).splitlines()[-1] == "No cases."
+
+
 def test_a_pass_is_recorded_and_read_back(tmp_path):
     path = tmp_path / "passed.json"
     result = run_suite(tiny_suite(), FakeBackend(replies=replies("A", "A", "A")))

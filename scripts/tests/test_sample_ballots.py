@@ -177,3 +177,45 @@ def test_city_of_lebanon_in_a_label_does_not_make_a_state_ballot_a_city_one():
     assert sample_ballots.ballot_body("City of Lebanon State Ballot") == "state"
     assert sample_ballots.ballot_body("City of Lebanon Ballot") is None
     assert sample_ballots.ballot_body("City Ballot") == "city"
+
+
+def test_an_html_page_in_place_of_the_pdf_keeps_the_saved_text_and_is_a_failure(
+    db_session,
+):
+    url = f"{SITE}/DocumentCenter/View/23053"
+    run(FakeSite({url: pdf("Good ballot text")}).client(), MagicMock())
+    archive = MagicMock()
+    maintenance = FakeSite({url: b"<html>Down for maintenance</html>"})
+
+    counts = run(maintenance.client(), archive)
+
+    assert url in counts.failed
+    document = db_session.scalars(select(BallotDocument)).one()
+    assert [p.strip() for p in document.pages] == ["Good ballot text"]
+    # What arrived is archived all the same.
+    assert archive.add.call_args_list[0].args[1] == url
+
+
+def test_a_pdf_that_will_not_parse_is_archived_and_the_run_goes_on(
+    db_session, monkeypatch
+):
+    bad = f"{SITE}/DocumentCenter/View/23053"
+    good = f"{SITE}/DocumentCenter/View/23054"
+    site = FakeSite({bad: pdf("Broken"), good: pdf("Fine")})
+    real = sample_ballots.page_texts
+
+    def parse(body: bytes) -> list[str]:
+        if b"Broken" in body:
+            raise IndexError("list index out of range")
+        return real(body)
+
+    monkeypatch.setattr(sample_ballots, "page_texts", parse)
+    archive = MagicMock()
+
+    counts = run(site.client(), archive)
+
+    assert bad in counts.failed
+    assert counts.saved == 1
+    archived = [call.args[1] for call in archive.add.call_args_list]
+    assert bad in archived
+    assert good in archived

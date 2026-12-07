@@ -429,7 +429,9 @@ def test_three_fifths_majority_of_those_voting_is_three_fifths():
     assert threshold_of("by a 2/3 majority of the voters") == 2 / 3
 
 
-def test_a_corrected_ballot_that_came_up_short_is_asked_again(db_session, ai_calls_log):
+def test_a_corrected_ballot_with_fewer_questions_replaces_the_old_ones(
+    db_session, ai_calls_log
+):
     document = add_document(db_session)
     reserve = (
         "Article 03 Reserve Fund To see if the District will put $50,000 in a fund. "
@@ -439,15 +441,53 @@ def test_a_corrected_ballot_that_came_up_short_is_asked_again(db_session, ai_cal
     bq.run(FakeBackend(replies=[both]), ai_calls_log)
     document.pages = [PAGES[0], "Page two corrected"]
     db_session.commit()
-    backend = FakeBackend(replies=[good_answer(), good_answer()])
+    backend = FakeBackend(replies=[good_answer()])
 
     bq.run(backend, ai_calls_log)
     bq.run(backend, ai_calls_log)
 
-    # The corrected ballot gave one question of two stored. They were kept, and the short read
-    # was not recorded, so the next run asked again.
-    assert len(backend.calls) == 2
-    assert len(db_session.scalars(select(BallotQuestion)).all()) == 2
+    # The text changed, so the shorter read is the true one, and it is not asked again.
+    assert len(backend.calls) == 1
+    (question,) = db_session.scalars(select(BallotQuestion)).all()
+    assert question.number == 2
+
+
+def test_a_corrected_ballot_where_every_answer_failed_keeps_the_old_questions(
+    db_session, ai_calls_log
+):
+    document = add_document(db_session)
+    bq.run(FakeBackend(replies=[good_answer()]), ai_calls_log)
+    document.pages = [PAGES[0], "Page two corrected"]
+    db_session.commit()
+    bad = {"questions": [item("not on the ballot")]}
+
+    bq.run(FakeBackend(replies=[bad]), ai_calls_log)
+
+    assert len(db_session.scalars(select(BallotQuestion)).all()) == 1
+
+
+def test_a_read_that_dropped_an_item_is_asked_again(db_session, ai_calls_log):
+    add_document(db_session)
+    partly = {"questions": [item(), item("not on the ballot")]}
+    bq.run(FakeBackend(replies=[partly]), ai_calls_log)
+    backend = FakeBackend(replies=[good_answer()])
+
+    bq.run(backend, ai_calls_log)
+
+    assert len(backend.calls) == 1
+
+
+def test_a_lookahead_does_not_run_into_the_next_articles_threshold():
+    # The YES box of article 2 moved below article 3's heading, as pypdf can do.
+    pages = [
+        "Article 02 One To see if we will do one thing. (Majority Vote Required) "
+        "Article 03 Two To see if we will do two. (Majority Vote Required) YES NO"
+    ]
+    one = "Article 02 One To see if we will do one thing. (Majority Vote Required)"
+
+    checked = check_answer({"questions": [item(one, number=2)]}, pages)
+
+    assert len(checked.accepted) == 1
 
 
 def test_a_read_where_every_answer_was_discarded_is_asked_again(

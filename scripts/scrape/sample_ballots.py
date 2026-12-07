@@ -11,6 +11,7 @@ and the exit code is 1.
 import hashlib
 import io
 import re
+import struct
 import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -38,6 +39,15 @@ TIMEOUT_SECONDS = 60
 STATE_BALLOT_IMAGES = ((2018, 8033, "November 2018 state ballot"),)
 # A page of a ballot has about 2,000 characters or more. A scan with no text layer has none.
 MIN_PAGE_CHARACTERS = 200
+# pypdf raises more than its own errors on a damaged file.
+PARSE_ERRORS = (
+    PyPdfError,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    struct.error,
+)
 _DOCUMENT = re.compile(r"/DocumentCenter/View/(\d+)")
 _YEAR = re.compile(r"(\d{4}) Election Results")
 
@@ -102,6 +112,27 @@ def ballot_links(page_html: str) -> tuple[list[BallotLink], list[str]]:
     return list(links.values()), unknown
 
 
+class NotAPdfError(ValueError):
+    """A response that should have been a PDF, such as a maintenance page served with a 200."""
+
+
+def _is_image_link(link: BallotLink) -> bool:
+    return any(link.url == document_url(i) for _, i, _ in STATE_BALLOT_IMAGES)
+
+
+def read_pages(link: BallotLink, body: bytes) -> list[str]:
+    """The text of each page of a PDF, or no pages for the image ballot that has no text.
+
+    A response that is not a PDF, from a link that is not the image, is an error, so a page the
+    city's site served in place of the ballot cannot replace the saved text.
+    """
+    if _is_image_link(link):
+        return []
+    if not body.startswith(b"%PDF"):
+        raise NotAPdfError(f"{link.url} did not give a PDF")
+    return page_texts(body)
+
+
 def page_texts(pdf: bytes) -> list[str]:
     reader = PdfReader(io.BytesIO(pdf))
     return [page.extract_text() or "" for page in reader.pages]
@@ -128,17 +159,12 @@ def run(
             with open_session() as session:
                 for link in links:
                     try:
-                        response = http.get(link.url)
-                        response.raise_for_status()
-                        _archive(archive, link, response)
-                        saved = _save(session, link, response.content)
-                        session.commit()
+                        with logfire.span("sample ballot", url=link.url):
+                            saved = _fetch_and_save(session, http, archive, link)
                     except (
                         httpx.HTTPError,
-                        PyPdfError,
-                        ValueError,
-                        KeyError,
                         SQLAlchemyError,
+                        *PARSE_ERRORS,
                     ) as exc:
                         session.rollback()
                         counts.failed.append(link.url)
@@ -161,6 +187,30 @@ def run(
         failed=len(counts.failed),
     )
     return counts
+
+
+def _fetch_and_save(
+    session, client: httpx.Client, archive: RawArchive, link: BallotLink
+) -> bool:
+    """Download one ballot, archive it as it arrived, then parse and save it.
+
+    The archive comes first, so a PDF pypdf cannot read is still kept.
+    """
+    response = client.get(link.url)
+    response.raise_for_status()
+    try:
+        with logfire.span("read ballot pdf", url=link.url):
+            pages = read_pages(link, response.content)
+        parse_error = None
+    except PARSE_ERRORS as exc:
+        pages, parse_error = None, exc
+    _archive(archive, link, response, pages)
+    if parse_error is not None:
+        raise parse_error
+    with logfire.span("save ballot", url=link.url):
+        saved = _save(session, link, response.content, pages or [])
+        session.commit()
+    return saved
 
 
 def _discover(client: httpx.Client, counts: RunCounts) -> list[BallotLink]:
@@ -186,8 +236,12 @@ def _discover(client: httpx.Client, counts: RunCounts) -> list[BallotLink]:
     return list({link.url: link for link in links}.values())
 
 
-def _archive(archive: RawArchive, link: BallotLink, response: httpx.Response) -> None:
-    is_pdf = response.content.startswith(b"%PDF")
+def _archive(
+    archive: RawArchive,
+    link: BallotLink,
+    response: httpx.Response,
+    pages: list[str] | None,
+) -> None:
     archive.add(
         ARCHIVE_SOURCE,
         link.url,
@@ -198,15 +252,14 @@ def _archive(archive: RawArchive, link: BallotLink, response: httpx.Response) ->
             body=response.content,
             fetched_at=datetime.now(UTC),
             spider="sample_ballots",
-            text="\n".join(page_texts(response.content)) if is_pdf else None,
+            text="\n".join(pages) if pages else None,
         ),
     )
 
 
-def _save(session, link: BallotLink, body: bytes) -> bool:
+def _save(session, link: BallotLink, body: bytes, pages: list[str]) -> bool:
     """Whether the document was new or changed."""
     content_hash = hashlib.sha256(body).hexdigest()
-    pages = page_texts(body) if body.startswith(b"%PDF") else []
     existing = session.scalar(
         select(BallotDocument).where(BallotDocument.source_url == link.url)
     )

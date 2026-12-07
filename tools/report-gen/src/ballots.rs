@@ -13,6 +13,9 @@ use crate::elections::{BallotSource, Cost, Election, Question, Recommendation};
 
 /// A ballot's title text is checked against this many characters for the heading's words.
 const HEADING_CHARACTERS: usize = 120;
+/// Words the clerk's headings carry that the ballot's wording does not need to repeat:
+/// "Ballot Question: KENO" is about Keno.
+const FILLER_WORDS: [&str; 2] = ["ballot", "question"];
 
 #[derive(Debug, sqlx::FromRow, Clone)]
 pub struct BallotRow {
@@ -34,10 +37,17 @@ pub struct BallotRow {
 }
 
 pub fn attach(elections: &mut [Election], ballots: &[BallotRow]) -> Result<()> {
+    // The ballot is for the year's first city election, so a special election later in the same
+    // year does not take the March ballot's wording.
+    let mut attached_years: Vec<i32> = Vec::new();
     for election in elections.iter_mut().filter(|e| e.kind == "city") {
         let Some(year) = election.date.get(..4).and_then(|y| y.parse::<i32>().ok()) else {
             continue;
         };
+        if attached_years.contains(&year) {
+            continue;
+        }
+        attached_years.push(year);
         for body in ["city", "school"] {
             let candidates: Vec<&BallotRow> = ballots
                 .iter()
@@ -87,6 +97,19 @@ fn match_questions(names: &[&str], ballots: &[&BallotRow]) -> Vec<(usize, usize)
             matched[at] = Some(i);
         }
     }
+    // A heading with words of its own, such as "Ballot Question: KENO", matches the one ballot
+    // question that has them, whatever the order or count.
+    for (at, name) in names.iter().enumerate() {
+        if matched[at].is_some() || heading_words(name).is_empty() {
+            continue;
+        }
+        let mut found = (0..ballots.len())
+            .filter(|i| !taken[*i] && heading_words_match(name, &ballots[*i].text));
+        if let (Some(i), None) = (found.next(), found.next()) {
+            taken[i] = true;
+            matched[at] = Some(i);
+        }
+    }
     let loose_sheet: Vec<usize> = (0..names.len()).filter(|i| matched[*i].is_none()).collect();
     let loose_ballot: Vec<usize> = (0..ballots.len()).filter(|i| !taken[*i]).collect();
     if loose_sheet.len() == loose_ballot.len() {
@@ -119,6 +142,15 @@ fn trailing_number(name: &str) -> Option<i32> {
     digits.parse().ok()
 }
 
+/// The words of a heading that say what it is about, in lower case.
+fn heading_words(name: &str) -> Vec<String> {
+    name.to_lowercase()
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty() && !FILLER_WORDS.contains(w))
+        .map(str::to_string)
+        .collect()
+}
+
 /// Every word of the sheet's heading is in the start of the ballot's wording.
 fn heading_words_match(name: &str, text: &str) -> bool {
     let start: String = text
@@ -126,10 +158,7 @@ fn heading_words_match(name: &str, text: &str) -> bool {
         .take(HEADING_CHARACTERS)
         .collect::<String>()
         .to_lowercase();
-    name.to_lowercase()
-        .split(|c: char| !c.is_alphabetic())
-        .filter(|w| !w.is_empty())
-        .all(|word| start.contains(word))
+    heading_words(name).iter().all(|word| start.contains(word))
 }
 
 fn fill(question: &mut Question, ballot: &BallotRow) -> Result<()> {
@@ -287,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reordered_ballot_leaves_the_questions_unmatched() {
+    fn a_reordered_ballot_matches_by_heading_not_by_position() {
         let mut elections = vec![city_election(vec![
             question("Charter Amendment", "city"),
             question("Zoning Amendment #1", "city"),
@@ -300,11 +329,36 @@ mod tests {
         // The ballot lists the zoning article first, so order would pair them crosswise.
         attach(&mut elections, &[zoning, charter]).unwrap();
 
-        assert!(elections[0].questions.iter().all(|q| q.text.is_none()));
+        let questions = &elections[0].questions;
+        assert!(questions[0].text.as_deref().unwrap().contains("Charter"));
+        assert!(questions[1].text.as_deref().unwrap().contains("ZONING"));
     }
 
     #[test]
-    fn counts_that_differ_leave_the_rest_unmatched_not_guessed() {
+    fn two_headings_with_the_same_words_are_paired_by_order_only_when_the_counts_agree() {
+        // "Question 1" and "Question 2" say nothing of their own, so only order pairs them.
+        let mut elections = vec![city_election(vec![
+            question("Question 1", "city"),
+            question("Question 2", "city"),
+        ])];
+        let city = |text: &str| BallotRow {
+            body: "city".to_string(),
+            ..ballot(None, text)
+        };
+
+        attach(&mut elections, &[city("Question: A"), city("Question: B")]).unwrap();
+        assert!(elections[0].questions.iter().all(|q| q.text.is_some()));
+
+        let mut one_short = vec![city_election(vec![
+            question("Question 1", "city"),
+            question("Question 2", "city"),
+        ])];
+        attach(&mut one_short, &[city("Question: A")]).unwrap();
+        assert!(one_short[0].questions.iter().all(|q| q.text.is_none()));
+    }
+
+    #[test]
+    fn a_question_with_no_matching_wording_stays_unmatched_not_guessed() {
         let mut elections = vec![city_election(vec![
             question("Charter Amendment", "city"),
             question("Zoning Amendment #1", "city"),
@@ -314,7 +368,9 @@ mod tests {
 
         attach(&mut elections, &[only]).unwrap();
 
-        assert!(elections[0].questions.iter().all(|q| q.text.is_none()));
+        let questions = &elections[0].questions;
+        assert!(questions[0].text.is_some());
+        assert_eq!(questions[1].text, None);
     }
 
     #[test]
@@ -384,5 +440,75 @@ mod tests {
 
         assert!(elections[0].questions[0].cost.is_none());
         assert_eq!(elections[0].questions[0].recommendations, []);
+    }
+
+    #[test]
+    fn the_clerks_ballot_question_headings_match_their_wording_whatever_the_count() {
+        let mut elections = vec![city_election(vec![
+            question("Ballot Question: KENO", "city"),
+            question("Ballot Question: Social District", "city"),
+        ])];
+        let city = |text: &str| BallotRow {
+            body: "city".to_string(),
+            ..ballot(None, text)
+        };
+        // The ballot also has a zoning article the sheet does not list.
+        let ballots = [
+            city(
+                "Question: Shall we prohibit the operation of Keno games within the City of Lebanon?",
+            ),
+            city(
+                "Question: Shall we allow the operation of social districts within the City of Lebanon?",
+            ),
+            city("ZONING ARTICLE Concise Statements from Council, Planning Board"),
+        ];
+
+        attach(&mut elections, &ballots).unwrap();
+
+        let questions = &elections[0].questions;
+        assert!(questions[0].text.as_deref().unwrap().contains("Keno"));
+        assert!(
+            questions[1]
+                .text
+                .as_deref()
+                .unwrap()
+                .contains("social districts")
+        );
+    }
+
+    #[test]
+    fn a_heading_that_fits_two_ballot_questions_matches_neither() {
+        let mut elections = vec![city_election(vec![question(
+            "Ballot Question: Games",
+            "city",
+        )])];
+        let city = |text: &str| BallotRow {
+            body: "city".to_string(),
+            ..ballot(None, text)
+        };
+        let ballots = [
+            city("Question: Shall we prohibit games of chance?"),
+            city("Question: Shall we allow games of skill?"),
+            city("Question: Shall we change something else?"),
+        ];
+
+        attach(&mut elections, &ballots).unwrap();
+
+        assert_eq!(elections[0].questions[0].text, None);
+    }
+
+    #[test]
+    fn a_special_election_in_the_same_year_does_not_take_the_marchs_ballot() {
+        let march = city_election(vec![question("ARTICLE 2", "school")]);
+        let special = Election {
+            date: "2026-09-08".to_string(),
+            ..city_election(vec![question("ARTICLE 2", "school")])
+        };
+        let mut elections = vec![march, special];
+
+        attach(&mut elections, &[ballot(Some(2), "Article 02 Budget")]).unwrap();
+
+        assert!(elections[0].questions[0].text.is_some());
+        assert_eq!(elections[1].questions[0].text, None);
     }
 }

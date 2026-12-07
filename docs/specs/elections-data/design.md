@@ -162,6 +162,8 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   A ballot of another kind is a failure, never filed as a city ballot.
   The 2018 state ballot image (id 8033) is archived and has no text.
   Every download goes in the raw archive.
+- **Archive first.** Each download is archived as it arrived before it is parsed, so a PDF pypdf cannot read is kept.
+  A response that is not a PDF, from a link that gave one, is a failure and leaves the saved pages as they were.
 - **Text.** pypdf, one text per page.
   A page under 200 characters is logged as having no text layer.
   A document with no text on any page is not sent to the AI.
@@ -187,10 +189,12 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   The AI gives `effective` and `cost` as phrases of the ballot, and a figure or phrase that is not a substring of the wording is dropped.
   `threshold_source` is `ballot` for the ballot's, and `sheet` when only the sheet's heading says.
   `source` is the ballot's URL and the page where the wording starts.
-- **Matching.** A sheet question matches a ballot question of the same year and body by number when the sheet's heading has one ("ARTICLE 2" is 2) and its words are in the wording, and by order among the rest when both sides have the same count and the heading's words are in the wording.
-  A year and body with two ballots match nothing.
+- **Matching.** A sheet question matches a ballot question of the same year and body, for the year's first city election only.
+  - By number, when the sheet's heading has one ("ARTICLE 2" is 2) and its words are in the wording.
+  - Then by the heading's own words, leaving out "ballot" and "question", when exactly one ballot question has them all: "Ballot Question: KENO" matches the Keno question.
+  - Then by order among the rest, when both sides have the same count and the heading's words are in the wording.
   Anything else stays unmatched and shows no wording.
-  Questions are not matched by guessing.
+  A year and body with two ballots match nothing.
 - **State questions.** A question on a state general election's sheet is `body: "state"`.
   Its votes are Lebanon's only.
   No state ballot text is read yet.

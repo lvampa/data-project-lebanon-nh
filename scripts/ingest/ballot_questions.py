@@ -236,6 +236,10 @@ def check_answer(answer: dict[str, Any], pages: Sequence[str]) -> Checked:
 
 _UNFINISHED = re.compile(r"recommend|required|\bvote of\b|\beffective\b", re.IGNORECASE)
 _ANSWER_BOXES = re.compile(r"\bYES\b")
+# Where the next question starts, which ends this one's lookahead.
+_NEXT_QUESTION = re.compile(
+    r"\bArticle\s+\d+\b|\bQuestion:|\bZONING ARTICLE\b|\bAmendment\s+#", re.IGNORECASE
+)
 _LOOKAHEAD_CHARACTERS = 300
 
 
@@ -246,8 +250,12 @@ def _stops_early(document: str, end: int) -> bool:
     If it still says "required" or "recommends", the wording was cut short.
     """
     tail = document[end : end + _LOOKAHEAD_CHARACTERS]
-    boxes = _ANSWER_BOXES.search(tail)
-    before_boxes = tail[: boxes.start()] if boxes else tail
+    stops = [
+        m.start()
+        for m in (_ANSWER_BOXES.search(tail), _NEXT_QUESTION.search(tail))
+        if m
+    ]
+    before_boxes = tail[: min(stops)] if stops else tail
     return bool(_UNFINISHED.search(before_boxes))
 
 
@@ -323,18 +331,31 @@ def store(
 ) -> bool:
     """Replace the document's questions with the checked ones, in one transaction.
 
-    A read that finds none, or fewer than are stored, changes nothing: a failed run leaves
-    the data as it was. Returns whether the questions were replaced.
+    A read that finds none, or fewer than are stored, changes nothing, unless the ballot's text
+    changed since they were read: a failed run leaves the data as it was. Returns whether the
+    questions were replaced.
     """
-    stored = session.scalar(
-        select(func.count())
-        .select_from(BallotQuestion)
-        .where(BallotQuestion.document_id == document.id)
+    held = (
+        session.execute(
+            select(BallotQuestion.text_hash).where(
+                BallotQuestion.document_id == document.id
+            )
+        )
+        .scalars()
+        .all()
     )
-    if len(checked.accepted) < (stored or 0) or not checked.accepted:
+    stored = len(held)
+    # A different text hash is a corrected ballot or a new prompt, so fewer questions can be right.
+    text_changed = bool(held) and set(held) != {text_hash}
+    accepted = len(checked.accepted)
+    keep_earlier = stored and (
+        (accepted < stored and not text_changed)
+        or (not accepted and (checked.discarded or not text_changed))
+    )
+    if keep_earlier or not (accepted or stored):
         logfire.warning(
             "kept the earlier questions: this read found {found}, {stored} are stored",
-            found=len(checked.accepted),
+            found=accepted,
             stored=stored,
             url=document.source_url,
         )
@@ -469,13 +490,15 @@ def _read_document(
             .where(BallotQuestion.document_id == document.id)
         )
     )
-    replaced = store(session, document, checked, backend, call_id, text_hash)
+    with logfire.span("store ballot questions", url=document.source_url):
+        replaced = store(session, document, checked, backend, call_id, text_hash)
     if replaced:
         result.questions += len(checked.accepted)
     # The read is recorded when it replaced the questions, or when the ballot truly has none.
     # A read that was discarded or came up short is asked again, not marked done.
     answered_none = not checked.accepted and not checked.discarded and not had_questions
-    if replaced or answered_none:
+    # A read that dropped an item is asked again, not marked done.
+    if (replaced and not checked.discarded) or answered_none:
         document.read_hash = text_hash
         session.commit()
 

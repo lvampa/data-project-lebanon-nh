@@ -1,0 +1,10 @@
+{
+  "roles": [
+    {"body": "City Council", "holder": "Douglas Whittlesey", "role": "Mayor"},
+    {"body": "City Council", "holder": "Devin R. Wilkie", "role": "Assistant Mayor"}
+  ],
+  "departures": [
+    {"body": "City Council", "holder": "Laurel Stavis", "on": "2026-10-28", "note": "Resigned, per the city's council page."}
+  ],
+  "appointments": []
+}

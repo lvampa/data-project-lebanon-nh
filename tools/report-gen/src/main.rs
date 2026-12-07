@@ -1,8 +1,10 @@
 #![deny(clippy::all, clippy::pedantic)]
 
 mod activity;
+mod ballots;
 mod db;
 mod elections;
+mod officials;
 mod output;
 #[cfg(test)]
 mod public_rules;

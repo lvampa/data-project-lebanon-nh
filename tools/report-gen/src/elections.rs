@@ -1,15 +1,18 @@
-//! `elections.json`: turnout, city races and ballot questions, ward outlines and population,
-//! in the shape of `ElectionsFile` in `frontend/web/lib/elections/types.ts`.
+//! `elections.json`: turnout, city races and ballot questions, ward outlines, population and
+//! the officials, in the shape of `electionsFileSchema` in `frontend/shared/lib/schemas.ts`.
 //!
 //! The database keeps everything the clerk's sheets offer. This file decides what is
-//! published: turnout for every election, races and questions for city elections only, and
-//! no party anywhere.
+//! published: turnout for every election, races and questions for city elections, the
+//! questions of state elections, and no party anywhere.
 
 use anyhow::{Result, bail};
 use chrono::{NaiveDate, NaiveDateTime};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::collections::BTreeMap;
+
+use crate::ballots::{self, BallotRow};
+use crate::officials::{self, OfficialsBlock};
 
 const WARDS_JSON: &str = include_str!("../data/wards.json");
 /// The places the page charts, in the order it lists them.
@@ -45,6 +48,8 @@ struct TurnoutRow {
 
 #[derive(Debug, sqlx::FromRow)]
 struct RaceRow {
+    election_kind: String,
+    is_school: bool,
     sheet_id: i32,
     race_id: i32,
     office: String,
@@ -83,12 +88,52 @@ pub struct Race {
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Question {
     pub name: String,
-    // The wording is not in the sheets.
+    // The ballot's own wording. The sheets do not have it, so it is null until a sample
+    // ballot is matched.
     pub text: Option<String>,
-    // The share of yes votes needed, when the sheet says: "majority" or "3/5".
+    // The share of yes votes needed: the ballot's, or failing that the sheet heading's.
+    // "majority" is 0.5 and "3/5" is 0.6.
     pub threshold: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threshold_source: Option<&'static str>,
     pub yes: [Option<i32>; 3],
     pub no: [Option<i32>; 3],
+    /// "city", "school" or "state". A state question's votes are Lebanon's only.
+    pub body: &'static str,
+    // Written by AI and not verified. Only written beside `text`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_summary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effective: Option<String>,
+    // Only figures printed on the ballot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<Cost>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recommendations: Vec<Recommendation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<BallotSource>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct Cost {
+    pub amount: i32,
+    pub funding: String,
+    pub from_taxes: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct Recommendation {
+    pub by: String,
+    pub yes: i32,
+    pub no: i32,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct BallotSource {
+    pub url: String,
+    pub page: Option<i32>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -135,6 +180,7 @@ pub struct ElectionsFile {
     pub elections: Vec<Election>,
     pub wards: BTreeMap<String, Vec<[f64; 2]>>,
     pub population: Population,
+    pub officials: OfficialsBlock,
 }
 
 pub async fn build(pool: &PgPool) -> Result<ElectionsFile> {
@@ -152,10 +198,23 @@ pub async fn build(pool: &PgPool) -> Result<ElectionsFile> {
         sqlx::query_as::<_, PopulationRow>(include_str!("elections_sql/population.sql"))
             .fetch_all(pool)
             .await?;
+    let ballot_rows =
+        sqlx::query_as::<_, BallotRow>(include_str!("elections_sql/ballot_questions.sql"))
+            .fetch_all(pool)
+            .await?;
+    let mut elections = elections_from(&sheets, &turnout, &races);
+    ballots::attach(&mut elections, &ballot_rows)?;
+    let as_of = chrono::Utc::now().date_naive();
+    let (officials, warnings) =
+        officials::build(&elections, &officials::checked_in_overrides()?, as_of);
+    for warning in warnings {
+        eprintln!("warning: officials overrides: {warning}");
+    }
     Ok(ElectionsFile {
-        elections: elections_from(&sheets, &turnout, &races),
+        elections,
         wards: serde_json::from_str(WARDS_JSON)?,
         population: population_from(&population)?,
+        officials,
     })
 }
 
@@ -327,15 +386,34 @@ fn questions_from(rows: &[&RaceRow]) -> Vec<Question> {
                     .find(|row| row.candidate.eq_ignore_ascii_case(answer))
                     .map(|row| wards_of(row))
             };
+            let threshold = threshold_of(&group[0].office);
             Some(Question {
                 name: question_name(&group[0].office),
                 text: None,
-                threshold: threshold_of(&group[0].office),
+                threshold,
+                threshold_source: threshold.map(|_| "sheet"),
                 yes: side("yes")?,
                 no: side("no")?,
+                body: question_body(group[0]),
+                ai_title: None,
+                ai_summary: None,
+                effective: None,
+                cost: None,
+                recommendations: Vec::new(),
+                source: None,
             })
         })
         .collect()
+}
+
+/// A school sheet's questions are school articles, a city sheet's are the city's, and a
+/// question on a state election's sheet is a state question.
+fn question_body(row: &RaceRow) -> &'static str {
+    match (row.election_kind.as_str(), row.is_school) {
+        ("city", true) => "school",
+        ("city", false) => "city",
+        _ => "state",
+    }
 }
 
 /// "ARTICLE 2 - (requires majority vote to pass)" is "ARTICLE 2".
@@ -351,7 +429,7 @@ fn question_name(office: &str) -> String {
 }
 
 /// The share of yes votes the heading asks for, when it says.
-fn threshold_of(office: &str) -> Option<f64> {
+pub fn threshold_of(office: &str) -> Option<f64> {
     let lowered = office.to_lowercase();
     // A fraction first, because "3/5 majority" is a common phrase.
     if lowered.contains("3/5") || lowered.contains("three-fifths") {
@@ -431,6 +509,8 @@ mod tests {
 
     fn row(race_id: i32, office: &str, kind: &str, candidate: &str, wards: [i32; 3]) -> RaceRow {
         RaceRow {
+            election_kind: "city".to_string(),
+            is_school: false,
             sheet_id: 1,
             race_id,
             office: office.to_string(),
@@ -684,6 +764,54 @@ mod tests {
         assert_eq!(question.threshold, Some(0.5));
         assert_eq!(question.text, None);
         assert_eq!(elections[0].races, []);
+    }
+
+    #[test]
+    fn a_questions_body_comes_from_its_sheet_and_election() {
+        let sheets = vec![
+            sheet(1, 1, "2021-03-09", "city"),
+            sheet(2, 2, "2022-11-08", "general"),
+        ];
+        let school = RaceRow {
+            is_school: true,
+            ..row(3, "ARTICLE 2", "question", "YES", [4, 4, 4])
+        };
+        let school_no = RaceRow {
+            candidate: "NO".to_string(),
+            ..row(3, "ARTICLE 2", "question", "NO", [1, 1, 1])
+        };
+        let state = |candidate: &str| RaceRow {
+            election_kind: "general".to_string(),
+            sheet_id: 2,
+            ..row(9, "Question 1", "question", candidate, [3, 3, 3])
+        };
+        let rows = vec![school, school_no, state("Yes"), state("No")];
+
+        let elections = elections_from(&sheets, &full(1), &rows);
+
+        assert_eq!(elections[0].questions[0].body, "school");
+        assert_eq!(elections[1].questions[0].body, "state");
+    }
+
+    #[test]
+    fn a_sheet_threshold_says_where_it_came_from_and_none_has_no_source() {
+        let sheets = vec![sheet(1, 1, "2021-03-09", "city")];
+        let both = |name: &str| {
+            vec![
+                row(3, name, "question", "YES", [4, 4, 4]),
+                row(3, name, "question", "NO", [1, 1, 1]),
+            ]
+        };
+
+        let with = elections_from(
+            &sheets,
+            &full(1),
+            &both("ARTICLE 2 (majority vote required)"),
+        );
+        let without = elections_from(&sheets, &full(1), &both("Charter Amendment"));
+
+        assert_eq!(with[0].questions[0].threshold_source, Some("sheet"));
+        assert_eq!(without[0].questions[0].threshold_source, None);
     }
 
     #[test]

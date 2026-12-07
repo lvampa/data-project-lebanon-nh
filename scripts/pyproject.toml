@@ -22,6 +22,7 @@ dependencies = [
 [project.scripts]
 migrate = "scripts.migrate:main"
 normalize = "scripts.normalize.job:main"
+ballot-questions = "scripts.ingest.ballot_questions:main"
 geocode = "scripts.normalize.geocode:main"
 osm-snapshot = "scripts.normalize.osm_snapshot:main"
 place-sheet = "scripts.normalize.place_sheet:main"

@@ -20,19 +20,18 @@ urlencode() {
 
 cd "$REPO_ROOT"
 
-# Load .env here so a DATABASE_URL in it wins over the one derived below. Its values stay in
-# this script: report-gen reads only DATABASE_URL, and deploy-data.sh runs this without the
-# R2 credentials, which an exported .env would hand back.
+# Load .env here so a DATABASE_URL in it wins over the one derived below.
 if [ -f .env ]; then
+  set -a
   . ./.env
+  set +a
 fi
 
 if [ -z "${DATABASE_URL:-}" ]; then
   user="$(urlencode "${POSTGRES_USER:-app}")"
   password="$(urlencode "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}")"
-  DATABASE_URL="postgresql://$user:$password@${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}"
+  export DATABASE_URL="postgresql://$user:$password@${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}"
 fi
-export DATABASE_URL
 
 echo "→ Generating report..."
 # The Airflow image has no Rust toolchain, so it sets REPORT_GEN_BIN to a built binary.

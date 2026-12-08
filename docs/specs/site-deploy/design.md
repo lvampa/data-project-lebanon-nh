@@ -59,12 +59,13 @@ There are no versioned releases, no pointer file and no schema version.
 `aws` is already on the operator's Mac, and one sync command handles about 1,500 files.
 The script needs `R2_BUCKET`, an endpoint, and credentials, and fails before the export when any is missing:
 - The endpoint is `R2_ENDPOINT`, or `https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com`.
-- The script reads all of these from the environment and never reads `.env` itself. `.env.example` lists them.
+- The script reads all of these from the environment, not from `.env`. `.env.example` lists them.
 - The credentials are `AWS_PROFILE`, an aws CLI profile made with `aws configure --profile <name>`, for a hand run on the operator's Mac.
   Or they are `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, which Airflow's task sets.
   Both forms together are refused, and an empty value or the text `None` counts as not set.
 - Everything before the upload (the lock, `privacy-holds mark`, the export and `check-export`) runs without the three credential variables, so only the `aws` call sees them.
-  `generate_report.sh` loads `.env` without exporting it and exports only `DATABASE_URL`, so a credential in `.env` cannot come back for the export either.
+  That holds only while the credentials stay out of `.env`: report-gen and every Python entry point load `.env` themselves.
+  The profile goes in `.envrc` or on the command line.
 - Before `sync --delete` it prints the bucket and the endpoint host, so a wrong target shows in the log.
 The script prints nothing from the environment, never turns on tracing, and uses no aws debug flag.
 R2 rejects the checksum headers newer `aws` versions add, so the script sets `AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` to `when_required`.

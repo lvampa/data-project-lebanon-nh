@@ -1,4 +1,4 @@
-"""How generate_report.sh finds the database. It runs from a copy, so no .env is read."""
+"""How generate_report.sh finds the database. It runs from a copy, so the real .env is not read."""
 
 import os
 import shutil
@@ -44,3 +44,21 @@ def test_the_export_runs_with_a_password_or_a_url(tmp_path, env):
 
     assert result.returncode == 0
     assert "--output-dir" in result.stdout
+
+
+def test_only_the_database_url_from_env_file_reaches_report_gen(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / ".env").write_text(
+        "POSTGRES_PASSWORD=made-up\nAWS_PROFILE=leak\nADMIN_API_TOKEN=leak\n"
+    )
+    # This stand-in for report-gen prints the environment it was given.
+    report_gen = tmp_path / "report-gen"
+    report_gen.write_text("#!/bin/sh\nenv\n")
+    report_gen.chmod(0o755)
+
+    result = run(root, REPORT_GEN_BIN=str(report_gen))
+
+    assert result.returncode == 0, result.stderr
+    assert "DATABASE_URL=postgresql://app:made-up@localhost:5432/app" in result.stdout
+    assert "leak" not in result.stdout

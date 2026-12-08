@@ -5,8 +5,7 @@
 #
 # The upload needs R2_BUCKET, an endpoint, and credentials for one R2 API token with Object
 # Read & Write on that one bucket. The endpoint is R2_ENDPOINT, or built from
-# CLOUDFLARE_ACCOUNT_ID. The bucket and the endpoint can be in .env, but no credential can.
-# The credentials are either AWS_PROFILE, an aws CLI profile made with
+# CLOUDFLARE_ACCOUNT_ID. The credentials are either AWS_PROFILE, an aws CLI profile made with
 # `aws configure --profile <name>` (a hand run), or AWS_ACCESS_KEY_ID and
 # AWS_SECRET_ACCESS_KEY (Airflow's publish_data task, which reads them from a Connection).
 # Nothing is printed from the environment, and the script never turns on tracing.
@@ -30,30 +29,6 @@ esac
 is_set() {
   [ -n "${1:-}" ] && [ "${1:-}" != "None" ]
 }
-
-# A value already in the environment wins, as Airflow's publish_data sets them.
-load_from_env_file() {
-  local name value
-  for name in "$@"; do
-    is_set "${!name:-}" && continue
-    # A broken line in .env does not stop the script here. A value it fails to set is named by
-    # the checks below.
-    value="$(. ./.env >/dev/null 2>&1; printf '%s' "${!name:-}")" || true
-    if is_set "$value"; then
-      export "$name=$value"
-    fi
-  done
-}
-
-if [ -f .env ]; then
-  # generate_report.sh loads .env after without_r2_credentials, so a credential there would
-  # reach the export.
-  credential_line='^[[:space:]]*(export[[:space:]]+)?AWS_(PROFILE|ACCESS_KEY_ID|SECRET_ACCESS_KEY)='
-  if grep -qE "$credential_line" .env; then
-    die "keep AWS credentials out of .env; pass AWS_PROFILE on the command line"
-  fi
-  load_from_env_file R2_BUCKET R2_ENDPOINT CLOUDFLARE_ACCOUNT_ID
-fi
 
 # Fail before the slow export, not after it.
 if ! $dry_run; then

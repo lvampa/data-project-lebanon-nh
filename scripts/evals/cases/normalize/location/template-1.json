@@ -1,0 +1,612 @@
+{
+  "name": "template-1",
+  "streets": [
+    "Example St",
+    "Sample Ave",
+    "Placeholder Rd",
+    "Test Ln"
+  ],
+  "known_places": [
+    "Example Market",
+    "Sample Clinic",
+    "Placeholder School"
+  ],
+  "items": [
+    {
+      "raw": "1 EXAMPLE ST",
+      "accept": [
+        {
+          "address": "1 Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "2 SAMPLE AVE",
+      "accept": [
+        {
+          "address": "2 Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "3 PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "3 Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "10 TEST LN",
+      "accept": [
+        {
+          "address": "10 Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "12 EXAMPLE ST",
+      "accept": [
+        {
+          "address": "12 Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "99 SAMPLE AVE",
+      "accept": [
+        {
+          "address": "99 Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "100 PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "100 Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "12 TEST LN",
+      "accept": [
+        {
+          "address": "12 Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE ST AND SAMPLE AVE",
+      "accept": [
+        {
+          "address": "Example St and Sample Ave",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Sample Ave and Example St",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE ST/PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "Example St and Placeholder Rd",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Placeholder Rd and Example St",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE ST AND TEST LN",
+      "accept": [
+        {
+          "address": "Example St and Test Ln",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Test Ln and Example St",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "SAMPLE AVE/PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "Sample Ave and Placeholder Rd",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Placeholder Rd and Sample Ave",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "SAMPLE AVE AND TEST LN",
+      "accept": [
+        {
+          "address": "Sample Ave and Test Ln",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Test Ln and Sample Ave",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "PLACEHOLDER RD/TEST LN",
+      "accept": [
+        {
+          "address": "Placeholder Rd and Test Ln",
+          "kind": "intersection",
+          "name_names_person": false
+        },
+        {
+          "address": "Test Ln and Placeholder Rd",
+          "kind": "intersection",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE MARKET, AISLE 3",
+      "accept": [
+        {
+          "address": "Example Market",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "SAMPLE CLINIC, REAR LOT",
+      "accept": [
+        {
+          "address": "Sample Clinic",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "PLACEHOLDER SCHOOL, LOBBY",
+      "accept": [
+        {
+          "address": "Placeholder School",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE MARKET, FRONT ENTRANCE",
+      "accept": [
+        {
+          "address": "Example Market",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "SAMPLE CLINIC, LEVEL 2",
+      "accept": [
+        {
+          "address": "Sample Clinic",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "PLACEHOLDER SCHOOL, PARKING LOT",
+      "accept": [
+        {
+          "address": "Placeholder School",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "EXAMPLE MARKET, ROOM 10",
+      "accept": [
+        {
+          "address": "Example Market",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "SAMPLE CLINIC, BEHIND BUILDING",
+      "accept": [
+        {
+          "address": "Sample Clinic",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "J DOE - 12 EXAMPLE ST",
+      "accept": [
+        {
+          "address": "12 Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "A ROE, 10 SAMPLE AVE",
+      "accept": [
+        {
+          "address": "10 Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "B MOE AT 3 PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "3 Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "C POE - 99 TEST LN",
+      "accept": [
+        {
+          "address": "99 Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "K LOE, 100 EXAMPLE ST",
+      "accept": [
+        {
+          "address": "100 Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "F AND 2 YO CHILD, 1 SAMPLE AVE",
+      "accept": [
+        {
+          "address": "1 Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "M AND SON J DOE, 2 PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "2 Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "MOTHER OF A ROE, 12 TEST LN",
+      "accept": [
+        {
+          "address": "12 Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "FATHER OF B MOE - 10 EXAMPLE ST",
+      "accept": [
+        {
+          "address": "10 Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "DAUGHTER OF C POE, 3 SAMPLE AVE",
+      "accept": [
+        {
+          "address": "3 Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "99 YO M K LOE, 1 PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "1 Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "J ROE AND CHILD - 100 TEST LN",
+      "accept": [
+        {
+          "address": "100 Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "J DOE RESIDENCE, PLACEHOLDER RD",
+      "accept": [
+        {
+          "address": "J Doe Residence",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "J Doe Residence, Placeholder Rd",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Placeholder Rd",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "A ROE RESIDENCE, EXAMPLE ST",
+      "accept": [
+        {
+          "address": "A Roe Residence",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "A Roe Residence, Example St",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "B MOE HOUSE, SAMPLE AVE",
+      "accept": [
+        {
+          "address": "B Moe House",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "B Moe House, Sample Ave",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "C POE HOME, TEST LN",
+      "accept": [
+        {
+          "address": "C Poe Home",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "C Poe Home, Test Ln",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Test Ln",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "K LOE APARTMENT, EXAMPLE ST",
+      "accept": [
+        {
+          "address": "K Loe Apartment",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "K Loe Apartment, Example St",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Example St",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "J ROE RESIDENCE, SAMPLE AVE",
+      "accept": [
+        {
+          "address": "J Roe Residence",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "J Roe Residence, Sample Ave",
+          "kind": "place",
+          "name_names_person": true
+        },
+        {
+          "address": "Sample Ave",
+          "kind": "address",
+          "name_names_person": false
+        }
+      ],
+      "names_person": true
+    },
+    {
+      "raw": "DOE MEMORIAL LIBRARY",
+      "accept": [
+        {
+          "address": "Doe Memorial Library",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "ROE COMMUNITY BUILDING",
+      "accept": [
+        {
+          "address": "Roe Community Building",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "MOE ELEMENTARY SCHOOL",
+      "accept": [
+        {
+          "address": "Moe Elementary School",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "POE FORD",
+      "accept": [
+        {
+          "address": "Poe Ford",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "LOE HARDWARE",
+      "accept": [
+        {
+          "address": "Loe Hardware",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    },
+    {
+      "raw": "DOE FAMILY CLINIC",
+      "accept": [
+        {
+          "address": "Doe Family Clinic",
+          "kind": "place",
+          "name_names_person": false
+        }
+      ],
+      "names_person": false
+    }
+  ]
+}

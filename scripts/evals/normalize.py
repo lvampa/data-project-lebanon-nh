@@ -1,9 +1,10 @@
 """The police-log normalization evals: incident types, locations and place matches.
 
-The cases in `cases/normalize/` are placeholders until `ai-eval-cases` builds them:
-from decisions a person already made, scrubbed by rule, and from templates whose labels
-hold by construction. See `scripts/evals/labels.py`. Never copy a real
-resident-describing string into a case. Until real cases land, these suites are not gated.
+`ai-eval-cases` builds the cases in `cases/normalize/` from decisions a person already
+made, scrubbed by rule, and from templates whose labels hold by construction. See
+`scripts/evals/labels.py`. Never copy a real resident-describing string into a case.
+The location suite is gated on its templates. The incident type and place match cases are
+still placeholders, and those suites are not gated.
 
 Each case is one batch, the way the job sends it, so the prompt is the production one.
 """
@@ -274,7 +275,7 @@ LOCATION_SUITE = Suite[LocationInputs, Checked[LocationItem], list[LocationLabel
     prompt_version=LOCATION_PROMPT_VERSION,
     runs=3,
     needed=2,
-    gated=False,
+    gated=True,
     timeout_s=DEFAULT_TIMEOUT_SECONDS,
     dataset=load_locations,
     prompt=lambda inputs: location_prompt(

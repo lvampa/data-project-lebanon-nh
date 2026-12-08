@@ -1,4 +1,4 @@
-"""The normalization suites, on their placeholder cases and FakeBackend."""
+"""The normalization suites, on their committed cases and FakeBackend."""
 
 from dataclasses import replace
 
@@ -93,11 +93,10 @@ def test_every_suite_has_at_least_one_case():
         assert load().cases
 
 
-def test_the_normalization_suites_are_not_gated_while_their_cases_are_placeholders():
-    assert not any(
-        suite.gated
-        for suite in (INCIDENT_TYPE_SUITE, LOCATION_SUITE, PLACE_MATCH_SUITE)
-    )
+def test_only_the_location_suite_is_gated_while_the_other_cases_are_placeholders():
+    assert LOCATION_SUITE.gated
+    assert not INCIDENT_TYPE_SUITE.gated
+    assert not PLACE_MATCH_SUITE.gated
 
 
 def test_the_incident_type_suite_sends_the_production_prompt_and_passes_right_names():

@@ -209,5 +209,5 @@ def test_parts_of_a_place_are_not_places_named_after_a_person(tmp_path):
     )
 
 
-def test_the_placeholder_location_cases_are_not_enough_to_gate():
-    assert gate_shortfalls("normalize-location")
+def test_the_committed_location_cases_are_enough_to_gate():
+    assert gate_shortfalls("normalize-location") == []

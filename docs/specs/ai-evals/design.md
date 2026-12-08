@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-12-07
-**Updated:** 2026-12-07
+**Updated:** 2026-12-08
 
 ## What it is
 
@@ -12,7 +12,8 @@ A suite is one AI step: its cases, and the prompt, schema and check that product
 CI checks, for free, that each gated suite's current prompt and default model match a recorded pass.
 `uv run ai-eval-cases` builds the normalization cases from decisions a person already made and from templates, so no one labels a case by hand.
 
-Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`), and `normalize-incident-type`, `normalize-location` and `normalize-place-match` on placeholder cases.
+Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`), `normalize-location` on template cases, and `normalize-incident-type` and `normalize-place-match` on placeholder cases.
+`ballot-questions` and `normalize-location` are gated.
 
 Vision lines served: "versioned prompts, evals against a labeled set that every prompt or model change must pass", "measured by evals and corrected by a person's decision", "Until the project can pay for API calls, AI runs on the maintainer's own plan" and "Real resident strings never go into the repo".
 Lines it strains:
@@ -183,6 +184,6 @@ So decisions people already made cannot gate any normalization suite yet:
 
 ## Testing
 
-Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring, the normalization evaluators on placeholder cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
+Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring, the normalization evaluators on the committed cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
 Real-model runs are by hand: `uv run ai-eval <suite>`.
 A real run costs `runs` calls per case on the operator's plan, so 9 for the ballot suite today.

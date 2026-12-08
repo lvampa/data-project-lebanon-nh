@@ -59,6 +59,8 @@ There are no versioned releases, no pointer file and no schema version.
 `aws` is already on the operator's Mac, and one sync command handles about 1,500 files.
 The script needs `R2_BUCKET`, an endpoint, and credentials, and fails before the export when any is missing:
 - The endpoint is `R2_ENDPOINT`, or `https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com`.
+- A hand run can keep `R2_BUCKET` and the endpoint in `.env`; a value already in the environment wins.
+  The script refuses an AWS credential in `.env`, because `generate_report.sh` loads `.env` again and would hand it to the export.
 - The credentials are `AWS_PROFILE`, an aws CLI profile made with `aws configure --profile <name>`, for a hand run on the operator's Mac.
   Or they are `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, which Airflow's task sets.
   Both forms together are refused, and an empty value or the text `None` counts as not set.
@@ -190,7 +192,7 @@ Repository settings, set by the operator:
 - The `production` environment limited to the main branch.
 - Variable `NEXT_PUBLIC_DATA_URL`, the data subdomain, once the bucket exists.
 - For `deploy-data.sh`, the R2 bucket, its custom subdomain, the R2 API token, the CORS rule and the Cache Rule above.
-- For `deploy-data.sh` by hand: `R2_BUCKET`, `CLOUDFLARE_ACCOUNT_ID` (or `R2_ENDPOINT`) and an aws profile in `AWS_PROFILE`.
+- For `deploy-data.sh` by hand: `R2_BUCKET` and `CLOUDFLARE_ACCOUNT_ID` (or `R2_ENDPOINT`) in `.env`, and an aws profile in `AWS_PROFILE` on the command line.
 - For the Airflow DAG: the `r2_data` Connection above.
 
 ## Decisions

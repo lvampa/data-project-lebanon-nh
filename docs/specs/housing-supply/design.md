@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-12-03
-**Updated:** 2026-12-03
+**Updated:** 2026-12-09
 
 ## What it is
 
@@ -13,6 +13,23 @@ Nothing reads either table yet.
 
 OPD is the primary source from 2020 on.
 BPS is for the history before 2020, back to 2007.
+
+## Vision
+
+Vision lines served: "Keep everything, publish a careful view" (both files are archived whole and nothing reads the tables yet, so a rule decides what publishes at the export), "Every figure names its source, links to it and says how it was counted" and "Data from surrounding towns, New Hampshire, New England and the US comes in, when it can, for perspective".
+Both sources are public data from the State's Office of Planning and Development and the Census Bureau, with no login.
+
+Aggregates only: every row is a town or place count of housing units or permits.
+No row holds a parcel, an address, an owner or a person, so nothing here can name or locate a private person.
+Permits for single parcels, which would join to properties by MBLU, are a separate source and are not read here.
+
+Lines it strains:
+- "lighter than Lebanon's": BPS rows are stored for every place in the Northeast Region, and OPD rows for every New Hampshire municipality, because the files come whole and the project keeps what a source offers.
+  The OPD table is about 20,000 rows, and BPS keeps one wide row per place and period.
+  What the site publishes, and for which towns, is decided at the export.
+- "every job holds its own lock": neither job takes an advisory lock, which follows `postgres/lock.py` (a lock is for a conflict the rows cannot settle) and `census_population`.
+  Two runs would upsert the same rows with the same values.
+  The maintainer can ask for a lock if the vision means every job.
 
 ## Data flow
 

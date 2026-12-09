@@ -1,7 +1,7 @@
 """add NH OPD housing supply and Census building permits
 
 Revision ID: n4o5p6q7r8s9
-Revises: e4b9c2d7a815
+Revises: f5c1a8d3e729
 Create Date: 2026-12-03
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "n4o5p6q7r8s9"
-down_revision = "e4b9c2d7a815"
+down_revision = "f5c1a8d3e729"
 branch_labels = None
 depends_on = None
 

@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+import logfire
+
 from scripts.models import BudgetLineItemRecord
 
 AMOUNT = r"(\([\d,]+(?:\.\d{2})?\)|-?\d[\d,]*(?:\.\d{2})?)"
@@ -21,6 +23,8 @@ PAGE_START = "BUDGET REPORT FOR"
 # Only pages with a prior year column have this header line. The capital projects
 # page has two amount columns and no department totals.
 PRIOR_YEAR_HEADER = "Amended Budget"
+LAST_HEADER_LINE = "Approved"
+SECTION_HEADINGS = ("Estimated Revenues", "Appropriations")
 
 AMOUNT_COLUMNS = ("prior_year_amended", "year_requested", "year_approved")
 FUND_NAMES = {
@@ -65,13 +69,17 @@ def parse_line_items(text: str) -> ParsedBudget:
     problems: list[str] = []
     departments = gl_rows = capital_rows = repeated_rows = 0
     department: _Department | None = None
-    previous_line = ""
+    previous_line = page_title = ""
     has_prior_year = True
+    unlisted_funds: dict[str, str] = {}
+    lines = [line.strip() for line in text.splitlines()]
 
-    for number, raw_line in enumerate(text.splitlines(), start=1):
-        line = raw_line.strip()
+    for number, line in enumerate(lines, start=1):
+        if line in SECTION_HEADINGS and _follows_header(lines, number - 2):
+            page_title = previous_line
 
         if line.startswith(PAGE_START):
+            page_title = ""
             has_prior_year = False
         elif line == PRIOR_YEAR_HEADER:
             has_prior_year = True
@@ -87,14 +95,21 @@ def parse_line_items(text: str) -> ParsedBudget:
                 problems.append(f"Line {number}: cannot read the row {line!r}")
                 continue
             gl_number, description, *amounts = match.groups()
-            fund_name = _fund_name(gl_number[:4])
+            fund_code = gl_number[:4]
+            fund_name = _fund_name(fund_code) or unlisted_funds.get(fund_code)
             if fund_name is None:
-                problems.append(f"Line {number}: unknown fund code in {gl_number}")
-                continue
+                fund_name = unlisted_funds[fund_code] = (
+                    page_title or f"Fund {fund_code}"
+                )
+                logfire.warning(
+                    "unknown fund code {fund_code}, named {fund_name}",
+                    fund_code=fund_code,
+                    fund_name=fund_name,
+                )
             department.rows.append(
                 BudgetLineItemRecord(
                     gl_number=gl_number,
-                    fund_code=gl_number[:4],
+                    fund_code=fund_code,
                     fund_name=fund_name,
                     department=department.heading,
                     description=description,
@@ -157,6 +172,15 @@ def _check_total(
                 f"{expected}, difference {parsed - expected}"
             )
     return problems
+
+
+def _follows_header(lines: list[str], index: int) -> bool:
+    """Whether the line at `index` is a page title, right under the column header."""
+    return (
+        index > 0
+        and lines[index - 1] == LAST_HEADER_LINE
+        and lines[index] not in SECTION_HEADINGS
+    )
 
 
 def _fund_name(code: str) -> str | None:

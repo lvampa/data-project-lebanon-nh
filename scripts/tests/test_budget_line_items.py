@@ -159,11 +159,22 @@ def test_text_with_no_rows_fails_the_parse():
         parse_line_items(PAGE_HEADER)
 
 
-def test_an_unknown_fund_code_fails_the_parse():
-    text = REPORT.replace("1100-4140", "9999-4140")
+@pytest.mark.parametrize(
+    ("report", "fund_name"),
+    [
+        (REPORT, "CITY CLERK"),
+        (REPORT.replace("CITY CLERK\nAppropriations", "Appropriations"), "Fund 9999"),
+        (ELECTIONS, "Fund 9999"),
+    ],
+    ids=["page title", "page with no title", "no page header"],
+)
+def test_an_unknown_fund_is_named_and_logged(report, fund_name, capfire):
+    parsed = parse_line_items(report.replace("1100-4140", "9999-4140"))
 
-    with pytest.raises(BudgetParseError, match="9999"):
-        parse_line_items(text)
+    assert [item.fund_name for item in parsed.line_items] == [fund_name] * 2
+    [warning] = capfire.exporter.exported_spans_as_dict()
+    assert warning["attributes"]["fund_code"] == "9999"
+    assert warning["attributes"]["fund_name"] == fund_name
 
 
 def test_capital_page_rows_are_counted_but_not_line_items():

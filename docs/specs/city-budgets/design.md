@@ -51,7 +51,7 @@ lebanonnh.gov index page
 - `budget_capital_projects`: unique on `(fiscal_year, gl_number)`, with project name, fund and two amounts.
 - GL numbers look like `FFFF-GGGG-SSSS-TTTT-CCCC`, sometimes with a sixth group; the first four digits are the fund code (1100 General Fund, 2108 Solid Waste, 2110 Water, 2115 Wastewater, 2120 Airport, 1455 to 1477 capital and airport projects, 2147 Properties Revolving Fund, 2200 Downtown Lebanon, 2210 Airport Technology Park).
   The text gives no name for funds 2135 and 2142, so they are stored by number.
-  An unknown fund code fails the parse.
+  A fund code not listed here is named from its page title, or by number when the page has none, and logs a warning.
 - Department totals come from a `GROUP BY` query, not a table.
 
 ## Failure handling

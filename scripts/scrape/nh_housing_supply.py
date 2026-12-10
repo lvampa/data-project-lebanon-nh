@@ -27,7 +27,7 @@ from mongo.archive import ArchivedResponse, RawArchive, archive_collection
 from mongo.client import get_db
 from postgres import open_session, utc_now
 from postgres.models.housing_supply import HousingSupply
-from sqlalchemy import delete
+from sqlalchemy import delete, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -205,9 +205,22 @@ def _require_groups(columns: list[Column]) -> None:
         raise HousingHeaderError(f"missing header groups: {missing}")
 
 
+@dataclass(frozen=True)
+class ParsedFile:
+    records: list[HousingSupplyRecord]
+    # The (year, measure) pairs the file has a column for, even where a cell is blank.
+    covered: frozenset[tuple[int, str]]
+    # The municipalities the file lists, by cousub.
+    towns: frozenset[str]
+
+
 def parse_csv(
     text: str, source_url: str, scraped_at: datetime
 ) -> list[HousingSupplyRecord]:
+    return read_file(text, source_url, scraped_at).records
+
+
+def read_file(text: str, source_url: str, scraped_at: datetime) -> ParsedFile:
     rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
     if len(rows) < 3:
         raise HousingHeaderError("the file has no header rows or no data")
@@ -242,7 +255,8 @@ def parse_csv(
                     scraped_at=scraped_at,
                 )
             )
-    return records
+    covered = frozenset((column.year, column.measure) for column in columns)
+    return ParsedFile(records, covered, frozenset(seen_towns))
 
 
 def save(session: Session, records: list[HousingSupplyRecord]) -> None:
@@ -265,15 +279,21 @@ def save(session: Session, records: list[HousingSupplyRecord]) -> None:
         )
 
 
-def drop_stale(session: Session, scraped_at: datetime) -> int:
+def drop_stale(session: Session, scraped_at: datetime, file: ParsedFile) -> int:
     """Delete the rows the file just saved did not produce, and return how many.
 
-    Every saved row carries this run's time, so a figure a later file leaves out is any row
-    with another time. The table holds this one source, so nothing else is touched.
+    Only a row for a year and measure the file still has, and for a town it still lists, can
+    go. Every saved row carries this run's time, so a figure the file leaves out, such as a
+    blanked cell, is a row in that scope with another time. Years the file no longer has,
+    and towns it no longer lists, keep their rows, since the project keeps what it has read.
     """
     removed = session.execute(
         delete(HousingSupply)
-        .where(HousingSupply.scraped_at != scraped_at)
+        .where(
+            HousingSupply.scraped_at != scraped_at,
+            tuple_(HousingSupply.year, HousingSupply.measure).in_(file.covered),
+            HousingSupply.cousub.in_(file.towns),
+        )
         .returning(HousingSupply.cousub)
     )
     return len(removed.all())
@@ -309,13 +329,14 @@ def run(client: httpx.Client | None = None, archive: RawArchive | None = None) -
         response.raise_for_status()
     _archive(archive, ARCHIVE_SOURCE, csv_url, response)
     archive.flush()
-    records = parse_csv(response.content.decode("utf-8-sig"), csv_url, scraped_at)
+    parsed = read_file(response.content.decode("utf-8-sig"), csv_url, scraped_at)
+    records = parsed.records
     if not records:
         raise HousingHeaderError("the file has no figures")
     with open_session() as session:
         with logfire.span("save housing supply", rows=len(records)):
             save(session, records)
-            dropped = drop_stale(session, scraped_at)
+            dropped = drop_stale(session, scraped_at, parsed)
         session.commit()
     logfire.info("housing supply saved", rows=len(records), dropped=dropped)
     return len(records)

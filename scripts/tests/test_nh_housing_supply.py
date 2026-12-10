@@ -12,9 +12,11 @@ from sqlalchemy import func, select
 from scripts.scrape import nh_housing_supply
 from scripts.scrape.nh_housing_supply import (
     HousingHeaderError,
+    ParsedFile,
     drop_stale,
     find_csv_url,
     parse_csv,
+    read_file,
     run,
     save,
 )
@@ -201,63 +203,132 @@ def test_saving_twice_changes_nothing_and_a_revision_replaces_the_value(db_sessi
     assert stored == 9999
 
 
-def test_a_figure_a_later_file_drops_is_deleted_with_the_ones_it_keeps(db_session):
-    first = parse_csv(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT)
-    save(db_session, first)
-    later = datetime(2027, 1, 15, 6, 0, 0)
-    kept = [
-        r.model_copy(update={"scraped_at": later})
-        for r in first
-        if not (r.town == "Alton" and r.year == 2020 and r.structure == "total")
-    ]
+LATER = datetime(2027, 1, 15, 6, 0, 0)
 
-    save(db_session, kept)
-    dropped = drop_stale(db_session, later)
 
-    assert dropped == len(first) - len(kept)
-    assert db_session.scalar(select(func.count()).select_from(HousingSupply)) == len(
-        kept
+def stored_count(db_session, *conditions) -> int:
+    return db_session.scalar(
+        select(func.count()).select_from(HousingSupply).where(*conditions)
     )
-    assert not db_session.scalar(
-        select(func.count()).where(
+
+
+def test_the_file_covers_the_years_and_measures_it_has_columns_for():
+    parsed = read_file(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT)
+
+    assert {(2020, "units"), (2025, "units"), (2024, "permits")} <= parsed.covered
+    assert (2025, "permits") not in parsed.covered
+    assert (2019, "units_acs") in parsed.covered
+    assert "Lebanon" in {r.town for r in parsed.records}
+    # A blank cell still leaves its column covered.
+    blank = with_header(lambda rows: rows[2].__setitem__(26, ""))
+    assert read_file(blank, KNOWN_CSV_URL, SCRAPED_AT).covered == parsed.covered
+
+
+def test_a_blanked_cell_in_a_later_file_deletes_only_that_figure(db_session):
+    save(db_session, parse_csv(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT))
+    total = stored_count(db_session)
+    blanked = with_header(lambda rows: rows[2].__setitem__(26, ""))
+    later = read_file(blanked, KNOWN_CSV_URL, LATER)
+
+    save(db_session, later.records)
+    dropped = drop_stale(db_session, LATER, later)
+
+    assert dropped == 1
+    assert stored_count(db_session) == total - 1
+    assert (
+        stored_count(
+            db_session,
             HousingSupply.town == "Alton",
             HousingSupply.year == 2020,
+            HousingSupply.measure == "units",
             HousingSupply.structure == "total",
         )
+        == 0
     )
 
 
-def test_a_run_replaces_the_old_figures_with_the_new_files(db_session, monkeypatch):
+def test_a_later_file_without_an_earlier_year_leaves_that_year_alone(db_session):
+    first = read_file(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT)
+    save(db_session, first.records)
+    from_2021 = frozenset(pair for pair in first.covered if pair[0] >= 2021)
+    kept = [
+        r.model_copy(update={"scraped_at": LATER})
+        for r in first.records
+        if r.year >= 2021
+    ]
+    later = ParsedFile(kept, from_2021, first.towns)
+
+    save(db_session, kept)
+    dropped = drop_stale(db_session, LATER, later)
+
+    assert dropped == 0
+    assert stored_count(db_session) == len(first.records)
+    assert stored_count(db_session, HousingSupply.year == 2020) > 0
+    assert stored_count(db_session, HousingSupply.measure == "units_acs") > 0
+
+
+def test_a_town_the_later_file_no_longer_lists_keeps_its_rows(db_session):
+    first = read_file(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT)
+    save(db_session, first.records)
+    others = [
+        r.model_copy(update={"scraped_at": LATER})
+        for r in first.records
+        if r.town != "Alton"
+    ]
+    later = ParsedFile(others, first.covered, first.towns - {"01060"})
+
+    save(db_session, others)
+    dropped = drop_stale(db_session, LATER, later)
+
+    assert dropped == 0
+    assert stored_count(db_session, HousingSupply.town == "Alton") > 0
+
+
+def test_a_run_replaces_the_old_figures_with_the_new_files(db_session):
     run(housing_server(), MagicMock())
-    db_session.add(
-        HousingSupply(
-            cousub="99999",
-            town="Gone",
+    lebanon = db_session.scalars(
+        select(HousingSupply).where(HousingSupply.town == "Lebanon").limit(1)
+    ).one()
+
+    def stale(cousub: str, town: str) -> HousingSupply:
+        return HousingSupply(
+            cousub=cousub,
+            town=town,
             county="x",
             region="1",
             region_name="x",
             year=2020,
             measure="units",
-            structure="total",
+            structure="detached_1",
             value=1,
             source_url="old",
             scraped_at=datetime(2020, 1, 1),
         )
-    )
+
+    db_session.add_all([stale(lebanon.cousub, "Lebanon"), stale("99999", "Gone")])
     db_session.flush()
 
     run(housing_server(), MagicMock())
 
-    towns = set(db_session.scalars(select(HousingSupply.town)))
-    assert "Gone" not in towns
-    assert "Lebanon" in towns
+    # The file has Lebanon's 2020 units column, so its old figure goes. It does not list
+    # "Gone", so that town's old rows stay.
+    assert (
+        stored_count(
+            db_session,
+            HousingSupply.town == "Lebanon",
+            HousingSupply.structure == "detached_1",
+            HousingSupply.measure == "units",
+        )
+        == 0
+    )
+    assert stored_count(db_session, HousingSupply.town == "Gone") == 1
 
 
 def test_a_failed_run_leaves_the_stored_figures_as_they_were(db_session, monkeypatch):
     run(housing_server(), MagicMock())
     before = db_session.scalar(select(func.count()).select_from(HousingSupply))
 
-    def drop_fails(session, scraped_at):
+    def drop_fails(*_args):
         raise nh_housing_supply.SQLAlchemyError("boom")
 
     monkeypatch.setattr(nh_housing_supply, "drop_stale", drop_fails)

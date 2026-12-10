@@ -78,7 +78,9 @@ Columns are mapped by group and row 1 label, never by position, because the layo
 - `mf` from 2024 is the file's own multifamily subtotal.
   It is not additive with the columns it overlaps, so a reader must not add it to them.
 
-Values are upserted, and in the same transaction the rows this file did not produce are deleted, so a revision replaces a figure and a figure a later file drops goes too.
+Values are upserted, and in the same transaction the rows this file did not produce are deleted, so a revision replaces a figure and a figure a later file blanks goes too.
+The delete is scoped to the `(year, measure)` pairs the file has columns for, and to the municipalities it lists.
+A year the file no longer carries, such as 2020 once the file starts at 2021, keeps its rows, and so does a municipality the file no longer lists, because the project keeps what it has read.
 A file with no figures raises before anything is deleted, and a failed run leaves the table as it was.
 All rows share one table because the file is small, about 20,000 rows, and a municipality's name is a few bytes.
 

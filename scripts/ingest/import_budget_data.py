@@ -1,12 +1,13 @@
 """
-Import structured budget data from scripts/data/budget_data.json
+Import capital projects from scripts/data/budget_data.json
 (produced by a Claude Code agent) into Postgres.
 
 Run from repo root:
     uv run python scripts/ingest/import_budget_data.py
 
 Input: scripts/data/budget_data.json
-Format: array of year objects, each with 'line_items' and 'capital_projects' arrays
+Format: array of year objects, each with a 'capital_projects' array. Line items come
+from `budget-line-items`, and a file that carries them is rejected.
 Idempotent — uses ON CONFLICT DO UPDATE.
 """
 
@@ -101,15 +102,13 @@ def main() -> None:
         for year in years:
             fiscal_year = year.fiscal_year
             with logfire.span("import budget year", fiscal_year=fiscal_year):
-                n_items = upsert_line_items(session, fiscal_year, year.line_items)
                 n_projects = upsert_capital_projects(
                     session, fiscal_year, year.capital_projects
                 )
                 session.commit()
                 logfire.info(
-                    "imported {year}: {items} line items, {projects} capital projects",
+                    "imported {year}: {projects} capital projects",
                     year=fiscal_year,
-                    items=n_items,
                     projects=n_projects,
                 )
 

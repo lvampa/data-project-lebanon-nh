@@ -56,22 +56,23 @@ def test_capital_project_requires_project_name():
         BudgetCapitalProjectRecord.model_validate(project)
 
 
-def test_year_accepts_nested_items():
+def test_year_accepts_capital_projects():
     year = BudgetYearRecord.model_validate(
-        {
-            "fiscal_year": 2026,
-            "line_items": [LINE_ITEM],
-            "capital_projects": [CAPITAL_PROJECT],
-        }
+        {"fiscal_year": 2026, "capital_projects": [CAPITAL_PROJECT]}
     )
-    assert year.line_items[0].department == "City Clerk"
     assert year.capital_projects[0].fund_code == "1455"
 
 
-def test_year_defaults_to_no_items():
+def test_year_defaults_to_no_projects():
     year = BudgetYearRecord.model_validate({"fiscal_year": 2026})
-    assert year.line_items == []
     assert year.capital_projects == []
+
+
+def test_year_rejects_line_items():
+    with pytest.raises(ValidationError, match="budget-line-items"):
+        BudgetYearRecord.model_validate(
+            {"fiscal_year": 2026, "line_items": [LINE_ITEM]}
+        )
 
 
 def test_year_rejects_string_fiscal_year():

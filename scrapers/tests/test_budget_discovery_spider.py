@@ -5,7 +5,7 @@ from spiders.budget_discovery import INDEX_URL, BudgetDiscoverySpider
 
 INDEX_HTML = b"""
 <html><body>
-<div id="main-content">
+<div id="moduleContent">
   <a href="/1924/2026-Approved-City-Budget">2026 Approved City Budget</a>
   <a href="/1800/2025-Approved-City-Budget">2025 Approved City Budget</a>
   <a href="/852/Approved-City-Budgets">Back</a>

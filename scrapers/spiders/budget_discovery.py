@@ -45,9 +45,7 @@ class BudgetDiscoverySpider(scrapy.Spider):
 
     def parse_index(self, response: Response, **kwargs: Any) -> Iterator[Request]:
         """Index page — follow links to individual year budget pages."""
-        links = response.css(
-            "#main-content a[href*='Budget'], .field-items a[href*='Budget']"
-        )
+        links = response.css("#moduleContent a[href*='Budget']")
         logfire.info("budget index", links=len(links))
         seen = set()
         for link in links:

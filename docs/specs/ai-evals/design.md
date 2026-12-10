@@ -1,8 +1,8 @@
 # AI evals: design
 
-**Status:** Draft
+**Status:** In progress
 **Created:** 2026-12-07
-**Updated:** 2026-12-07
+**Updated:** 2026-12-08
 
 ## What it is
 
@@ -12,7 +12,8 @@ A suite is one AI step: its cases, and the prompt, schema and check that product
 CI checks, for free, that each gated suite's current prompt and default model match a recorded pass.
 `uv run ai-eval-cases` builds the normalization cases from decisions a person already made and from templates, so no one labels a case by hand.
 
-Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`), and `normalize-incident-type`, `normalize-location` and `normalize-place-match` on placeholder cases.
+Suites in this version: `ballot-questions` (moved from `ingest/ballot_eval.py`), `normalize-location` on template cases, and `normalize-incident-type` and `normalize-place-match` on placeholder cases.
+`ballot-questions` and `normalize-location` are gated.
 
 Vision lines served: "versioned prompts, evals against a labeled set that every prompt or model change must pass", "measured by evals and corrected by a person's decision", "Until the project can pay for API calls, AI runs on the maintainer's own plan" and "Real resident strings never go into the repo".
 Lines it strains:
@@ -76,9 +77,12 @@ A location case looks like this, with placeholders only:
 
 ```json
 {"name": "template-1", "streets": ["Example St"], "known_places": ["Example Market"],
- "items": [{"raw": "J DOE RESIDENCE, PLACEHOLDER RD", "kind": "place",
-            "accept": ["J Doe Residence"], "names_person": true, "name_names_person": true}]}
+ "items": [{"raw": "J DOE RESIDENCE, PLACEHOLDER RD", "names_person": true,
+            "accept": [{"address": "J Doe Residence", "kind": "place", "name_names_person": true},
+                       {"address": "Placeholder Rd", "kind": "address", "name_names_person": false}]}]}
 ```
+
+The clean-name flag is scored against the model's own clean name, because production stores it against that name.
 
 ## Key decisions
 
@@ -109,7 +113,7 @@ A location case looks like this, with placeholders only:
   A CI test recomputes the fingerprint with the default model and fails when it differs, at no cost.
   The fingerprint covers each case's prompt, schema and labels, the pass rule and the model, so a wording change without a version bump, an edited label, or a lowered bar still trips it.
   The default model becomes a full ID, `claude-haiku-5-5`, instead of the `haiku` alias, which could move to a new model with no change in the repo.
-  The pin changes the model the normalize, geocode and ballot jobs use, so it lands with the first real eval run that confirms it.
+  The pin changes the model the normalize, geocode and ballot jobs use, so it merges only with the first real eval run that confirms it, and the gate test fails until that pass is recorded.
   Known gaps: the fingerprint does not cover the check or evaluator code, which the unit tests cover instead; a model set by `NORMALIZE_AI_MODEL` runs unevaluated; and a new production street list does not trip the location gate, since each case carries its own.
   Rejected: a convention only, which is the rule today and is not enforced; and a pre-push hook, which can be skipped and would need the model.
 - **Cases stay plain JSON in `scripts/evals/cases/<suite>/`.**
@@ -148,8 +152,16 @@ The allowlist, `cases/normalize/allowlist.json`, holds only snapshot feature nam
 **One check, failing closed.**
 `check_cases` runs in CI and refuses a committed location or place-match case when any string in it, other than a candidate's `ref`, holds a word that is not a generic word, a placeholder, or inside a whole allowlisted name.
 Numbers in text must be placeholders, except a candidate's OSM house number.
-Case names are `template-<n>` or `pin-<n>`.
-So a word from the police log reaches the repo only as part of a public map name, and this is safe without a person reading each case.
+Case names are `template-<n>` or `pin-<n>`, and a field the case shapes do not have is refused.
+Incident type cases from decisions are named `human-<n>`, which is how the gate minimum counts them.
+So a word from the police log reaches a location or place-match case only as part of a public map name, and this is safe without a person reading each case.
+
+**Incident type codes** are log text too, and some are typed by hand.
+`export` and `check` refuse a code with a digit or a word about a person, matched as a whole word.
+The single letters "m" and "f" count as such words, so a motor vehicle code written "M/V" is refused too; that is a known cost of failing closed.
+A code that names someone with neither gets through, so the operator's read of the diff still matters for these.
+An incident type case's names in use are the names a person decided for the codes in it, so its answers are on the list the model sees.
+Production's list comes from other codes, so the eval is easier than the job. Leaving each answer out would empty the list, since one batch holds every decision today.
 
 **Gate minimums.**
 A suite may be gated only when its committed cases meet these, and a test enforces it:
@@ -163,13 +175,15 @@ A suite may be gated only when its committed cases meet these, and a test enforc
 **Too thin today.**
 The dev database has 0 `human` incident type rows, 4 `human` spellings (none naming a person), no flag a person set to true, and 31 researched pins.
 So decisions people already made cannot gate any normalization suite yet:
-- Incident types cannot be gated until about 30 type decisions accumulate from normal admin review. The suite exists, stays ungated until then, and gets no templates (decided 2026-12-07).
+- Incident types and place match stay ungated until enough real cases exist.
+- Incident types need about 30 type decisions from normal admin review, and get no templates (decided 2026-12-07).
 - Location gates on templates alone.
-- Place match has at most 31 pins, fewer after the filters, plus templates.
+- Place match has 2 real pins and 15 templates of the 20 cases it needs. No templates are added to make up the number.
+  Most researched pins are for places whose log name is not on the map.
   The filters keep pins whose log name is already a whole map name, so real cases lean easy; abbreviations and misspellings come from templates. This is a known gap in the place-match gate.
 
 ## Testing
 
-Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring ported from `test_ballot_eval.py`, the normalization evaluators on placeholder cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
+Unit tests run in CI with `FakeBackend`: the harness on a tiny suite, the ballot scoring, the normalization evaluators on the committed cases, the word check on made-up and committed cases, the pin labels, and the fingerprint gate.
 Real-model runs are by hand: `uv run ai-eval <suite>`.
 A real run costs `runs` calls per case on the operator's plan, so 9 for the ballot suite today.

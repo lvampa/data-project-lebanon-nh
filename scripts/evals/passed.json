@@ -1,1 +1,23 @@
-{}
+{
+  "ballot-questions": {
+    "fingerprint": "1dcae3115723a23d84067ed2a47ff40fb0e9e7a9bc0d86ba5802c5674483b252",
+    "model": "claude-haiku-5-5",
+    "needed": 2,
+    "passed_on": "2026-12-07",
+    "prompt_version": "ballot-questions-1",
+    "runs": 3,
+    "strict": []
+  },
+  "normalize-location": {
+    "fingerprint": "59502488984d2baf45faae2a886c091afccf7d7b788fd423afb446b59c7809fb",
+    "model": "claude-haiku-5-5",
+    "needed": 2,
+    "passed_on": "2026-12-09",
+    "prompt_version": "location-4",
+    "runs": 3,
+    "strict": [
+      "name_names_person",
+      "names_person"
+    ]
+  }
+}

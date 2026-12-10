@@ -3,13 +3,14 @@
 Run from the repo root, with Postgres and MongoDB up and `claude` logged in:
 
     uv run ballot-questions [--year 2026] [--redo]
-    uv run ballot-questions --eval
 
 One AI call reads one ballot document and returns its questions, each with the ballot's
 own wording, a plain title and a two-sentence summary. Rules settle what they can: the
 share needed to pass and the board's recommendation are read from the wording by code.
 Everything the AI returns is checked against the page text, and what does not match is
 dropped. The wording itself must be a substring of the ballot's text.
+
+A prompt change must pass `uv run ai-eval ballot-questions` before it is used.
 """
 
 import argparse
@@ -512,8 +513,6 @@ def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) ->
     except AiBackendUnavailable as exc:
         print(f"Cannot run: {exc}", file=sys.stderr)
         return 1
-    if args.eval:
-        return _eval(backend)
     with advisory_lock(get_engine(), NORMALIZE) as acquired:
         if not acquired:
             print(
@@ -533,18 +532,6 @@ def main(argv: Sequence[str] | None = None, backend_factory=backend_from_env) ->
     return 1 if result.stopped or result.failed else 0
 
 
-def _eval(backend: AiBackend) -> int:
-    from scripts.ingest import ballot_eval
-
-    try:
-        scores = ballot_eval.run_eval(backend)
-    except (AiCallFailed, AiBackendUnavailable) as exc:
-        print(f"Eval stopped: {exc}", file=sys.stderr)
-        return 1
-    print(ballot_eval.report(scores))
-    return 0 if all(score.passed for score in scores) else 1
-
-
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ballot-questions",
@@ -552,11 +539,6 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--year", type=int, action="append", default=[])
-    parser.add_argument(
-        "--eval",
-        action="store_true",
-        help="Score the prompt on the labeled ballots instead of reading the database.",
-    )
     parser.add_argument(
         "--redo",
         action="store_true",

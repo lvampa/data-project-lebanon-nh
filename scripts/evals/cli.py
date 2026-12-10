@@ -13,19 +13,32 @@ checks the default model. Exits 0 when every case passed, and 1 otherwise.
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from bootstrap import bootstrap
 
 from scripts.evals.ballot_questions import BALLOT_SUITE
-from scripts.evals.harness import PASSED_FILE, Suite
+from scripts.evals.harness import (
+    PASSED_FILE,
+    Suite,
+    SuiteResult,
+    record_pass,
+    render,
+    run_suite,
+)
 from scripts.evals.normalize import (
     INCIDENT_TYPE_SUITE,
     LOCATION_SUITE,
     PLACE_MATCH_SUITE,
 )
-from scripts.normalize.backends import AiBackend, backend_from_env
+from scripts.normalize.backends import (
+    DEFAULT_MODEL,
+    AiBackend,
+    AiBackendUnavailable,
+    backend_from_env,
+)
 
 SUITES: dict[str, Suite[Any, Any, Any]] = {
     suite.name: suite
@@ -49,12 +62,30 @@ def main(
     "Eval stopped" and records nothing.
     """
     bootstrap("ai-eval")
-    # The harness lands in the implementation PR; see docs/specs/ai-evals/tasks.md.
-    print(
-        "ai-eval is not implemented yet. Use `uv run ballot-questions --eval` for now.",
-        file=sys.stderr,
-    )
-    return 1
+    suite = SUITES[_parse_args(argv).suite]
+    try:
+        backend = backend_factory()
+        backend.check_ready()
+    except AiBackendUnavailable as exc:
+        print(f"Cannot run: {exc}", file=sys.stderr)
+        return 1
+    try:
+        result = run_suite(suite, backend)
+    except AiBackendUnavailable as exc:
+        print(f"Eval stopped: {exc}", file=sys.stderr)
+        return 1
+    print(render(result))
+    if result.passed and suite.gated:
+        _record(result, passed_file)
+    return 0 if result.passed else 1
+
+
+def _record(result: SuiteResult, passed_file: Path) -> None:
+    if result.model != DEFAULT_MODEL:
+        print(f"Pass not recorded: not the default model, {DEFAULT_MODEL}.")
+        return
+    record_pass(result, date.today(), passed_file)
+    print(f"Pass recorded in {passed_file.name}. Commit it with your change.")
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:

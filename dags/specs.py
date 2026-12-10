@@ -161,6 +161,24 @@ SPECS = [
         tags=("elections",),
     ),
     DagSpec(
+        dag_id="nh_housing_supply",
+        # OPD posts the new file in January, at a new link, and can post it late. Monthly, so a
+        # late file waits a month and not a year. Reading again is harmless.
+        schedule="0 6 15 * *",  # 6am on the 15th
+        command="python -m scripts.scrape.nh_housing_supply",
+        timeout=timedelta(minutes=30),
+        tags=("housing",),
+    ),
+    DagSpec(
+        dag_id="census_permits",
+        # The Census adds a monthly file about mid-month, and the annual file in spring.
+        # About 20 small files, and an upsert is safe to repeat.
+        schedule="0 6 20 * *",  # 6am on the 20th
+        command="python -m scripts.scrape.census_permits",
+        timeout=timedelta(minutes=45),
+        tags=("housing",),
+    ),
+    DagSpec(
         dag_id="clerk_results",
         # Elections are on Tuesdays, and the clerk posts results that night.
         schedule="0 7 * * 3",  # 7am every Wednesday

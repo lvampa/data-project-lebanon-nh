@@ -2,6 +2,7 @@ from .ballot import BallotDocument, BallotQuestion
 from .budget_capital_project import BudgetCapitalProject
 from .budget_document import BudgetDocument
 from .budget_line_item import BudgetLineItem
+from .building_permit import BuildingPermit
 from .city_staff import CityStaff
 from .crawl_run import CrawlRun
 from .election import (
@@ -11,6 +12,7 @@ from .election import (
     ElectionSheet,
     ElectionTurnout,
 )
+from .housing_supply import HousingSupply
 from .incident_type_category import IncidentTypeCategory
 from .llc import Llc
 from .location import Location, LocationSpelling
@@ -29,6 +31,7 @@ __all__ = [
     "BudgetCapitalProject",
     "BudgetDocument",
     "BudgetLineItem",
+    "BuildingPermit",
     "CityStaff",
     "CrawlRun",
     "Election",
@@ -36,6 +39,7 @@ __all__ = [
     "ElectionResult",
     "ElectionSheet",
     "ElectionTurnout",
+    "HousingSupply",
     "IncidentTypeCategory",
     "Llc",
     "Location",

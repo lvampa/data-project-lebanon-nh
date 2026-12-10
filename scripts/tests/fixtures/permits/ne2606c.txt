@@ -1,0 +1,4 @@
+Survey,State,6-Digit,County,Census Place,FIPS Place,FIPS MCD,Pop,CSA,CBSA,Footnote,Central,Zip,Region,Division,Source,Place,,1-unit,,,2-units,,,3-4 units,,,5+ units
+Date,Code,ID,Code,Code,Code,Code,  ,Code,Code,Code,City,Code,Code,Code,Code,Name,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value,Bldgs,Units,Value
+ 
+202606,33,497000,009,0640,41300 ,41300 ,13808 ,999,30150, ,2,037661381  ,1,1,5,Lebanon,3,3,722724,0,0,0,0,0,0,1,17,3067616

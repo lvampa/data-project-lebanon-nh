@@ -24,7 +24,8 @@ def _classify_document_type(link_text: str) -> str | None:
 
 
 def _extract_fiscal_year(url: str) -> int | None:
-    match = re.search(r"/(20\d{2})[/-]", url)
+    # The year is in the slug after the page id. Page ids reach 2000-2099 too.
+    match = re.search(r"/\d+/(20\d{2})-", url)
     return int(match.group(1)) if match else None
 
 
@@ -44,16 +45,13 @@ class BudgetDiscoverySpider(scrapy.Spider):
         yield Request(INDEX_URL, callback=self.parse_index)
 
     def parse_index(self, response: Response, **kwargs: Any) -> Iterator[Request]:
-        """Index page — follow links to individual year budget pages."""
         links = response.css("#moduleContent a[href*='Budget']")
         logfire.info("budget index", links=len(links))
         seen = set()
         for link in links:
             href = link.attrib.get("href", "")
-            if not href or href in seen:
-                continue
-            # Skip the index page itself
-            if "/852/" in href:
+            # Only year pages. This skips the index itself and the general budget page.
+            if href in seen or _extract_fiscal_year(href) is None:
                 continue
             seen.add(href)
             yield response.follow(href, callback=self.parse_year_page)
@@ -61,7 +59,6 @@ class BudgetDiscoverySpider(scrapy.Spider):
     def parse_year_page(
         self, response: Response, **kwargs: Any
     ) -> Iterator[BudgetDocumentItem]:
-        """Year sub-page — extract PDF download links."""
         now = utc_now()
         fiscal_year = _extract_fiscal_year(response.url)
         if not fiscal_year:

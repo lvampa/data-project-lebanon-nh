@@ -88,20 +88,33 @@ def parse_line_items(text: str) -> ParsedBudget:
 
         if GL_START.match(line):
             gl_rows += 1
+            match = LINE_ITEM.fullmatch(line)
             if not has_prior_year:
-                capital_rows += 1
+                # Capital rows have one or two amounts. Three means a line items
+                # page whose header was not recognized.
+                if match is None:
+                    capital_rows += 1
+                else:
+                    problems.append(
+                        f"Line {number}: three amounts on a page with no "
+                        f"{PRIOR_YEAR_HEADER!r} header: {line!r}"
+                    )
                 continue
             department = department or _Department(heading=previous_line)
-            match = LINE_ITEM.fullmatch(line)
             if match is None:
                 problems.append(f"Line {number}: cannot read the row {line!r}")
                 continue
             gl_number, description, *amounts = match.groups()
+            if not department.heading:
+                problems.append(
+                    f"Line {number}: no department heading above {gl_number}"
+                )
+                continue
             fund_code = gl_number[:4]
             fund_name = _fund_name(fund_code) or unlisted_funds.get(fund_code)
             if fund_name is None:
-                fund_name = unlisted_funds[fund_code] = (
-                    page_title or f"Fund {fund_code}"
+                fund_name = unlisted_funds[fund_code] = _unlisted_fund_name(
+                    fund_code, page_title
                 )
                 logfire.warning(
                     "unknown fund code {fund_code}, named {fund_name}",
@@ -200,6 +213,13 @@ def _fund_name(code: str) -> str | None:
     if int(code) in CAPITAL_FUND_CODES:
         return "Capital and Airport Projects"
     return FUND_NAMES.get(code)
+
+
+def _unlisted_fund_name(code: str, page_title: str) -> str:
+    # Most page titles name a department, such as the city clerk's report.
+    if page_title.endswith(" FUND"):
+        return page_title
+    return f"Fund {code}"
 
 
 def _amount(printed: str) -> Decimal:

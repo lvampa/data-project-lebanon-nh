@@ -41,7 +41,8 @@ lebanonnh.gov index page
   Any mismatch fails the year before anything is written, and so does a column header for a different year than the one asked for.
   A run upserts the year and deletes its rows that are no longer in the file, in one transaction.
   The capital projects page has only two amount columns and no department totals, so its rows are counted and left to the agent.
-  An account printed in two reports is stored once, and fails the year if the two prints differ.
+  A row with three amounts on a page without the prior year header also fails the year, because skipping a row of zeros would not change any total.
+  An account printed in two reports is stored once, and fails the year if the two prints differ in any field, the department included.
 - **Extraction agent:** it reads the `.txt` files and writes one JSON array, one object per fiscal year, with `capital_projects`.
 - **Import:** the script strips an optional Markdown fence, checks that each year entry has an integer `fiscal_year`, and upserts capital projects one year at a time.
   It rejects a file that carries `line_items`, so an old agent prompt cannot overwrite parsed rows.
@@ -53,7 +54,7 @@ lebanonnh.gov index page
 - `budget_capital_projects`: unique on `(fiscal_year, gl_number)`, with project name, fund and two amounts.
 - GL numbers look like `FFFF-GGGG-SSSS-TTTT-CCCC`, sometimes with a sixth group; the first four digits are the fund code (1100 General Fund, 2108 Solid Waste, 2110 Water, 2115 Wastewater, 2120 Airport, 1455 to 1477 capital and airport projects, 2147 Properties Revolving Fund, 2200 Downtown Lebanon, 2210 Airport Technology Park).
   The text gives no name for funds 2135 and 2142, so they are stored by number.
-  A fund code not listed here is named from its page title, or by number when the page has none, and logs a warning.
+  A fund code not listed here logs a warning and is named by number, or by its page title when that title ends in "FUND".
 - Department totals come from a `GROUP BY` query, not a table.
 
 ## Failure handling

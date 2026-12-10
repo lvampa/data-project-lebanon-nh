@@ -140,6 +140,33 @@ def test_a_row_that_cannot_be_read_fails_the_parse(broken_row):
         parse_line_items(text)
 
 
+def test_a_zero_row_under_an_unrecognized_page_header_is_not_dropped():
+    # The totals cannot catch a skipped row that is all zeros.
+    joined_header = PAGE_HEADER.replace("2025\nAmended Budget", "2025 Amended Budget")
+    assert joined_header != PAGE_HEADER
+    zero_page = joined_header + (
+        "LIBRARY\n"
+        "1100-4550-0000-1100-0000 WAGES 0.00 0.00 0.00\n"
+        "    Total Department LIBRARY: 0.00 0.00 0.00\n"
+    )
+
+    with pytest.raises(BudgetParseError, match="1100-4550-0000-1100-0000"):
+        parse_line_items(REPORT + zero_page)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ELECTIONS.replace("ELECTIONS\n", "ELECTIONS\n\n"),
+        ELECTIONS.removeprefix("ELECTIONS\n"),
+    ],
+    ids=["blank line above", "row on the first line"],
+)
+def test_a_row_with_no_department_heading_fails_the_parse(text):
+    with pytest.raises(BudgetParseError, match="no department heading"):
+        parse_line_items(text)
+
+
 def test_rows_with_no_total_row_fail_the_parse():
     text = "ELECTIONS\n1100-4140-0030-1200-0000 WAGES 1.00 1.00 1.00 \n"
 
@@ -162,11 +189,19 @@ def test_text_with_no_rows_fails_the_parse():
 @pytest.mark.parametrize(
     ("report", "fund_name"),
     [
-        (REPORT, "CITY CLERK"),
+        (REPORT.replace("CITY CLERK\nApp", "PARKING FUND\nApp"), "PARKING FUND"),
+        (REPORT, "Fund 9999"),
+        (REPORT.replace("CITY CLERK\nApp", "INTERFUND TRANSFER\nApp"), "Fund 9999"),
         (REPORT.replace("CITY CLERK\nAppropriations", "Appropriations"), "Fund 9999"),
         (ELECTIONS, "Fund 9999"),
     ],
-    ids=["page title", "page with no title", "no page header"],
+    ids=[
+        "title names a fund",
+        "title is a department",
+        "fund only inside a word",
+        "page with no title",
+        "no page header",
+    ],
 )
 def test_an_unknown_fund_is_named_and_logged(report, fund_name, capfire):
     parsed = parse_line_items(report.replace("1100-4140", "9999-4140"))
@@ -261,6 +296,12 @@ def test_the_command_writes_nothing_unless_the_header_has_the_year_asked_for(
 
     assert stored_items(db_session) == []
     assert message in capsys.readouterr().err
+
+
+def test_the_command_says_how_to_get_a_missing_text_file(tmp_path, capsys):
+    assert main(["2026", "--file", str(tmp_path / "missing.txt")]) == 1
+
+    assert "download_budget_pdfs.py" in capsys.readouterr().err
 
 
 def test_a_rerun_drops_rows_that_are_gone_from_that_year_only(tmp_path, db_session):

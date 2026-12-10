@@ -31,11 +31,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     bootstrap("budget-line-items")
     args = _parse_args(argv)
     path = args.file or output_path(args.year, "line_items")
+    if not path.exists():
+        print(
+            f"{path} not found. Run scripts/scrape/download_budget_pdfs.py first.",
+            file=sys.stderr,
+        )
+        return 1
     try:
         parsed = parse_line_items(path.read_text(encoding="utf-8"))
         _check_header_year(parsed, args.year)
     except BudgetParseError as exc:
-        logfire.error("budget {year} did not parse", year=args.year)
+        logfire.error(
+            "budget {year} did not parse: {problems}",
+            year=args.year,
+            problems=str(exc),
+        )
         print(f"Nothing written for {args.year}.\n{exc}", file=sys.stderr)
         return 1
 

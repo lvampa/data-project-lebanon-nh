@@ -104,15 +104,31 @@ def test_a_monthly_file_has_a_month_a_source_and_no_reported_counts():
     assert (lebanon.units_1, lebanon.units_5_plus) == (3, 17)
 
 
-def test_the_listing_gives_annual_files_from_2007_and_this_years_monthly_files():
+def test_the_listing_gives_annual_files_from_2007_and_the_monthly_files_still_needed():
     files = list_files(LISTING, current_year=2026)
 
+    # 2025 has no annual file yet, so its April file stays.
     assert [(f.year, f.month) for f in files] == [
         (2007, 0),
         (2024, 0),
+        (2025, 4),
         (2026, 1),
         (2026, 6),
     ]
+
+
+def test_last_years_monthly_files_go_once_its_annual_file_is_listed():
+    december = '<a href="ne2512c.txt">x</a><a href="ne2501c.txt">x</a>'
+    waiting = list_files(december + '<a href="ne2024a.txt">x</a>', current_year=2026)
+    arrived = list_files(
+        december + '<a href="ne2025a.txt">x</a><a href="ne2601c.txt">x</a>',
+        current_year=2026,
+    )
+
+    assert [(f.year, f.month) for f in waiting] == [(2024, 0), (2025, 1), (2025, 12)]
+    assert [(f.year, f.month) for f in arrived] == [(2025, 0), (2026, 1)]
+    # Not the year before last, whose annual file is long out.
+    assert list_files('<a href="ne2412c.txt">x</a>', current_year=2026) == []
 
 
 def test_an_unrecognized_layout_is_an_error_not_a_guess():
@@ -177,7 +193,7 @@ def test_a_database_error_fails_one_file_and_the_run_goes_on(db_session, monkeyp
     saved, failed = run(permits_server(), MagicMock(), TODAY)
 
     assert len(failed) == 1
-    assert saved == 2 + 1 + 1
+    assert saved == 2 + 1 + 1 + 1
 
 
 def test_a_monthly_and_an_annual_row_for_one_place_both_stay(db_session):
@@ -213,19 +229,25 @@ def test_a_run_archives_every_original_and_saves_each_file(db_session):
     saved, failed = run(permits_server(), archive, TODAY)
 
     assert failed == []
-    # Two annual files with two places each, and two monthly files with one.
-    assert saved == 2 + 2 + 1 + 1
-    assert archive.add.call_count == 4
-    assert {call.args[0] for call in archive.add.call_args_list} == {"bps_permits"}
+    # Two annual files with two places each, and three monthly files with one.
+    assert saved == 2 + 2 + 1 + 1 + 1
+    assert archive.add.call_count == 5 + 1
+    sources = {call.args[0] for call in archive.add.call_args_list}
+    assert sources == {"bps_permits", "bps_directory"}
+    listing = next(
+        c for c in archive.add.call_args_list if c.args[0] == "bps_directory"
+    )
+    assert listing.args[1] == DIRECTORY_URL
+    assert listing.args[2].body == LISTING.encode()
     archive.flush.assert_called_once()
-    assert db_session.scalar(select(func.count()).select_from(BuildingPermit)) == 6
+    assert db_session.scalar(select(func.count()).select_from(BuildingPermit)) == 7
 
 
 def test_one_failed_file_does_not_stop_the_others(db_session):
     saved, failed = run(permits_server(fail="ne2601c.txt"), MagicMock(), TODAY)
 
     assert failed == [f"{DIRECTORY_URL}ne2601c.txt"]
-    assert saved == 2 + 2 + 1
+    assert saved == 2 + 2 + 1 + 1
 
 
 def test_main_returns_1_when_a_file_fails(monkeypatch, capsys):

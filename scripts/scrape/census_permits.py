@@ -4,7 +4,8 @@
 
 The directory at www2.census.gov/econ/bps/Place/Northeast Region/ holds annual files
 (neYYYYa.txt) and monthly files (neYYMMc.txt, the month alone). The job loads the annual
-files from 2007, and the monthly files of the current year.
+files from 2007, and the monthly files of the current year. Last year's monthly files stay in
+until that year's annual file is listed, since it comes in spring.
 
 The files are comma-separated with two header rows. Each column is named by joining its two
 header cells, and a block of 1-unit, 2-unit, 3-4 unit and 5+ unit columns takes its group
@@ -34,6 +35,7 @@ from scripts.models import BuildingPermitRecord
 
 DIRECTORY_URL = "https://www2.census.gov/econ/bps/Place/Northeast%20Region/"
 ARCHIVE_SOURCE = "bps_permits"
+LISTING_ARCHIVE_SOURCE = "bps_directory"
 TIMEOUT_SECONDS = 120
 SAVE_CHUNK_ROWS = 500
 # The first annual file with the current layout.
@@ -85,16 +87,29 @@ def _clean(text: str) -> str:
 
 
 def list_files(directory_html: str, current_year: int) -> list[PermitFile]:
-    """The annual files from FIRST_ANNUAL_YEAR, and this year's monthly files."""
+    """The annual files from FIRST_ANNUAL_YEAR, and the monthly files of this year.
+
+    Last year's monthly files stay until its annual file is listed, so December's figures
+    are not left out between the new year and spring.
+    """
     files: dict[str, PermitFile] = {}
+    monthly_files: dict[str, PermitFile] = {}
     for name in sorted(set(re.findall(r'href="(ne[0-9]+[a-z]\.txt)"', directory_html))):
         url = f"{DIRECTORY_URL}{name}"
         annual = ANNUAL_NAME.fullmatch(name)
         monthly = MONTHLY_NAME.fullmatch(name)
         if annual and int(annual.group(1)) >= FIRST_ANNUAL_YEAR:
             files[name] = PermitFile(url, int(annual.group(1)), 0)
-        elif monthly and 2000 + int(monthly.group(1)) == current_year:
-            files[name] = PermitFile(url, current_year, int(monthly.group(2)))
+        elif monthly:
+            year = 2000 + int(monthly.group(1))
+            monthly_files[name] = PermitFile(url, year, int(monthly.group(2)))
+    annual_years = {f.year for f in files.values()}
+    for name, file in monthly_files.items():
+        waiting_for_annual = (
+            file.year == current_year - 1 and file.year not in annual_years
+        )
+        if file.year == current_year or waiting_for_annual:
+            files[name] = file
     return list(files.values())
 
 
@@ -122,7 +137,7 @@ def column_names(row_one: list[str], row_two: list[str]) -> list[str]:
     return names
 
 
-def count_fields(names: list[str], reported: bool) -> dict[str, str]:
+def count_fields(reported: bool) -> dict[str, str]:
     """Count column name to record field, such as `5+ units Units` to `units_5_plus`."""
     fields: dict[str, str] = {}
     for structure, short in STRUCTURES.items():
@@ -141,7 +156,7 @@ def read_layout(names: list[str]) -> dict[str, str]:
         extra, reported = MONTHLY_ONLY_COLUMNS, False
     else:
         raise PermitHeaderError(f"unknown layout, columns are {names}")
-    expected = IDENTIFIER_COLUMNS | extra | count_fields(names, reported)
+    expected = IDENTIFIER_COLUMNS | extra | count_fields(reported)
     unknown = [name for name in names if name not in expected]
     missing = [name for name in expected if name not in names]
     if unknown or missing or len(set(names)) != len(names):
@@ -199,12 +214,12 @@ def save(session: Session, records: list[BuildingPermitRecord]) -> None:
         )
 
 
-def _fetch(client: httpx.Client, source: PermitFile, archive: RawArchive) -> str:
-    response = client.get(source.url)
-    response.raise_for_status()
+def _archive(
+    archive: RawArchive, source: str, key: str, response: httpx.Response
+) -> None:
     archive.add(
-        ARCHIVE_SOURCE,
-        source.url,
+        source,
+        key,
         ArchivedResponse(
             url=str(response.url),
             status=response.status_code,
@@ -214,6 +229,12 @@ def _fetch(client: httpx.Client, source: PermitFile, archive: RawArchive) -> str
             spider="census_permits",
         ),
     )
+
+
+def _fetch(client: httpx.Client, source: PermitFile, archive: RawArchive) -> str:
+    response = client.get(source.url)
+    response.raise_for_status()
+    _archive(archive, ARCHIVE_SOURCE, source.url, response)
     # The files are ASCII today. Latin-1 cannot fail on a stray byte.
     return response.content.decode("latin-1")
 
@@ -235,6 +256,7 @@ def run(
         ) as http:
             listing = http.get(DIRECTORY_URL)
             listing.raise_for_status()
+            _archive(archive, LISTING_ARCHIVE_SOURCE, DIRECTORY_URL, listing)
             files = list_files(listing.text, current_year)
             if not files:
                 raise RuntimeError("the directory lists no permit files")

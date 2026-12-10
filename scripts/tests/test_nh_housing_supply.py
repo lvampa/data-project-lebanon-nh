@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from scripts.scrape import nh_housing_supply
 from scripts.scrape.nh_housing_supply import (
     HousingHeaderError,
+    drop_stale,
     find_csv_url,
     parse_csv,
     run,
@@ -109,6 +110,27 @@ def test_a_blank_cell_makes_no_row():
     assert ("Alton", 2020, "units", "total") not in figures(text)
 
 
+def test_an_all_blank_row_is_skipped_and_a_short_row_is_an_error():
+    blank = with_header(lambda rows: rows.append([""] * len(rows[0])))
+    short = with_header(lambda rows: rows[2].pop())
+
+    assert figures(blank) == figures()
+    with pytest.raises(HousingHeaderError, match="cells"):
+        parse_csv(short, KNOWN_CSV_URL, SCRAPED_AT)
+
+
+def test_a_group_row_without_its_trailing_commas_is_read():
+    def trim_group_row(rows):
+        while not rows[1][-1]:
+            rows[1].pop()
+
+    text = with_header(trim_group_row)
+
+    header_rows = list(csv.reader(io.StringIO(text)))[:2]
+    assert len(header_rows[1]) < len(header_rows[0])
+    assert figures(text) == figures()
+
+
 def test_a_missing_header_group_is_an_error_that_names_it():
     def drop_2022_built(rows):
         for row in rows:
@@ -179,12 +201,90 @@ def test_saving_twice_changes_nothing_and_a_revision_replaces_the_value(db_sessi
     assert stored == 9999
 
 
-def housing_server() -> httpx.Client:
+def test_a_figure_a_later_file_drops_is_deleted_with_the_ones_it_keeps(db_session):
+    first = parse_csv(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT)
+    save(db_session, first)
+    later = datetime(2027, 1, 15, 6, 0, 0)
+    kept = [
+        r.model_copy(update={"scraped_at": later})
+        for r in first
+        if not (r.town == "Alton" and r.year == 2020 and r.structure == "total")
+    ]
+
+    save(db_session, kept)
+    dropped = drop_stale(db_session, later)
+
+    assert dropped == len(first) - len(kept)
+    assert db_session.scalar(select(func.count()).select_from(HousingSupply)) == len(
+        kept
+    )
+    assert not db_session.scalar(
+        select(func.count()).where(
+            HousingSupply.town == "Alton",
+            HousingSupply.year == 2020,
+            HousingSupply.structure == "total",
+        )
+    )
+
+
+def test_a_run_replaces_the_old_figures_with_the_new_files(db_session, monkeypatch):
+    run(housing_server(), MagicMock())
+    db_session.add(
+        HousingSupply(
+            cousub="99999",
+            town="Gone",
+            county="x",
+            region="1",
+            region_name="x",
+            year=2020,
+            measure="units",
+            structure="total",
+            value=1,
+            source_url="old",
+            scraped_at=datetime(2020, 1, 1),
+        )
+    )
+    db_session.flush()
+
+    run(housing_server(), MagicMock())
+
+    towns = set(db_session.scalars(select(HousingSupply.town)))
+    assert "Gone" not in towns
+    assert "Lebanon" in towns
+
+
+def test_a_failed_run_leaves_the_stored_figures_as_they_were(db_session, monkeypatch):
+    run(housing_server(), MagicMock())
+    before = db_session.scalar(select(func.count()).select_from(HousingSupply))
+
+    def drop_fails(session, scraped_at):
+        raise nh_housing_supply.SQLAlchemyError("boom")
+
+    monkeypatch.setattr(nh_housing_supply, "drop_stale", drop_fails)
+    with pytest.raises(nh_housing_supply.SQLAlchemyError):
+        run(housing_server(), MagicMock())
+
+    assert db_session.scalar(select(func.count()).select_from(HousingSupply)) == before
+
+
+def test_a_file_with_no_figures_stores_nothing_and_deletes_nothing(db_session):
+    run(housing_server(), MagicMock())
+    before = db_session.scalar(select(func.count()).select_from(HousingSupply))
+    only_headers = "\n".join(CSV_TEXT.splitlines()[:2]) + "\n"
+    client = housing_server(only_headers)
+
+    with pytest.raises(HousingHeaderError):
+        run(client, MagicMock())
+
+    assert db_session.scalar(select(func.count()).select_from(HousingSupply)) == before
+
+
+def housing_server(csv_text: str = CSV_TEXT) -> httpx.Client:
     def handle(request: httpx.Request) -> httpx.Response:
         if str(request.url) == nh_housing_supply.PAGE_URL:
             return httpx.Response(200, text=PAGE_HTML)
         assert str(request.url) == KNOWN_CSV_URL
-        return httpx.Response(200, content=CSV_TEXT.encode("utf-8"))
+        return httpx.Response(200, content=csv_text.encode("utf-8"))
 
     return httpx.Client(transport=httpx.MockTransport(handle))
 
@@ -195,9 +295,11 @@ def test_a_run_archives_the_original_and_saves_every_row(db_session):
     saved = run(housing_server(), archive)
 
     assert saved == len(parse_csv(CSV_TEXT, KNOWN_CSV_URL, SCRAPED_AT))
-    source, key, response = archive.add.call_args.args
-    assert (source, key) == ("housing_supply_csv", KNOWN_CSV_URL)
-    assert response.body == CSV_TEXT.encode("utf-8")
+    archived = {c.args[0]: c.args for c in archive.add.call_args_list}
+    assert archived["housing_supply_csv"][1] == KNOWN_CSV_URL
+    assert archived["housing_supply_csv"][2].body == CSV_TEXT.encode("utf-8")
+    assert archived["housing_supply_page"][1] == nh_housing_supply.PAGE_URL
+    assert archived["housing_supply_page"][2].body == PAGE_HTML.encode("utf-8")
     archive.flush.assert_called_once()
     assert db_session.scalar(select(func.count()).select_from(HousingSupply)) == saved
 
@@ -211,3 +313,13 @@ def test_main_returns_1_when_the_page_cannot_be_fetched(monkeypatch, capsys):
 
     assert nh_housing_supply.main() == 1
     assert "500" in capsys.readouterr().err
+
+
+def test_main_logs_a_database_failure_and_returns_1(monkeypatch, capsys):
+    def broken_run():
+        raise nh_housing_supply.SQLAlchemyError("db down")
+
+    monkeypatch.setattr(nh_housing_supply, "run", broken_run)
+
+    assert nh_housing_supply.main() == 1
+    assert "db down" in capsys.readouterr().err

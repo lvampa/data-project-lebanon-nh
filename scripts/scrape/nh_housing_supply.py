@@ -27,7 +27,9 @@ from mongo.archive import ArchivedResponse, RawArchive, archive_collection
 from mongo.client import get_db
 from postgres import open_session, utc_now
 from postgres.models.housing_supply import HousingSupply
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from scripts.models import HousingSupplyRecord
@@ -37,6 +39,7 @@ PAGE_URL = (
     "State-Data-Center-(Census-Data)/Housing-Data"
 )
 ARCHIVE_SOURCE = "housing_supply_csv"
+PAGE_ARCHIVE_SOURCE = "housing_supply_page"
 TIMEOUT_SECONDS = 120
 SAVE_CHUNK_ROWS = 2000
 
@@ -152,7 +155,9 @@ def read_header(
 ) -> tuple[dict[str, int], list[Column]]:
     """Municipality column indexes, and the figure columns with what each one holds."""
     labels = [_clean(label) for label in labels]
+    # A spreadsheet export can leave off the trailing commas of the group row.
     groups = [_clean(group) for group in groups]
+    groups += [""] * (len(labels) - len(groups))
     municipality: dict[str, int] = {}
     for name in MUNICIPALITY_COLUMNS:
         if name not in labels:
@@ -210,6 +215,10 @@ def parse_csv(
     records: list[HousingSupplyRecord] = []
     seen_towns: set[str] = set()
     for row in rows[2:]:
+        if not any(cell.strip() for cell in row):
+            continue
+        if len(row) != len(rows[0]):
+            raise HousingHeaderError(f"a row has {len(row)} cells, not {len(rows[0])}")
         town = {
             key: row[municipality[name]] for name, key in MUNICIPALITY_COLUMNS.items()
         }
@@ -256,19 +265,26 @@ def save(session: Session, records: list[HousingSupplyRecord]) -> None:
         )
 
 
-def run(client: httpx.Client | None = None, archive: RawArchive | None = None) -> int:
-    """Fetch the current file and save it. Returns the number of rows saved."""
-    archive = archive or RawArchive(archive_collection(get_db()))
-    scraped_at = utc_now()
-    with client or httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=True) as http:
-        page = http.get(PAGE_URL)
-        page.raise_for_status()
-        csv_url = find_csv_url(page.text, str(page.url))
-        response = http.get(csv_url)
-        response.raise_for_status()
+def drop_stale(session: Session, scraped_at: datetime) -> int:
+    """Delete the rows the file just saved did not produce, and return how many.
+
+    Every saved row carries this run's time, so a figure a later file leaves out is any row
+    with another time. The table holds this one source, so nothing else is touched.
+    """
+    removed = session.execute(
+        delete(HousingSupply)
+        .where(HousingSupply.scraped_at != scraped_at)
+        .returning(HousingSupply.cousub)
+    )
+    return len(removed.all())
+
+
+def _archive(
+    archive: RawArchive, source: str, key: str, response: httpx.Response
+) -> None:
     archive.add(
-        ARCHIVE_SOURCE,
-        csv_url,
+        source,
+        key,
         ArchivedResponse(
             url=str(response.url),
             status=response.status_code,
@@ -278,13 +294,30 @@ def run(client: httpx.Client | None = None, archive: RawArchive | None = None) -
             spider="nh_housing_supply",
         ),
     )
+
+
+def run(client: httpx.Client | None = None, archive: RawArchive | None = None) -> int:
+    """Fetch the current file and save it. Returns the number of rows saved."""
+    archive = archive or RawArchive(archive_collection(get_db()))
+    scraped_at = utc_now()
+    with client or httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=True) as http:
+        page = http.get(PAGE_URL)
+        page.raise_for_status()
+        _archive(archive, PAGE_ARCHIVE_SOURCE, PAGE_URL, page)
+        csv_url = find_csv_url(page.text, str(page.url))
+        response = http.get(csv_url)
+        response.raise_for_status()
+    _archive(archive, ARCHIVE_SOURCE, csv_url, response)
     archive.flush()
     records = parse_csv(response.content.decode("utf-8-sig"), csv_url, scraped_at)
+    if not records:
+        raise HousingHeaderError("the file has no figures")
     with open_session() as session:
         with logfire.span("save housing supply", rows=len(records)):
             save(session, records)
+            dropped = drop_stale(session, scraped_at)
         session.commit()
-    logfire.info("housing supply saved", rows=len(records))
+    logfire.info("housing supply saved", rows=len(records), dropped=dropped)
     return len(records)
 
 
@@ -292,7 +325,7 @@ def main() -> int:
     bootstrap("nh-housing-supply")
     try:
         run()
-    except (ValueError, RuntimeError, httpx.HTTPError) as exc:
+    except (ValueError, RuntimeError, httpx.HTTPError, SQLAlchemyError) as exc:
         logfire.error("housing supply failed: {error}", error=str(exc))
         print(f"nh_housing_supply: {exc}", file=sys.stderr)
         return 1

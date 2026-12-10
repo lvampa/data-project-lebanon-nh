@@ -162,8 +162,9 @@ SPECS = [
     ),
     DagSpec(
         dag_id="nh_housing_supply",
-        # OPD posts the new file in January, at a new link. Reading again is harmless.
-        schedule="0 6 15 1 *",  # 6am on January 15
+        # OPD posts the new file in January, at a new link, and can post it late. Monthly, so a
+        # late file waits a month and not a year. Reading again is harmless.
+        schedule="0 6 15 * *",  # 6am on the 15th
         command="python -m scripts.scrape.nh_housing_supply",
         timeout=timedelta(minutes=30),
         tags=("housing",),

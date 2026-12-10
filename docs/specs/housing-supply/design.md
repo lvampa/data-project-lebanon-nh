@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-12-03
-**Updated:** 2026-12-09
+**Updated:** 2026-12-10
 
 ## What it is
 
@@ -23,13 +23,13 @@ Aggregates only: every row is a town or place count of housing units or permits.
 No row holds a parcel, an address, an owner or a person, so nothing here can name or locate a private person.
 Permits for single parcels, which would join to properties by MBLU, are a separate source and are not read here.
 
-Lines it strains:
+Lines it strains, both decided by the operator:
 - "lighter than Lebanon's": BPS rows are stored for every place in the Northeast Region, and OPD rows for every New Hampshire municipality, because the files come whole and the project keeps what a source offers.
+  The operator chose to keep it regional.
   The OPD table is about 20,000 rows, and BPS keeps one wide row per place and period.
   What the site publishes, and for which towns, is decided at the export.
-- "every job holds its own lock": neither job takes an advisory lock, which follows `postgres/lock.py` (a lock is for a conflict the rows cannot settle) and `census_population`.
-  Two runs would upsert the same rows with the same values.
-  The maintainer can ask for a lock if the vision means every job.
+- "every job holds its own lock": neither job takes an advisory lock, which is the rule in `postgres/lock.py` (a lock is for a conflict the rows cannot settle).
+  Two runs would only upsert the same rows with the same values, and Airflow's `max_active_runs=1` already stops two runs from overlapping.
 
 ## Data flow
 
@@ -78,7 +78,8 @@ Columns are mapped by group and row 1 label, never by position, because the layo
 - `mf` from 2024 is the file's own multifamily subtotal.
   It is not additive with the columns it overlaps, so a reader must not add it to them.
 
-Values are upserted, so a January revision replaces the old figure.
+Values are upserted, and in the same transaction the rows this file did not produce are deleted, so a revision replaces a figure and a figure a later file drops goes too.
+A file with no figures raises before anything is deleted, and a failed run leaves the table as it was.
 All rows share one table because the file is small, about 20,000 rows, and a municipality's name is a few bytes.
 
 ## Census Building Permits Survey
@@ -86,7 +87,7 @@ All rows share one table because the file is small, about 20,000 rows, and a mun
 Files are in `www2.census.gov/econ/bps/Place/Northeast Region/`: `neYYYYa.txt` annual and `neYYMMc.txt` for one month.
 The job reads the directory listing, then loads the annual files from 2007 and the monthly files of the current year.
 Monthly files are simple here because they share the annual layout, minus the reported counts.
-They are loaded for the current year only, to keep this year's figures current.
+They are loaded for the current year, and for last year until its annual file is listed in spring, so December's figures are not left out.
 A monthly row does not replace the annual one, so a reader of a year takes `month = 0` for a full year, and the months for the months.
 The year-to-date files (`y`) are not read, because they repeat the monthly ones.
 
@@ -122,12 +123,13 @@ Use OPD from 2020, and BPS only for the years before.
 ## Raw archive
 
 The OPD CSV goes to Mongo `raw_sources` as source `housing_supply_csv`, and each BPS file as `bps_permits`, each keyed by its URL, as `clerk_results` does.
+The Housing Data page is archived as `housing_supply_page` and the BPS directory listing as `bps_directory`, since the job downloads them too.
 A Mongo problem is logged and does not stop the Postgres save.
 
 ## Airflow
 
-`nh_housing_supply`: `0 6 15 1 *`, the 15th of January, one task.
-OPD updates in January, and reading again is harmless.
+`nh_housing_supply`: `0 6 15 * *`, the 15th of every month, one task.
+OPD updates in January and can post late, so a month's wait is the worst case, and reading again is harmless.
 `census_permits`: `0 6 20 * *`, monthly rather than yearly, because the Census adds a monthly file about mid-month and the annual file in spring.
 About 20 files are read each time.
 A file that fails is logged and the rest go on, and the job exits 1.
@@ -138,7 +140,7 @@ Like `census_population`, neither needs a secret or an advisory lock, since an u
 Not built.
 A `housing.json` would hold, per town, a `units` series by year with the structure split, and a `permits` series by year, from the `units` and `permits` measures only.
 Lebanon would read 7,201 units in 2020 and 8,345 in 2025, and 353, 71, 262, 240, 218 permitted units for 2020 to 2024.
-Which towns to publish, and whether `mf` shows, is Connor's call.
+Which towns to publish, and whether `mf` shows, is the operator's call.
 
 ## Decisions
 

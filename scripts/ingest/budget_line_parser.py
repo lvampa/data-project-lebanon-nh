@@ -54,6 +54,8 @@ class ParsedBudget:
     gl_rows: int
     capital_rows: int
     repeated_rows: int
+    # The years printed above the amount columns.
+    header_years: frozenset[int]
 
 
 @dataclass
@@ -142,7 +144,9 @@ def parse_line_items(text: str) -> ParsedBudget:
 
     if department is not None:
         problems.append(f"{department.heading}: no Total Department row after its rows")
-    if gl_rows == 0:
+    # The importer deletes a year's rows that are not in the parse, so an empty
+    # one must never pass.
+    if not items:
         problems.append("No line item rows found")
     if problems:
         raise BudgetParseError("\n".join(problems))
@@ -153,6 +157,15 @@ def parse_line_items(text: str) -> ParsedBudget:
         gl_rows=gl_rows,
         capital_rows=capital_rows,
         repeated_rows=repeated_rows,
+        header_years=_header_years(lines),
+    )
+
+
+def _header_years(lines: list[str]) -> frozenset[int]:
+    return frozenset(
+        int(above)
+        for above, line in zip(lines, lines[1:], strict=False)
+        if line == LAST_HEADER_LINE and above.isdigit()
     )
 
 

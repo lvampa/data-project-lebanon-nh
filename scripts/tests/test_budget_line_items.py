@@ -238,3 +238,53 @@ def test_the_command_writes_nothing_when_a_total_is_off(tmp_path, db_session, ca
 
     assert stored_items(db_session) == []
     assert "LIBRARY" in capsys.readouterr().err
+
+
+def run_command(tmp_path, year: int, report: str) -> int:
+    text_file = tmp_path / "line_items.txt"
+    text_file.write_text(report)
+    return main([str(year), "--file", str(text_file)])
+
+
+@pytest.mark.parametrize(
+    ("year", "report", "message"),
+    [
+        (2025, REPORT, "column header says 2026"),
+        (2026, ELECTIONS, "no year in its column header"),
+    ],
+    ids=["another year", "no header"],
+)
+def test_the_command_writes_nothing_unless_the_header_has_the_year_asked_for(
+    tmp_path, db_session, capsys, year, report, message
+):
+    assert run_command(tmp_path, year, report) == 1
+
+    assert stored_items(db_session) == []
+    assert message in capsys.readouterr().err
+
+
+def test_a_rerun_drops_rows_that_are_gone_from_that_year_only(tmp_path, db_session):
+    report_2025 = REPORT.replace("2026\n", "2025\n")
+    assert run_command(tmp_path, 2025, report_2025) == 0
+    assert run_command(tmp_path, 2026, REPORT) == 0
+    row = "1100-4140-0030-2200-0000 FICA & MEDICARE TAXES 200.00 300.00 300.00\n"
+    assert row in REPORT
+    without_row = REPORT.replace(row, "").replace(
+        "1,200.50 2,300.00 1,800.00", "1,000.50 2,000.00 1,500.00"
+    )
+
+    assert run_command(tmp_path, 2026, without_row) == 0
+
+    stored = [(item.fiscal_year, item.gl_number) for item in stored_items(db_session)]
+    assert sorted(stored) == [
+        (2025, "1100-4140-0030-1200-0000"),
+        (2025, "1100-4140-0030-2200-0000"),
+        (2026, "1100-4140-0030-1200-0000"),
+    ]
+
+
+def test_a_file_with_only_capital_rows_fails_instead_of_emptying_the_year():
+    text = CAPITAL_PAGE_HEADER + "1455-3359-4312-2009-7208-1455 BRIDGE 100 100\n"
+
+    with pytest.raises(BudgetParseError, match="No line item rows"):
+        parse_line_items(text)

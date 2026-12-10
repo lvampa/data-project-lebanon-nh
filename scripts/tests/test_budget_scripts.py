@@ -137,18 +137,6 @@ from scripts.models import BudgetCapitalProjectRecord, BudgetLineItemRecord
 VALID_JSON = """[
   {
     "fiscal_year": 2026,
-    "line_items": [
-      {
-        "gl_number": "1100-4140-0000-1100-0000",
-        "fund_code": "1100",
-        "fund_name": "General Fund",
-        "department": "City Clerk",
-        "description": "FULL TIME WAGES",
-        "prior_year_amended": 463070.00,
-        "year_requested": 518350.00,
-        "year_approved": 518350.00
-      }
-    ],
     "capital_projects": [
       {
         "gl_number": "1455-3359-4312-2009-7208-1455",
@@ -172,7 +160,6 @@ def test_parse_valid_json():
     entries = parse_budget_data(VALID_JSON)
     assert len(entries) == 1
     assert entries[0]["fiscal_year"] == 2026
-    assert len(entries[0]["line_items"]) == 1
     assert len(entries[0]["capital_projects"]) == 1
 
 
@@ -215,21 +202,9 @@ def test_validate_valid_entry():
     assert year.fiscal_year == 2026
 
 
-def test_validate_rejects_line_item_missing_field():
-    with pytest.raises(ValueError, match="department"):
-        validate_year_entry(
-            {
-                "fiscal_year": 2026,
-                "line_items": [
-                    {
-                        "gl_number": "1100-4140-0000-1100-0000",
-                        "fund_code": "1100",
-                        "fund_name": "General Fund",
-                        "description": "FULL TIME WAGES",
-                    }
-                ],
-            }
-        )
+def test_validate_rejects_line_items():
+    with pytest.raises(ValueError, match="line_items are no longer imported"):
+        validate_year_entry({"fiscal_year": 2026, "line_items": [{}]})
 
 
 # --- main ---
@@ -253,6 +228,20 @@ def test_main_writes_nothing_when_any_year_is_invalid(tmp_path, monkeypatch):
     monkeypatch.setattr(import_budget_data, "open_session", session_factory)
 
     with pytest.raises(ValueError, match="fiscal_year"):
+        import_budget_data.main()
+    session_factory.assert_not_called()
+
+
+def test_main_writes_nothing_when_the_file_carries_line_items(tmp_path, monkeypatch):
+    input_file = tmp_path / "budget_data.json"
+    input_file.write_text(
+        '[{"fiscal_year": 2025}, {"fiscal_year": 2026, "line_items": [{}]}]'
+    )
+    monkeypatch.setattr(import_budget_data, "INPUT_FILE", input_file)
+    session_factory = MagicMock()
+    monkeypatch.setattr(import_budget_data, "open_session", session_factory)
+
+    with pytest.raises(ValueError, match="line_items are no longer imported"):
         import_budget_data.main()
     session_factory.assert_not_called()
 

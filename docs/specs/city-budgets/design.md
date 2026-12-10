@@ -38,11 +38,13 @@ lebanonnh.gov index page
 - **Line item parser:** a row is a GL number, a description and three amounts (prior year amended, requested, approved).
   The department is the section heading, and the fund comes from the fund code in the GL number.
   Every department must add up to its printed "Total Department" row in all three columns, and every line that starts with a GL number must be accounted for.
-  Any mismatch fails the year before anything is written.
+  Any mismatch fails the year before anything is written, and so does a column header for a different year than the one asked for.
+  A run upserts the year and deletes its rows that are no longer in the file, in one transaction.
   The capital projects page has only two amount columns and no department totals, so its rows are counted and left to the agent.
   An account printed in two reports is stored once, and fails the year if the two prints differ.
 - **Extraction agent:** it reads the `.txt` files and writes one JSON array, one object per fiscal year, with `capital_projects`.
-- **Import:** the script strips an optional Markdown fence, checks that each year entry has an integer `fiscal_year`, and upserts one year at a time.
+- **Import:** the script strips an optional Markdown fence, checks that each year entry has an integer `fiscal_year`, and upserts capital projects one year at a time.
+  It rejects a file that carries `line_items`, so an old agent prompt cannot overwrite parsed rows.
 
 ## Data model
 
@@ -58,7 +60,7 @@ lebanonnh.gov index page
 
 - A year page with no fiscal year in its URL, or a link that matches no document type, is skipped with a warning.
 - A missing handoff file stops the import with a message to run the agent first; bad JSON stops it before any write.
-- A line item missing a required key fails that year's import, and earlier years stay committed.
+- A capital project missing a required key, or any `line_items`, stops the import before any write.
 
 ## Decisions
 

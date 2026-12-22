@@ -310,7 +310,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--field", choices=FIELD_NAMES, help="One field, not both.")
+    parser.add_argument("--field", choices=FIELD_NAMES, help="Check one field only.")
     parser.add_argument(
         "--redo",
         action="store_true",

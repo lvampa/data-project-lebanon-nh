@@ -9,6 +9,7 @@ SELECT
     status,
     portal_url,
     has_recording,
-    has_transcript
+    has_transcript,
+    listing_document_kinds
 FROM public_meetings
 ORDER BY starts_at, id

@@ -6,7 +6,7 @@ from postgres.models.meeting import Meeting, MeetingTextCheck
 from sqlalchemy import select
 
 from scripts.normalize.checks import Accepted
-from scripts.normalize.fields import Group
+from scripts.normalize.fields import MAX_ATTEMPTS, Group
 from scripts.normalize.meeting_texts import MeetingTexts
 from scripts.normalize.prompts import LOCATION_PROMPT_VERSION, LocationItem
 
@@ -106,9 +106,70 @@ def test_storing_an_answer_keeps_only_the_person_flag(db_session):
     )
 
 
-def test_a_failed_value_stays_unchecked_so_it_stays_unpublished(db_session):
+def test_an_unsure_answer_stays_hidden(db_session):
     texts = MeetingTexts(STREETS)
+    raw = "Site Walk ZZ Placeholder Rd"
 
-    texts.fail(db_session, Group(("Regular Meeting",)))
+    texts.store(
+        db_session,
+        Group((raw,)),
+        Accepted(item(raw, names_person=False), needs_review=True),
+        "ai-call-1",
+    )
 
-    assert db_session.scalars(select(MeetingTextCheck)).all() == []
+    check = db_session.scalar(
+        select(MeetingTextCheck).where(MeetingTextCheck.raw_text == raw)
+    )
+    assert check is not None
+    assert check.names_person is True
+
+
+def test_a_redo_sends_old_ai_checks_but_never_a_human_one(db_session):
+    add_meeting(db_session, "m-1", "Regular Meeting", "Example Room")
+    for raw, source in (("Regular Meeting", "human"), ("Example Room", "ai")):
+        db_session.add(
+            MeetingTextCheck(
+                raw_text=raw,
+                names_person=False,
+                source=source,
+                prompt_version="old",
+                checked_at=NOW,
+            )
+        )
+    db_session.flush()
+
+    plan = MeetingTexts(STREETS).plan(db_session, redo=True)
+
+    assert [group.sent for group in plan.groups] == ["Example Room"]
+
+
+def test_a_failed_value_stays_hidden_and_is_asked_again_until_the_attempts_run_out(
+    db_session,
+):
+    add_meeting(db_session, "m-1", "Regular Meeting", None)
+    texts = MeetingTexts(STREETS)
+    group = Group(("Regular Meeting",))
+
+    for _ in range(MAX_ATTEMPTS):
+        assert [g.sent for g in texts.plan(db_session, redo=False).groups] == [
+            "Regular Meeting"
+        ]
+        texts.fail(db_session, group)
+
+    check = db_session.scalars(select(MeetingTextCheck)).one()
+    assert (check.names_person, check.failed_attempts) == (True, MAX_ATTEMPTS)
+    assert texts.plan(db_session, redo=False).groups == []
+    assert texts.waiting(db_session) == 0
+
+
+def test_a_failure_does_not_touch_a_stored_answer(db_session):
+    texts = MeetingTexts(STREETS)
+    group = Group(("Regular Meeting",))
+    texts.store(
+        db_session, group, Accepted(item("Regular Meeting", False), False), "call"
+    )
+
+    texts.fail(db_session, group)
+
+    check = db_session.scalars(select(MeetingTextCheck)).one()
+    assert (check.names_person, check.failed_attempts) == (False, 0)

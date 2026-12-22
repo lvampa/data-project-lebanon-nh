@@ -117,4 +117,9 @@ class MeetingTextCheck(Base):
     source: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[str | None] = mapped_column(Text)
     ai_call_id: Mapped[str | None] = mapped_column(Text)
+    # A value the model could not answer is kept hidden (names_person true) and counted here,
+    # so the job stops asking after a few tries.
+    failed_attempts: Mapped[int] = mapped_column(
+        Integer, server_default="0", nullable=False
+    )
     checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -24,6 +24,7 @@ PUBLIC_MEETING_COLUMNS = [
     "has_recording",
     "has_transcript",
     "boards",
+    "listing_document_kinds",
 ]
 PUBLIC_DOCUMENT_COLUMNS = ["meeting_id", "kind", "govinity_updated_at"]
 
@@ -32,9 +33,8 @@ def add_meeting(session, govinity_id: str, **columns) -> Meeting:
     meeting = Meeting(
         govinity_meeting_id=govinity_id,
         portal_url=f"https://public.govinity.com/portal/lebanonnh/{govinity_id}",
-        source={},
         scraped_at=NOW,
-        **columns,
+        **{"source": {}, **columns},
     )
     session.add(meeting)
     session.flush()
@@ -108,6 +108,27 @@ def test_a_title_and_location_cleared_by_the_check_are_published(db_session):
     row = public_meeting(db_session)
 
     assert (row["title"], row["location"]) == ("Regular Meeting", "Example Room")
+
+
+def test_a_meeting_lists_the_document_types_its_listing_names(db_session):
+    add_meeting(
+        db_session,
+        "m-1",
+        source={
+            "meetingEventDocuments": [
+                {"id": 1, "type": "minutes", "updatedAt": "2026-10-15T00:00:00Z"},
+                {"id": 2, "type": "agenda_outline"},
+                {"id": 3, "type": "minutes"},
+            ]
+        },
+    )
+    add_meeting(db_session, "m-2", source={"meetingEventDocuments": None})
+
+    rows = db_session.execute(
+        text("SELECT govinity_meeting_id, listing_document_kinds FROM public_meetings")
+    ).all()
+
+    assert sorted(rows) == [("m-1", ["agenda_outline", "minutes"]), ("m-2", [])]
 
 
 def test_a_meeting_lists_its_boards_and_its_new_york_time(db_session):

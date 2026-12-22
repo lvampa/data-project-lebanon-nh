@@ -174,7 +174,8 @@ The rule is the police one: hide on the public site, keep in the database and th
 
 ```sql
 public_meetings:          id, govinity_meeting_id, title, starts_at (America/New_York), location,
-                          status, portal_url, has_recording, has_transcript, boards (names)
+                          status, portal_url, has_recording, has_transcript, boards (names),
+                          listing_document_kinds (the types the listing names, no ids or text)
                           WHERE removed_at IS NULL
 public_meeting_documents: meeting_id, kind, govinity_updated_at   -- no pages, no file name
 ```
@@ -186,6 +187,7 @@ Who a published field could hurt, and how the export holds it back:
   Its answer is kept in `meeting_text_checks` as one flag, `names_person or name_names_person`.
   The view publishes a value only when a check says it names no one, so an unchecked value is null and the page says to see the meeting on Govinity.
   A person's check (`human`) outranks the AI's and is never redone.
+  An answer the model was unsure of is stored as naming a person, and a value it cannot answer is kept hidden and asked again up to 3 times.
 - Document text, file names and transcripts are never in a view.
 - In slice 2, `public_meetings` adds the summary only when its check passed on the current prompt version, and no view reads `meeting_applications`.
 
@@ -293,3 +295,6 @@ The views and the export SQL are tested against the test database: no text colum
 - **Confirm the person check on titles and locations.**
   It replaces a "3 meetings share it" rule (2026-12-22) and adds AI calls on the maintainer's plan: one per batch of distinct titles and locations, a few hundred values for the backfill and a handful a week after.
   Until the normalize job has run on them, every title and location is null on the site.
+- **A bare house address in a title.**
+  The check flags a name, or a description of a person, so a title or location that is only a house address, such as a site walk at a street number, publishes.
+  The operator decides whether to hide every address-like value or accept it.

@@ -12,6 +12,7 @@ in the commit that saves its documents, so the next run resumes where this one s
 
 import argparse
 import asyncio
+import gzip
 import hashlib
 import json
 import sys
@@ -25,13 +26,19 @@ from typing import Any
 
 import logfire
 from bootstrap import bootstrap
-from mongo.archive import ArchivedResponse, RawArchive, archive_collection
+from mongo.archive import (
+    MAX_COMPRESSED_BYTES,
+    ArchivedResponse,
+    RawArchive,
+    archive_collection,
+)
 from mongo.client import get_db
+from playwright.async_api import Error as PlaywrightError
 from postgres import get_engine, open_session, utc_now
 from postgres.lock import MEETINGS, advisory_lock
 from postgres.models.meeting import Board, Meeting, MeetingBoard, MeetingDocument
 from pypdf import PdfReader
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -78,10 +85,12 @@ TRANSCRIPT_KIND = "transcript"
 SIGNED_URL_KEY = "signedUrl"
 HASH_CHUNK_BYTES = 1024 * 1024
 BROWSER_TIMEOUT_MS = 30_000
+# A 29 MB agenda package can take longer than the browser default.
+DOCUMENT_TIMEOUT_MS = 180_000
 
 
 class FetchFailed(Exception):
-    """Govinity answered something other than a 200."""
+    """A request or a document for one meeting failed, so the meeting stays queued."""
 
 
 @dataclass(frozen=True)
@@ -91,7 +100,10 @@ class Listing:
 
     @property
     def complete(self) -> bool:
-        return len(self.meetings) == self.total
+        # Paging by a date that is not unique can repeat one meeting and skip another,
+        # so the count of distinct ids is what has to match.
+        listed_ids = {str(raw["id"]) for raw in self.meetings}
+        return len(listed_ids) == len(self.meetings) == self.total
 
 
 @dataclass(frozen=True)
@@ -269,6 +281,33 @@ async def fetch_detail(
     return payload
 
 
+def archive_document(
+    archive: RawArchive, document_id: str, content_type: str | None, body: bytes
+) -> None:
+    # The archive stores a version with no body over this size, which is no archive.
+    if (
+        len(body) > MAX_COMPRESSED_BYTES
+        and len(gzip.compress(body)) > MAX_COMPRESSED_BYTES
+    ):
+        raise FetchFailed(f"document {document_id} is too large to archive")
+    stored = archive.add(
+        DOCUMENT_SOURCE,
+        document_id,
+        ArchivedResponse(
+            # The signed URL expires, so the key is the document id and not the URL.
+            url=f"{API_BASE}/documents/{document_id}",
+            status=200,
+            content_type=content_type,
+            body=body,
+            fetched_at=datetime.now(UTC),
+            spider=SPIDER,
+        ),
+    )
+    # The archive never raises. With a batch size of 1 it reports whether it wrote.
+    if stored is not True:
+        raise FetchFailed(f"document {document_id} was not archived")
+
+
 async def fetch_document(
     requests: PoliteRequests,
     archive: RawArchive,
@@ -278,25 +317,21 @@ async def fetch_document(
     if handling is Handling.LINK_ONLY:
         return None
     document_id = str(raw_document["id"])
-    response = await requests.get(raw_document[SIGNED_URL_KEY])
+    signed_url = raw_document.get(SIGNED_URL_KEY)
+    if not signed_url:
+        # Documents that are not public come with no download link.
+        raise FetchFailed(
+            f"document {document_id} has no download link,"
+            f" security level {raw_document.get('securityLevel')}"
+        )
+    response = await requests.get(signed_url, timeout_ms=DOCUMENT_TIMEOUT_MS)
     if response.status != 200:
         raise FetchFailed(f"document {document_id} answered {response.status}")
     body = await response.body()
     content_type = CONTENT_TYPES.get(raw_document.get("extension") or "")
-    if handling is Handling.ARCHIVE:
-        archive.add(
-            DOCUMENT_SOURCE,
-            document_id,
-            ArchivedResponse(
-                # The signed URL expires, so the key is the document id and not the URL.
-                url=f"{API_BASE}/documents/{document_id}",
-                status=response.status,
-                content_type=content_type,
-                body=body,
-                fetched_at=datetime.now(UTC),
-                spider=SPIDER,
-            ),
-        )
+    archived = handling is Handling.ARCHIVE
+    if archived:
+        archive_document(archive, document_id, content_type, body)
     # The file exists only while it is read, and goes even when the read fails.
     with tempfile.NamedTemporaryFile() as file:
         file.write(body)
@@ -393,16 +428,31 @@ def save_documents(
     session: Session,
     meeting: Meeting,
     documents: Sequence[MeetingDocumentRecord],
+    detail_document_ids: set[str],
     now: datetime,
 ) -> None:
     for document in documents:
         values = document.model_dump() | {"meeting_id": meeting.id}
-        update = {k: v for k, v in values.items() if k != "govinity_document_id"}
+        changes = {k: v for k, v in values.items() if k != "govinity_document_id"}
         session.execute(
             pg_insert(MeetingDocument)
             .values(**values)
-            .on_conflict_do_update(index_elements=["govinity_document_id"], set_=update)
+            .on_conflict_do_update(
+                index_elements=["govinity_document_id"], set_=changes
+            )
         )
+    this_meetings = MeetingDocument.meeting_id == meeting.id
+    listed = MeetingDocument.govinity_document_id.in_(detail_document_ids)
+    session.execute(
+        update(MeetingDocument)
+        .where(this_meetings, listed, MeetingDocument.removed_at.is_not(None))
+        .values(removed_at=None)
+    )
+    session.execute(
+        update(MeetingDocument)
+        .where(this_meetings, ~listed, MeetingDocument.removed_at.is_(None))
+        .values(removed_at=now)
+    )
     meeting.details_fetched_for = meeting.documents_updated_at
     meeting.details_fetched_at = now
 
@@ -439,6 +489,8 @@ async def scrape_listing(
     now: datetime,
     counts: RunCounts,
 ) -> None:
+    # Stays False if the cap or a refusal cuts the listing short.
+    counts.listing_complete = False
     listing = await fetch_listing(requests, archive)
     with logfire.span("save listing", meetings=len(listing.meetings)):
         save_listing(session, listing, now)
@@ -447,13 +499,13 @@ async def scrape_listing(
             removed = mark_removed(session, listed_ids, now)
             logfire.info("meetings no longer listed: {removed}", removed=removed)
         else:
-            counts.listing_complete = False
             logfire.error(
                 "listing read {read} meetings but reports {total}",
                 read=len(listing.meetings),
                 total=listing.total,
             )
         session.commit()
+        counts.listing_complete = listing.complete
 
 
 async def scrape_meeting(
@@ -467,8 +519,9 @@ async def scrape_meeting(
     try:
         detail = await fetch_detail(requests, archive, meeting.govinity_meeting_id)
         saved_times = saved_update_times(session, meeting)
+        raw_documents = detail.get("meetingEventDocuments") or []
         records = []
-        for raw in detail.get("meetingEventDocuments") or []:
+        for raw in raw_documents:
             record = parse_document(raw, now)
             saved_time = saved_times.get(record.govinity_document_id)
             if saved_time is not None and saved_time == record.govinity_updated_at:
@@ -477,13 +530,19 @@ async def scrape_meeting(
             count_pages_without_text(detail, record, counts)
             records.append(record)
         with logfire.span("save meeting", meeting_id=meeting.govinity_meeting_id):
-            save_documents(session, meeting, records, now)
+            detail_ids = {str(raw["id"]) for raw in raw_documents}
+            save_documents(session, meeting, records, detail_ids, now)
             session.commit()
-    except FetchFailed as failure:
-        # The meeting stays queued, so the next run tries it again.
+    except (FetchFailed, PlaywrightError, ValueError) as failure:
+        # The meeting stays queued, so the next run tries it again. Playwright's errors
+        # include its timeouts, and a bad date or document is a ValueError.
         session.rollback()
         counts.meetings_failed += 1
-        logfire.warning("meeting skipped: {error}", error=str(failure))
+        logfire.warning(
+            "meeting {meeting_id} skipped: {error}",
+            meeting_id=meeting.govinity_meeting_id,
+            error=repr(failure),
+        )
         return
     counts.meetings_saved += 1
     counts.meetings_left -= 1
@@ -573,7 +632,7 @@ async def run(max_requests: int) -> int:
 async def run_in_browser(max_requests: int) -> RunCounts:
     from playwright.async_api import async_playwright
 
-    archive = RawArchive(archive_collection(get_db()))
+    archive = RawArchive(archive_collection(get_db()), batch_size=1)
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch()
         try:

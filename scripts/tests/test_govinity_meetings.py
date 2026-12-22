@@ -7,17 +7,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from postgres.models.meeting import Board, Meeting, MeetingBoard, MeetingDocument
 from sqlalchemy import func, select
 
 from scripts.models.meeting import MeetingDocumentRecord
 from scripts.scrape.govinity_meetings import (
     DOCUMENT_SOURCE,
+    DOCUMENT_TIMEOUT_MS,
     LISTING_SOURCE,
     MEETING_SOURCE,
     PORTAL_URL,
+    FetchFailed,
     Handling,
     Listing,
+    archive_document,
     document_pages,
     handling_of,
     log_counts,
@@ -274,8 +278,8 @@ def test_saving_a_meetings_documents_takes_it_off_the_queue(db_session):
         govinity_document_id="19786", kind="minutes", source={}, scraped_at=NOW
     )
 
-    save_documents(db_session, meeting, [document], NOW)
-    save_documents(db_session, meeting, [document], NOW)
+    save_documents(db_session, meeting, [document], {"19786"}, NOW)
+    save_documents(db_session, meeting, [document], {"19786"}, NOW)
 
     assert [m.govinity_meeting_id for m in queued_meetings(db_session)] == [
         "9825",
@@ -288,7 +292,7 @@ def test_saving_a_meetings_documents_takes_it_off_the_queue(db_session):
 def test_a_listing_with_newer_documents_queues_the_meeting_again(db_session):
     save_listing(db_session, listing(), NOW)
     meeting = meeting_row(db_session, "2572")
-    save_documents(db_session, meeting, [], NOW)
+    save_documents(db_session, meeting, [], set(), NOW)
     assert "2572" not in [m.govinity_meeting_id for m in queued_meetings(db_session)]
     changed = deepcopy(LISTING["records"])
     changed[1]["meetingEventDocuments"][3]["updatedAt"] = "2026-12-01T00:00:00.000Z"
@@ -330,12 +334,14 @@ class FakeGovinity:
         self.details = details or DETAILS
         self.refuse_after = refuse_after
         self.sent: list[str] = []
+        self.timeouts: list[float | None] = []
 
     @property
     def requests_sent(self) -> int:
         return len(self.sent)
 
-    async def get(self, url: str) -> FakeResponse:
+    async def get(self, url: str, timeout_ms: float | None = None) -> FakeResponse:
+        self.timeouts.append(timeout_ms)
         return self._answer(url)
 
     async def post(self, url: str, data: Any) -> FakeResponse:
@@ -359,9 +365,11 @@ class FakeGovinity:
 @dataclass
 class FakeArchive:
     added: list[tuple[str, str]] = field(default_factory=list)
+    refuses: bool = False
 
-    def add(self, source: str, source_key: str, response: Any) -> None:
+    def add(self, source: str, source_key: str, response: Any) -> bool:
         self.added.append((source, source_key))
+        return not self.refuses
 
     def flush(self) -> Any:
         return None
@@ -571,3 +579,173 @@ def test_an_unreadable_package_still_leaves_no_temp_file_behind(
         select(MeetingDocument).where(MeetingDocument.govinity_document_id == "9772")
     )
     assert package is not None and package.pages is None
+
+
+# --- one meeting's failure never stops the run ---
+
+
+def meeting_ids_left(db_session) -> list[str]:
+    return [m.govinity_meeting_id for m in queued_meetings(db_session)]
+
+
+def test_a_download_timeout_leaves_only_that_meeting_queued(db_session):
+    class SlowGovinity(FakeGovinity):
+        def _answer(self, url: str) -> FakeResponse:
+            if url.endswith("/9772.pdf?signature=placeholder"):
+                raise PlaywrightTimeout("Timeout 180000ms exceeded")
+            return super()._answer(url)
+
+    counts = run_scrape(db_session, SlowGovinity(), FakeArchive())
+
+    assert counts.meetings_failed == 1
+    assert counts.meetings_saved == 2
+    assert meeting_ids_left(db_session) == ["2572"]
+
+
+def test_documents_are_downloaded_with_the_long_timeout(db_session):
+    govinity = FakeGovinity()
+
+    run_scrape(db_session, govinity, FakeArchive())
+
+    assert govinity.timeouts.count(DOCUMENT_TIMEOUT_MS) > 0
+
+
+@pytest.mark.parametrize("link", [None, ""])
+def test_a_document_with_no_download_link_fails_only_its_meeting(db_session, link):
+    details = deepcopy(DETAILS)
+    for document in details[2572]["meetingEventDocuments"]:
+        if document["id"] == 9772:
+            document["signedUrl"] = link
+            document["securityLevel"] = "staff"
+
+    counts = run_scrape(db_session, FakeGovinity(details=details), FakeArchive())
+
+    assert counts.meetings_failed == 1
+    assert counts.meetings_saved == 2
+    assert meeting_ids_left(db_session) == ["2572"]
+
+
+def test_a_bad_date_fails_only_its_meeting(db_session):
+    details = deepcopy(DETAILS)
+    details[2572]["meetingEventDocuments"][0]["updatedAt"] = "not a date"
+
+    counts = run_scrape(db_session, FakeGovinity(details=details), FakeArchive())
+
+    assert counts.meetings_failed == 1
+    assert meeting_ids_left(db_session) == ["2572"]
+
+
+def test_a_meeting_is_not_saved_when_the_archive_drops_its_minutes(db_session):
+    counts = run_scrape(db_session, FakeGovinity(), FakeArchive(refuses=True))
+
+    assert counts.meetings_saved == 0
+    assert counts.meetings_failed == 3
+    archived = db_session.scalar(
+        select(func.count())
+        .select_from(MeetingDocument)
+        .where(MeetingDocument.archived.is_(True))
+    )
+    assert archived == 0
+
+
+def test_a_refusing_archive_fails_the_document():
+    with pytest.raises(FetchFailed):
+        archive_document(
+            FakeArchive(refuses=True),  # pyrefly: ignore[bad-argument-type]
+            "1",
+            "application/pdf",
+            b"%PDF",
+        )
+
+
+def test_a_document_too_big_to_store_in_the_archive_fails(monkeypatch):
+    monkeypatch.setattr("scripts.scrape.govinity_meetings.MAX_COMPRESSED_BYTES", 10)
+    body = bytes(range(256)) * 4
+
+    with pytest.raises(FetchFailed):
+        archive_document(
+            FakeArchive(),  # pyrefly: ignore[bad-argument-type]
+            "1",
+            "application/pdf",
+            body,
+        )
+
+
+def test_a_repeated_meeting_makes_the_listing_incomplete():
+    records = LISTING["records"]
+    repeated = [records[0], records[0], records[1]]
+
+    assert Listing(repeated, total=3).complete is False
+    assert Listing(records, total=len(records)).complete is True
+
+
+def test_a_listing_with_a_repeat_removes_nothing(db_session):
+    run_scrape(db_session, FakeGovinity(), FakeArchive())
+    records = LISTING["records"]
+    repeated = {"records": [records[0], records[0], records[1]], "count": 3}
+
+    counts = run_scrape(db_session, FakeGovinity(listing=repeated), FakeArchive())
+
+    assert counts.listing_complete is False
+    removed = db_session.scalar(
+        select(func.count()).select_from(Meeting).where(Meeting.removed_at.isnot(None))
+    )
+    assert removed == 0
+
+
+def test_a_cap_hit_during_the_listing_counts_it_incomplete(db_session):
+    counts = run_scrape(db_session, FakeGovinity(max_requests=0), FakeArchive())
+
+    assert counts.listing_complete is False
+
+
+# --- documents that left the detail ---
+
+
+def test_a_document_missing_from_a_good_detail_is_flagged_removed(db_session):
+    save_listing(db_session, listing(), NOW)
+    meeting = meeting_row(db_session, "2572")
+    kept = MeetingDocumentRecord(
+        govinity_document_id="1", kind="minutes", source={}, scraped_at=NOW
+    )
+    gone = MeetingDocumentRecord(
+        govinity_document_id="2", kind="minutes", source={}, scraped_at=NOW
+    )
+    save_documents(db_session, meeting, [kept, gone], {"1", "2"}, NOW)
+
+    save_documents(db_session, meeting, [], {"1"}, NOW)
+
+    flagged = dict(
+        db_session.execute(
+            select(MeetingDocument.govinity_document_id, MeetingDocument.removed_at)
+        ).tuples()
+    )
+    assert flagged == {"1": None, "2": NOW}
+
+
+def test_a_removed_document_that_returns_is_no_longer_flagged(db_session):
+    save_listing(db_session, listing(), NOW)
+    meeting = meeting_row(db_session, "2572")
+    document = MeetingDocumentRecord(
+        govinity_document_id="1", kind="minutes", source={}, scraped_at=NOW
+    )
+    save_documents(db_session, meeting, [document], {"1"}, NOW)
+    save_documents(db_session, meeting, [], set(), NOW)
+
+    save_documents(db_session, meeting, [], {"1"}, NOW)
+
+    row = db_session.scalar(select(MeetingDocument))
+    assert row is not None and row.removed_at is None
+
+
+def test_documents_of_another_meeting_are_not_flagged(db_session):
+    save_listing(db_session, listing(), NOW)
+    other = MeetingDocumentRecord(
+        govinity_document_id="1", kind="minutes", source={}, scraped_at=NOW
+    )
+    save_documents(db_session, meeting_row(db_session, "7858"), [other], {"1"}, NOW)
+
+    save_documents(db_session, meeting_row(db_session, "2572"), [], set(), NOW)
+
+    row = db_session.scalar(select(MeetingDocument))
+    assert row is not None and row.removed_at is None

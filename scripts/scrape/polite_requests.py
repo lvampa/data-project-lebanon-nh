@@ -8,11 +8,15 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
+from urllib.parse import urlparse
 
 from playwright.async_api import APIRequestContext, APIResponse
 
 MIN_GAP_SECONDS = 5.0
 REFUSED_STATUSES = frozenset({403, 429})
+# Only the API host can refuse the run. The signed-URL storage host answers 403 for a
+# deleted or expired file, which is one document's problem and not a ban.
+API_HOST = "api-public.govinity.com"
 
 
 class RequestCapReached(Exception):
@@ -48,9 +52,11 @@ class PoliteRequests:
     def requests_sent(self) -> int:
         return self._sent
 
-    async def get(self, url: str) -> APIResponse:
+    async def get(self, url: str, timeout_ms: float | None = None) -> APIResponse:
         await self._wait_for_turn(url)
-        return self._checked(url, await self._context.get(url))
+        if timeout_ms is None:
+            return self._checked(url, await self._context.get(url))
+        return self._checked(url, await self._context.get(url, timeout=timeout_ms))
 
     async def post(self, url: str, data: Mapping[str, Any]) -> APIResponse:
         await self._wait_for_turn(url)
@@ -69,7 +75,7 @@ class PoliteRequests:
         self._sent += 1
 
     def _checked(self, url: str, response: APIResponse) -> APIResponse:
-        if response.status in REFUSED_STATUSES:
+        if response.status in REFUSED_STATUSES and urlparse(url).hostname == API_HOST:
             # Once refused, every later call raises too, so no caller can send another.
             self._refused = SourceRefused(url, response.status)
             raise self._refused

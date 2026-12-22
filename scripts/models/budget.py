@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 
 class BudgetLineItemRecord(BaseModel):
@@ -31,5 +31,16 @@ class BudgetYearRecord(BaseModel):
     # The agent writes years as JSON numbers; a string year means it went off
     # script, so reject it instead of coercing.
     fiscal_year: StrictInt
-    line_items: list[BudgetLineItemRecord] = []
     capital_projects: list[BudgetCapitalProjectRecord] = []
+
+    # Pydantic would drop the unknown key in silence, and a stale agent prompt
+    # would look like it had worked.
+    @model_validator(mode="before")
+    @classmethod
+    def reject_line_items(cls, data: object) -> object:
+        if isinstance(data, dict) and data.get("line_items"):
+            raise ValueError(
+                "line_items are no longer imported from the agent file. "
+                "Remove them and run `uv run budget-line-items <year>`."
+            )
+        return data

@@ -43,6 +43,7 @@ EXPECTED_FILES = (
     "staff.json",
     "properties.json",
     "elections.json",
+    "meetings.json",
 )
 # Less than this and the map is mostly empty, which means an upstream job did not finish.
 COVERAGE_FLOOR = 0.85
@@ -50,12 +51,22 @@ COVERAGE_FLOOR = 0.85
 MIN_PERSON_TEXT = 8
 # Parcel, staff and election records are not police data, and a parcel's address may be the same
 # text as a flagged location, so these two files are not scanned.
-NOT_POLICE_DATA = ("properties.json", "staff.json", "elections.json")
+NOT_POLICE_DATA = (
+    "properties.json",
+    "staff.json",
+    "elections.json",
+    "meetings.json",
+)
 # The data fields the site uses as a link target, and the only hosts they may point at: the
-# city's police log and sample ballots, and the VGSI parcel records.
+# city's police log and sample ballots, the VGSI parcel records, and the Govinity portal.
 # `url` is a ballot question's source.
 LINK_FIELDS = ("source_url", "detail_url", "url")
-LINK_HOSTS = ("www.lebanonnh.gov", "lebanonnh.gov", "gis.vgsi.com")
+LINK_HOSTS = (
+    "www.lebanonnh.gov",
+    "lebanonnh.gov",
+    "gis.vgsi.com",
+    "public.govinity.com",
+)
 
 
 def check_files(export: Path) -> list[str]:
@@ -160,10 +171,33 @@ def _check_officials(block: dict[str, Any] | None) -> list[str]:
 
 # A key in meetings.json named like one of these could carry a resident's words.
 MEETING_PRIVATE_KEYS = ("text", "pages", "file_name", "transcript", "applicant")
+# A yes or no about a meeting, which carries no words.
+MEETING_FLAG_KEYS = ("has_transcript",)
 
 
 def check_meetings(export: Path) -> list[str]:
-    raise NotImplementedError
+    """No key in meetings.json is named like text, pages, a file name, a transcript or an
+    applicant. Only the key is reported, never its value."""
+    path = export / "meetings.json"
+    if not path.is_file():
+        return []
+    private: set[str] = set()
+
+    def walk(value: object) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                lowered = key.lower()
+                if lowered not in MEETING_FLAG_KEYS and any(
+                    word in lowered for word in MEETING_PRIVATE_KEYS
+                ):
+                    private.add(key)
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(json.loads(path.read_text()))
+    return [f"meetings.json has a key named {key}" for key in sorted(private)]
 
 
 def check_officials_capacity(export: Path) -> list[str]:
@@ -369,6 +403,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems += check_coverage(args.export)
         problems += check_elections(args.export)
         problems += check_links(args.export)
+        problems += check_meetings(args.export)
         with open_session() as session:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)

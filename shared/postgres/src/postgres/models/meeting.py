@@ -94,6 +94,8 @@ class MeetingDocument(Base):
     archived: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
+    # Set when Govinity's detail no longer lists the document, cleared if it returns.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     scraped_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
@@ -117,4 +119,9 @@ class MeetingTextCheck(Base):
     source: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[str | None] = mapped_column(Text)
     ai_call_id: Mapped[str | None] = mapped_column(Text)
+    # A value the model could not answer is kept hidden (names_person true) and counted here,
+    # so the job stops asking after a few tries.
+    failed_attempts: Mapped[int] = mapped_column(
+        Integer, server_default="0", nullable=False
+    )
     checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

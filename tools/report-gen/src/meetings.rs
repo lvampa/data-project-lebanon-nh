@@ -21,6 +21,8 @@ pub struct MeetingRow {
     pub portal_url: String,
     pub has_recording: bool,
     pub has_transcript: bool,
+    /// Document types the listing names, which are known before the detail is fetched.
+    pub listing_document_kinds: Vec<String>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -113,6 +115,12 @@ fn held_day(meeting: &MeetingRow, today: NaiveDate) -> Option<NaiveDate> {
 
 pub fn entries_from(meetings: &[MeetingRow], documents: &[DocumentRow]) -> Vec<MeetingEntry> {
     let mut kinds: BTreeMap<i32, Vec<&str>> = BTreeMap::new();
+    for meeting in meetings {
+        kinds
+            .entry(meeting.id)
+            .or_default()
+            .extend(meeting.listing_document_kinds.iter().map(String::as_str));
+    }
     for document in documents {
         kinds
             .entry(document.meeting_id)
@@ -186,6 +194,7 @@ mod tests {
             portal_url: format!("https://public.govinity.com/portal/lebanonnh/meetings/{id}"),
             has_recording: false,
             has_transcript: false,
+            listing_document_kinds: vec![],
         }
     }
 
@@ -258,6 +267,16 @@ mod tests {
             entries[0].has,
             ["agenda", "minutes", "recording", "transcript"]
         );
+    }
+
+    #[test]
+    fn the_listing_alone_is_enough_to_flag_agenda_and_minutes() {
+        let mut row = meeting(1, "2026-01-12", "Held", &["Planning Board"]);
+        row.listing_document_kinds = vec!["agenda_package".into(), "minutes".into()];
+
+        let entries = entries_from(&[row], &[]);
+
+        assert_eq!(entries[0].has, ["agenda", "minutes"]);
     }
 
     #[test]

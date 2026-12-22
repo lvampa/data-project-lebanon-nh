@@ -43,7 +43,7 @@ def add_meeting(session, govinity_id: str, board: Board, **columns) -> Meeting:
 
 
 def add_board(session, name: str) -> Board:
-    board = Board(govinity_board_id=f"b-{name}", name=name)
+    board = Board(govinity_board_id=f"b-{name}", name=name, scraped_at=NOW)
     session.add(board)
     session.flush()
     return board
@@ -86,6 +86,7 @@ def test_the_meetings_query_gives_the_columns_the_export_reads(db_session):
             "portal_url",
             "has_recording",
             "has_transcript",
+            "listing_document_kinds",
         ]
     )
     assert row["boards"] == ["Planning Board"]

@@ -44,7 +44,17 @@ SELECT
         JOIN boards b ON b.id = mb.board_id
         WHERE mb.meeting_id = m.id
         ORDER BY b.name
-    ) AS boards
+    ) AS boards,
+    -- Document types the listing names, which are known before the detail is fetched.
+    ARRAY(
+        SELECT DISTINCT d ->> 'type'
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(m.source -> 'meetingEventDocuments') = 'array'
+                 THEN m.source -> 'meetingEventDocuments' ELSE '[]'::jsonb END
+        ) AS d
+        WHERE d ->> 'type' IS NOT NULL
+        ORDER BY 1
+    ) AS listing_document_kinds
 FROM meetings m
 LEFT JOIN meeting_text_checks title_check ON title_check.raw_text = m.title
 LEFT JOIN meeting_text_checks location_check ON location_check.raw_text = m.location
@@ -56,7 +66,7 @@ CREATE VIEW public_meeting_documents AS
 SELECT d.meeting_id, d.kind, d.govinity_updated_at
 FROM meeting_documents d
 JOIN meetings m ON m.id = d.meeting_id
-WHERE m.removed_at IS NULL
+WHERE m.removed_at IS NULL AND d.removed_at IS NULL
 """
 
 
@@ -123,6 +133,7 @@ def upgrade() -> None:
         sa.Column("sha256", sa.Text(), nullable=True),
         sa.Column("size_bytes", sa.Integer(), nullable=True),
         sa.Column("archived", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("removed_at", sa.DateTime(), nullable=True),
         sa.Column("scraped_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["meeting_id"], ["meetings.id"]),
         sa.PrimaryKeyConstraint("id"),
@@ -139,6 +150,7 @@ def upgrade() -> None:
         sa.Column("source", sa.Text(), nullable=False),
         sa.Column("prompt_version", sa.Text(), nullable=True),
         sa.Column("ai_call_id", sa.Text(), nullable=True),
+        sa.Column("failed_attempts", sa.Integer(), server_default="0", nullable=False),
         sa.Column("checked_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint(
             "source IN ('ai', 'human')", name="ck_meeting_text_checks_source"

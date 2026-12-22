@@ -1,13 +1,21 @@
 import pytest
 from items.budget import BudgetDocumentItem
 from scrapy.http import HtmlResponse
-from spiders.budget_discovery import INDEX_URL, BudgetDiscoverySpider
+from spiders.budget_discovery import (
+    INDEX_URL,
+    BudgetDiscoverySpider,
+    _extract_fiscal_year,
+)
 
 INDEX_HTML = b"""
 <html><body>
-<div id="main-content">
+<nav id="menu">
+  <a href="/1700/2023-Approved-City-Budget">2023 Approved City Budget</a>
+</nav>
+<div id="moduleContent">
   <a href="/1924/2026-Approved-City-Budget">2026 Approved City Budget</a>
   <a href="/1800/2025-Approved-City-Budget">2025 Approved City Budget</a>
+  <a href="/201/Budget-Information">Budget Information</a>
   <a href="/852/Approved-City-Budgets">Back</a>
 </div>
 </body></html>
@@ -40,6 +48,26 @@ def test_parse_index_follows_year_links(spider):
     assert any("2026" in u for u in urls)
     assert any("2025" in u for u in urls)
     assert not any("852" in u for u in urls), "should not follow link back to index"
+
+
+def test_parse_index_follows_only_year_pages_in_the_content(spider):
+    response = HtmlResponse(url=INDEX_URL, body=INDEX_HTML)
+
+    paths = [
+        r.url.removeprefix("https://www.lebanonnh.gov")
+        for r in spider.parse_index(response)
+    ]
+
+    assert paths == [
+        "/1924/2026-Approved-City-Budget",
+        "/1800/2025-Approved-City-Budget",
+    ]
+
+
+def test_fiscal_year_comes_from_the_slug_not_the_page_id():
+    url = "https://www.lebanonnh.gov/2003/2027-Approved-City-Budget"
+
+    assert _extract_fiscal_year(url) == 2027
 
 
 def test_parse_year_page_yields_items(spider):

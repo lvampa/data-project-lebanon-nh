@@ -1,0 +1,170 @@
+{
+  "id": 9825,
+  "title": "Joint Economic Development Commission and West Lebanon Revitalization Advisory Committee Meeting",
+  "date": "2026-10-19T21:00:00.000Z",
+  "location": null,
+  "status": "not_started",
+  "startedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "cancelReason": null,
+  "virtualMeetingUrl": "https://meet.example.com/placeholder",
+  "meetingDialIn": "placeholder dial-in",
+  "meetingVirtualId": null,
+  "isHistorical": false,
+  "playbackUrl": null,
+  "meetingBodies": [
+    {
+      "id": 75,
+      "name": "Economic Development Commission",
+      "overview": "<p>The Economic Development Commission (EDC) is responsible for coordinating the overall economic development of the City in accordance with the City\u2019s sustainability objectives and adopted Master Plan, specifically to lead in the implementation and update of Chapter 6, Economic Development.</p>"
+    },
+    {
+      "id": 153,
+      "name": "West Lebanon Revitalization Advisory Committee",
+      "overview": "<p>The purpose of the West Lebanon Revitalization Advisory Committee is to work with the City\u2019s Administration to develop and implement plans for the revitalization and redevelopment of the Central Business District area of West Lebanon.</p><p>Charge:</p><ol><li><p>Work with and serve in an advisory capacity to the City Council, City Manager and the Planning &amp; Development Department regarding the development, prioritization, and implementation of actions and strategies for revitalization and redevelopment of the Central Business District area of West Lebanon as drawn from prior plans, reports, and studies related to West Lebanon, including but not limited to: the December 2021 Action Plan for West Lebanon, the April 2020 West Lebanon Village Visioning Charette report, the West Lebanon CBD chapter of the 2012 Master Plan, and others.&nbsp;</p></li><li><p>Assist the Planning &amp; Development Department with reviewing and updating the West Lebanon Central Business District chapter (Ch. 4) of the Master Plan, and to monitor and report on progress on implementation efforts in the future.&nbsp;</p></li><li><p>Work with private civic associations to engage business owners and generate citizen interest and commitment to the improvement of West Lebanon Village.&nbsp;</p></li><li><p>Visit the <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary\" href=\"https://lebanonnh.gov/1540/WestLeb-Future\">WestLeb Future</a> web page for more information.</p></li></ol><p></p>"
+    }
+  ],
+  "meetingEventDocuments": [
+    {
+      "id": 15544,
+      "name": "Agenda Outline v1",
+      "orderById": 1,
+      "type": "agenda_outline",
+      "securityLevel": "public",
+      "updatedAt": "2026-10-15T17:38:30.269Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/15544.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 15545,
+      "name": "Joint Economic Development Commission and West Lebanon Revitalization Advisory Committee Meeting - October 19th 2026",
+      "orderById": 1,
+      "type": "agenda_package",
+      "securityLevel": "public",
+      "updatedAt": "2026-10-15T17:38:32.076Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/15545.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 15810,
+      "name": "Joint Economic Development Commission and West Lebanon Revitalization Advisory Committee Meeting - 2026-10-19 - transcript.txt",
+      "orderById": 2,
+      "type": "transcript",
+      "securityLevel": "public",
+      "updatedAt": "2026-10-20T10:43:41.163Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/15810.txt?signature=placeholder",
+      "extension": "txt",
+      "editedAt": null
+    }
+  ],
+  "isRecessed": false,
+  "selectedLocation": {
+    "id": 28,
+    "name": "Kilton Library Community Room",
+    "address": {
+      "address1": "80 Main St.",
+      "address2": "",
+      "city": "West Lebanon",
+      "state": "NH",
+      "postalCode": "03784",
+      "countryCode": "US"
+    }
+  },
+  "agenda": {
+    "id": 1266,
+    "publishedAt": "2026-10-15T17:38:28.263Z",
+    "version": 1,
+    "updatedAt": "2026-10-15T17:38:28.265Z",
+    "header": null,
+    "footer": "<p>Meetings are open for in-person and remote attendance. Members of the public who wish to attend remotely may do so by going to LebanonNH.gov/Live where you will find instructions on how to enter the meeting. Members of the public will be able to participate and ask questions through the City\u2019s virtual platform or by phone. Please note: Should technical difficulties occur during the meeting that disrupt virtual or phone  connection(s), the meeting will continue without remote access capabilities. Any person with a disability who wishes to attend this public meeting and needs additional accommodation, please contact the ADA coordinator at City Hall by calling 603-448-4220 at least 72 hours in advance so that the City can make any necessary arrangements.</p>",
+    "sections": [
+      {
+        "id": 17753,
+        "title": "Call to Order",
+        "description": "",
+        "orderById": 1,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": []
+      },
+      {
+        "id": 17754,
+        "title": "Approval of Minutes",
+        "description": "<p>None</p>",
+        "orderById": 2,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": []
+      },
+      {
+        "id": 17755,
+        "title": "Old Business",
+        "description": "<p>None</p>",
+        "orderById": 3,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": []
+      },
+      {
+        "id": 17756,
+        "title": "New Business",
+        "description": "",
+        "orderById": 4,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": [
+          {
+            "id": 3311,
+            "agendaSectionItemId": 4191,
+            "code": "2026-INFO-0214",
+            "fullTitle": "Review and Discussion of Future Redevelopment Options for City-Owned Properties at 14, 28, and 30 Main Street, West Lebanon",
+            "summary": null,
+            "attachments": [
+              {
+                "id": 25013,
+                "name": "Staff Report",
+                "signedUrl": "https://downloads.example.com/attachment/25013.pdf?signature=placeholder",
+                "extension": "pdf",
+                "type": "item-attachment-converted",
+                "attachmentNumber": null
+              }
+            ],
+            "legislativeStatus": null,
+            "recommendedActionText": "<p>Recommended action will be determined based on the discussion of this agenda item.</p>",
+            "itemNumber": null,
+            "isPublic": true,
+            "shortTitle": "Main Street Properties Redevelopment Options"
+          }
+        ]
+      },
+      {
+        "id": 17758,
+        "title": "Other Business",
+        "description": "",
+        "orderById": 5,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": []
+      },
+      {
+        "id": 17760,
+        "title": "Adjournment",
+        "description": "",
+        "orderById": 6,
+        "displayType": "always",
+        "sectionNumber": null,
+        "displayChildSectionsFirst": false,
+        "legislativeItems": []
+      }
+    ]
+  }
+}

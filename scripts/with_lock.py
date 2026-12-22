@@ -13,10 +13,17 @@ from collections.abc import Sequence
 
 from bootstrap import bootstrap
 from postgres import get_engine
-from postgres.lock import ELECTIONS, GEOCODE, NORMALIZE, POLICE_LOG_PARSE, advisory_lock
+from postgres.lock import (
+    ELECTIONS,
+    GEOCODE,
+    MEETINGS,
+    NORMALIZE,
+    POLICE_LOG_PARSE,
+    advisory_lock,
+)
 
 # A typo would otherwise take a lock of its own, which no job waits for.
-LOCKS = (ELECTIONS, GEOCODE, NORMALIZE, POLICE_LOG_PARSE)
+LOCKS = (ELECTIONS, GEOCODE, MEETINGS, NORMALIZE, POLICE_LOG_PARSE)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

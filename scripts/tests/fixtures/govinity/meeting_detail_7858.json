@@ -1,0 +1,83 @@
+{
+  "id": 7858,
+  "title": "City Council Meeting",
+  "date": "2026-10-07T23:00:00.000Z",
+  "location": null,
+  "status": "ended",
+  "startedAt": "2026-10-10T03:13:47.440Z",
+  "completedAt": "2026-10-10T03:13:49.546Z",
+  "cancelledAt": null,
+  "cancelReason": null,
+  "virtualMeetingUrl": null,
+  "meetingDialIn": null,
+  "meetingVirtualId": null,
+  "isHistorical": false,
+  "playbackUrl": null,
+  "meetingBodies": [
+    {
+      "id": 148,
+      "name": "City Council",
+      "overview": "<p></p><h3>About Lebanon City Council</h3><p>The City of Lebanon operates under a City Council/City Manager form of government. A nine-member City Council is elected for two-year terms. City Councilors are volunteers. Elections are held on the second Tuesday in March.&nbsp;</p><p></p><p>The City Council is responsible for establishing City policies. The City Manager is the Chief Executive Officer, appointed by the City Council. The City Manager is responsible for supervising and conducting the day-to-day operations and affairs of the City and for carrying out the policies established by the City Council.</p><p></p><p>Per City Charter, Article III City Council, <a target=\"_blank\" rel=\"noopener\" class=\"text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary\" href=\"https://ecode360.com/16120222#46285398\"><strong><u>\u00a73.04 Compensation</u></strong></a>. \"No councilor, shall, while in office, receive any pay or compensation of any sort, either as councilor or for any other personal services rendered for the benefit of the city, or be employed by the city, or any department or branch thereof, for any compensation, excepting that this provision shall not apply to compensation of call members of the fire department.\"</p><p></p><h3>Contact Information</h3><p>To contact the Lebanon City Council, please use our <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary\" href=\"https://lebanonnh.gov/FormCenter/Citizen-Requests-5/Boards-and-Committees-Contact-Form-134\"><strong><u>Boards and Committees Contact Form</u></strong></a>.&nbsp;</p>"
+    }
+  ],
+  "meetingEventDocuments": [
+    {
+      "id": 9764,
+      "name": "2026-10-07 City Council Meeting Agenda Outline",
+      "orderById": 1,
+      "type": "agenda_outline",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-05T23:29:36.575Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9764.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 9765,
+      "name": "2026-10-07 City Council Meeting Agenda Package",
+      "orderById": 2,
+      "type": "agenda_package",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-05T23:29:36.575Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9765.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 17601,
+      "name": "2026-10-07_ CC_Minutes-FINAL.pdf",
+      "orderById": 3,
+      "type": "minutes",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-05T23:29:36.575Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/17601.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 9766,
+      "name": "2026-10-07 City Council Meeting Public Notice",
+      "orderById": 4,
+      "type": "public_notice",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-05T23:29:36.575Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9766.pdf?signature=placeholder",
+      "extension": "pdf"
+    }
+  ],
+  "isRecessed": false,
+  "selectedLocation": {
+    "id": 7,
+    "name": "Council Chambers, City Hall",
+    "address": {
+      "address1": "51 N. Park St.",
+      "address2": "",
+      "city": "Lebanon",
+      "state": "NH",
+      "postalCode": "03766",
+      "countryCode": "US"
+    }
+  },
+  "agenda": null
+}

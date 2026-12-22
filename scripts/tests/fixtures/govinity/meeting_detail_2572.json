@@ -1,0 +1,95 @@
+{
+  "id": 2572,
+  "title": "Planning Board",
+  "date": "2026-10-12T22:30:00.000Z",
+  "location": null,
+  "status": "ended",
+  "startedAt": "2026-10-12T22:30:00.370Z",
+  "completedAt": "2026-10-13T01:06:34.460Z",
+  "cancelledAt": null,
+  "cancelReason": null,
+  "virtualMeetingUrl": null,
+  "meetingDialIn": null,
+  "meetingVirtualId": null,
+  "isHistorical": false,
+  "playbackUrl": null,
+  "meetingBodies": [
+    {
+      "id": 151,
+      "name": "Planning Board",
+      "overview": "<p>The Planning Board is responsible for reviewing all new construction, except one- and two-family homes, and subdivisions of land occurring in the City. Reviews are carried out under Site Plan and Subdivision Regulations as established by the Board. In addition, the Board reviews, revises, and adopts the City Master Plan.</p>"
+    }
+  ],
+  "meetingEventDocuments": [
+    {
+      "id": 9771,
+      "name": "2026-10-12 Planning Board Agenda Outline",
+      "orderById": 1,
+      "type": "agenda_outline",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-16T16:39:56.072Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9771.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 9772,
+      "name": "2026-10-12 Planning Board Agenda Package",
+      "orderById": 2,
+      "type": "agenda_package",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-16T16:39:56.072Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9772.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 9773,
+      "name": "2026-10-12 Planning Board Public Notice",
+      "orderById": 3,
+      "type": "public_notice",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-16T16:39:56.072Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/9773.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 19786,
+      "name": "2026-10-12_PlnBrd_Minutes-FINAL.pdf",
+      "orderById": 4,
+      "type": "minutes",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-16T16:40:03.161Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/19786.pdf?signature=placeholder",
+      "extension": "pdf"
+    },
+    {
+      "id": 15385,
+      "name": "Planning Board - 2026-10-12 - transcript.txt",
+      "orderById": 5,
+      "type": "transcript",
+      "securityLevel": "public",
+      "updatedAt": "2026-11-16T16:39:56.072Z",
+      "customType": null,
+      "signedUrl": "https://downloads.example.com/doc/15385.txt?signature=placeholder",
+      "extension": "txt",
+      "editedAt": null
+    }
+  ],
+  "isRecessed": false,
+  "selectedLocation": {
+    "id": 7,
+    "name": "Council Chambers, City Hall",
+    "address": {
+      "address1": "51 N. Park St.",
+      "address2": "",
+      "city": "Lebanon",
+      "state": "NH",
+      "postalCode": "03766",
+      "countryCode": "US"
+    }
+  },
+  "agenda": null
+}

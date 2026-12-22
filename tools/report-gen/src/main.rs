@@ -4,6 +4,7 @@ mod activity;
 mod ballots;
 mod db;
 mod elections;
+mod meetings;
 mod officials;
 mod output;
 #[cfg(test)]
@@ -164,6 +165,14 @@ async fn main() -> Result<()> {
         elections.population.places.len()
     );
     output::write_json(&args.output_dir, "elections.json", &elections)?;
+
+    let meetings = meetings::build(&pool).await?;
+    println!(
+        "✓ meetings.json  ({} meetings, {} boards)",
+        meetings.meetings.len(),
+        meetings.boards.len()
+    );
+    output::write_json(&args.output_dir, "meetings.json", &meetings)?;
 
     Ok(())
 }

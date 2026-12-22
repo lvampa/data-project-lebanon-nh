@@ -119,3 +119,11 @@ def test_publish_data_is_run_by_hand_and_only_calls_the_script():
 def test_only_publish_data_reads_a_connection():
     assert {spec.dag_id for spec in SPECS if spec.connection} == {"publish_data"}
     assert SPECS_BY_ID["publish_data"].connection == "r2_data"
+
+
+def test_the_meetings_scraper_runs_nightly_under_its_request_cap():
+    spec = SPECS_BY_ID["govinity_meetings"]
+
+    assert spec.schedule == "30 5 * * *"
+    assert "--max-requests '{{ params.max_requests }}'" in spec.command
+    assert spec.params["max_requests"]["default"] == 600

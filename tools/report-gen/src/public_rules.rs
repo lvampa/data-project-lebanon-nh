@@ -9,11 +9,25 @@ use std::path::PathBuf;
 
 const TABLES: [&str; 3] = ["log_entries", "locations", "location_spellings"];
 const FUNCTION: &str = "call_category(";
+/// The meetings tables keep document text and, later, applicants. Only the views publish.
+const MEETING_TABLES: [&str; 6] = [
+    "meetings",
+    "meeting_documents",
+    "meeting_boards",
+    "meeting_text_checks",
+    "meeting_summaries",
+    "meeting_applications",
+];
+const MEETING_VIEWS: [&str; 2] = ["public_meetings", "public_meeting_documents"];
 
 fn sql_files() -> Vec<(String, String)> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/sql");
+    sql_files_in("src/sql")
+}
+
+fn sql_files_in(folder: &str) -> Vec<(String, String)> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(folder);
     let mut files: Vec<(String, String)> = fs::read_dir(&dir)
-        .expect("src/sql is readable")
+        .unwrap_or_else(|_| panic!("{folder} is readable"))
         .map(|entry| entry.expect("a directory entry").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "sql"))
         .map(|path| {
@@ -177,4 +191,38 @@ fn a_comment_may_name_a_table_but_code_may_not() {
         &code_of("SELECT 1 FROM log_entries -- ok"),
         "log_entries"
     ));
+}
+
+#[test]
+fn no_meetings_query_reads_a_meetings_table() {
+    let files = sql_files_in("src/meetings_sql");
+    assert_ne!(files.len(), 0);
+    for (name, sql) in files {
+        let code = code_of(&sql);
+        for table in MEETING_TABLES {
+            assert!(
+                !names(&code, table),
+                "{name} reads {table}. Read a public meetings view instead."
+            );
+        }
+        assert!(
+            MEETING_VIEWS.iter().any(|view| names(&code, view)),
+            "{name} reads no public meetings view."
+        );
+    }
+}
+
+/// "meetings" is also a module and a word, so only a query reading a table counts here.
+#[test]
+fn no_rust_source_reads_a_meetings_table_inline() {
+    for (name, source) in rust_sources() {
+        for table in MEETING_TABLES {
+            for keyword in ["FROM", "JOIN"] {
+                assert!(
+                    !names(&source, &format!("{keyword} {table}")),
+                    "{name} reads {table}. Put the query in src/meetings_sql and read a view."
+                );
+            }
+        }
+    }
 }

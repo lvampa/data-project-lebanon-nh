@@ -2,7 +2,7 @@
 
 **Status:** In progress
 **Created:** 2026-11-06
-**Updated:** 2026-12-03
+**Updated:** 2026-12-22
 
 ## Overview
 
@@ -34,7 +34,7 @@ It is never the source of truth for a curated value.
 - **A version is one distinct body** for one source and key, identified by a SHA-256 of the body.
   One upsert on `(source, source_key, content_hash)` stores a new version or records a repeat with a seen count and a last-seen time.
   Page-state fields of parcel pages are removed before hashing, so an unchanged page is not a new version.
-- **Sources:** `police_log_pdf` (keyed by canonical URL), `vgsi_parcel` (parcel ID), `nh_sos_business`, and `budget_pdf`.
+- **Sources:** `police_log_pdf` (keyed by canonical URL), `vgsi_parcel` (parcel ID), `nh_sos_business`, `budget_pdf`, and from Govinity `govinity_listing` (page), `govinity_meeting` (meeting ID) and `govinity_document` (document ID, minutes and agenda outlines only).
   Each entry's own text is not stored: it is cut from the archived PDF, so a reprocess can make it again.
 - **Middleware** (`scrapers/middlewares/raw_archive.py`, priority 50) sees the same decompressed, final body as the callback.
   A spider opts in with `archive_source` and `archive_key(response)`.

@@ -17,6 +17,7 @@ from .incident_type_category import IncidentTypeCategory
 from .llc import Llc
 from .location import Location, LocationSpelling
 from .log_entry import LogEntry
+from .meeting import Board, Meeting, MeetingBoard, MeetingDocument, MeetingTextCheck
 from .officer import Officer
 from .pdf_url import PdfUrl
 from .planning_document import PlanningDocument
@@ -28,6 +29,7 @@ from .property_sale import PropertySale
 __all__ = [
     "BallotDocument",
     "BallotQuestion",
+    "Board",
     "BudgetCapitalProject",
     "BudgetDocument",
     "BudgetLineItem",
@@ -45,6 +47,10 @@ __all__ = [
     "Location",
     "LocationSpelling",
     "LogEntry",
+    "Meeting",
+    "MeetingBoard",
+    "MeetingDocument",
+    "MeetingTextCheck",
     "Officer",
     "PdfUrl",
     "PlanningDocument",

@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Created:** 2026-11-18
-**Updated:** 2026-11-18
+**Updated:** 2026-12-22
 
 ## What it is
 
@@ -70,8 +70,10 @@ The thresholds are constants in one place, to be tuned after the first full buil
 
 ## Schedule
 
-Airflow runs the crawl monthly, then the build, then the LLC lookup.
+Airflow runs the crawl monthly, then the build.
 Assessments change once a year, so sales lag by at most a month.
+The LLC lookup runs daily on its own, 5 owners a run, to keep the load on the state site low.
+A run with nothing pending exits without opening a browser.
 
 ## Open questions
 

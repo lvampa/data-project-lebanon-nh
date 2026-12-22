@@ -114,3 +114,19 @@ def test_any_other_error_status_is_returned_for_the_caller_to_handle():
     response = asyncio.run(requests.get("https://example.com/a"))
 
     assert response.status == 500
+
+
+def test_after_a_refusal_no_further_request_is_sent():
+    clock = FakeClock()
+    context = FakeContext(statuses=[429])
+    requests = polite(context, clock)
+
+    async def two() -> None:
+        with pytest.raises(SourceRefused):
+            await requests.get("https://example.com/a")
+        await requests.get("https://example.com/b")
+
+    with pytest.raises(SourceRefused):
+        asyncio.run(two())
+
+    assert len(context.sent) == 1

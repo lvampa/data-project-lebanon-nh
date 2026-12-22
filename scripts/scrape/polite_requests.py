@@ -42,13 +42,35 @@ class PoliteRequests:
         self._sleep = sleep
         self._sent = 0
         self._last_start: float | None = None
+        self._refused: SourceRefused | None = None
 
     @property
     def requests_sent(self) -> int:
         return self._sent
 
     async def get(self, url: str) -> APIResponse:
-        raise NotImplementedError
+        await self._wait_for_turn(url)
+        return self._checked(url, await self._context.get(url))
 
     async def post(self, url: str, data: Mapping[str, Any]) -> APIResponse:
-        raise NotImplementedError
+        await self._wait_for_turn(url)
+        return self._checked(url, await self._context.post(url, data=data))
+
+    async def _wait_for_turn(self, url: str) -> None:
+        if self._refused is not None:
+            raise self._refused
+        if self._sent >= self._max_requests:
+            raise RequestCapReached
+        if self._last_start is not None:
+            wait = self._gap_seconds - (self._clock() - self._last_start)
+            if wait > 0:
+                await self._sleep(wait)
+        self._last_start = self._clock()
+        self._sent += 1
+
+    def _checked(self, url: str, response: APIResponse) -> APIResponse:
+        if response.status in REFUSED_STATUSES:
+            # Once refused, every later call raises too, so no caller can send another.
+            self._refused = SourceRefused(url, response.status)
+            raise self._refused
+        return response

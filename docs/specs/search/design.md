@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Created:** 2026-06-10
-**Updated:** 2026-12-03
+**Updated:** 2026-12-22
 
 ## Overview
 
@@ -33,6 +33,10 @@ GET /api/search ──> api/services/search.py ──> SEARCH_TYPES (nine entrie
 - **Registry:** `SEARCH_TYPES` holds one `SearchType` per entity: properties, incidents, planning meetings, planning documents, city staff, officers, LLCs, budget line items and budget capital projects.
   Each names its select, its short, long, identifier and ranking fields, its order, and the fields it hides (`owner_address`, `raw_text`).
   A tenth type is one more entry.
+- **Later: meeting applicants.**
+  Once the board meetings spec stores `meeting_applications`, it becomes a type, searched by applicant name with its links to LLCs and properties, so the operator can see how active one applicant is.
+  It is for the admin and the private API only; the public site never searches or lists people.
+  The planning meeting and document types move to `meetings` and `meeting_documents` when the CivicClerk job is retired.
 - **Address normalization:** the uppercased query is looked up in `location_spellings.raw_address`; if found, the location's name is searched and returned as `normalized_query`.
 - **One type failing** (for example a table that was dropped) returns an empty list for that type, logs it, and the other types still return.
 - **Long text:** `planning_documents` gets a stored generated tsvector column, so nothing is recomputed per query.

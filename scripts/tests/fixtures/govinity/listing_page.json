@@ -1,0 +1,37 @@
+{
+  "total": 2,
+  "items": [
+    {
+      "id": "meeting-2",
+      "title": "Regular Meeting",
+      "startDate": "2026-12-28T23:30:00Z",
+      "location": "Example Room",
+      "status": "Scheduled",
+      "bodies": [{"id": "board-1", "name": "Planning Board"}],
+      "hasRecording": false,
+      "hasTranscript": false,
+      "documents": [
+        {"id": "doc-3", "type": "agenda", "updatedAt": "2026-12-20T15:00:00Z"}
+      ]
+    },
+    {
+      "id": "meeting-1",
+      "title": "Regular Meeting",
+      "startDate": "2026-12-14T23:30:00Z",
+      "location": "Example Room",
+      "status": "Held",
+      "bodies": [
+        {"id": "board-1", "name": "Planning Board"},
+        {"id": "board-9", "name": "Example Disbanded Committee"}
+      ],
+      "hasRecording": true,
+      "hasTranscript": true,
+      "documents": [
+        {"id": "doc-1", "type": "minutes", "updatedAt": "2026-12-18T15:00:00Z"},
+        {"id": "doc-2", "type": "agenda_package", "updatedAt": "2026-12-10T15:00:00Z"},
+        {"id": "doc-4", "type": "transcript", "updatedAt": "2026-12-15T15:00:00Z"},
+        {"id": "doc-5", "type": "recording", "updatedAt": "2026-12-15T15:00:00Z"}
+      ]
+    }
+  ]
+}

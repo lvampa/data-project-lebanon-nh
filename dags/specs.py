@@ -95,6 +95,23 @@ SPECS = [
         tags=("planning",),
     ),
     DagSpec(
+        dag_id="govinity_meetings",
+        schedule="30 5 * * *",  # 5:30am daily
+        # The request cap spreads the backfill of about 6,750 requests over about 12 nights,
+        # 5 seconds apart. After that a run is the listing and a few new documents.
+        command="python -m scripts.scrape.govinity_meetings --max-requests '{{ params.max_requests }}'",
+        timeout=timedelta(hours=2),
+        tags=("meetings",),
+        params={
+            "max_requests": {
+                "default": 600,
+                "type": "integer",
+                "minimum": 1,
+                "description": "The most requests this run may send to Govinity",
+            },
+        },
+    ),
+    DagSpec(
         dag_id="city_staff",
         schedule="0 4 1 * *",  # 4am on the 1st of every month
         cwd="scrapers",

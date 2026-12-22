@@ -158,6 +158,14 @@ def _check_officials(block: dict[str, Any] | None) -> list[str]:
     return problems
 
 
+# A key in meetings.json named like one of these could carry a resident's words.
+MEETING_PRIVATE_KEYS = ("text", "pages", "file_name", "transcript", "applicant")
+
+
+def check_meetings(export: Path) -> list[str]:
+    raise NotImplementedError
+
+
 def check_officials_capacity(export: Path) -> list[str]:
     """Warnings, not failures: a seat that lists more holders than the office has.
 

@@ -11,6 +11,7 @@ together:
   normalize cannot change a location between the privacy holds, the export and its check.
 - GEOCODE: two runs would double the request rate to Nominatim.
 - ELECTIONS: two runs of the clerk results job would replace the same sheet's rows at once.
+- MEETINGS: two runs of the Govinity scraper would double the request rate to Govinity.
 """
 
 import hashlib
@@ -23,6 +24,7 @@ POLICE_LOG_PARSE = "police_log_parse"
 NORMALIZE = "normalize"
 GEOCODE = "geocode"
 ELECTIONS = "elections"
+MEETINGS = "meetings"
 
 
 def lock_key(name: str) -> int:

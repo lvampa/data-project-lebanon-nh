@@ -718,7 +718,9 @@ def test_a_document_missing_from_a_good_detail_is_flagged_removed(db_session):
     flagged = dict(
         db_session.execute(
             select(MeetingDocument.govinity_document_id, MeetingDocument.removed_at)
-        ).tuples()
+        )
+        .tuples()
+        .all()
     )
     assert flagged == {"1": None, "2": NOW}
 

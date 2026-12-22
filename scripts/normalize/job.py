@@ -111,7 +111,8 @@ def run(
             )
 
         settled: dict[str, int] = {}
-        batches: dict[str, list[list[Group]]] = {name: [] for name in FIELD_NAMES}
+        # Only the chosen fields, so a field left out of this run lends no calls.
+        batches: dict[str, list[list[Group]]] = {f.name: [] for f in chosen}
         for chosen_field in chosen:
             waiting = chosen_field.waiting(session)
             plan = chosen_field.plan(session, redo)

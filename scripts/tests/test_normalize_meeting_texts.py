@@ -30,14 +30,16 @@ def add_meeting(
     session.flush()
 
 
-def item(raw: str, names_person: bool) -> LocationItem:
+def item(
+    raw: str, names_person: bool, *, unsure: bool = False, street: str = ""
+) -> LocationItem:
     return LocationItem(
         raw=raw,
-        unsure=False,
+        unsure=unsure,
         kind="place",
         normalized_address=raw,
         geocode_query=raw,
-        street="",
+        street=street,
         names_person=names_person,
         name_names_person=False,
     )
@@ -113,7 +115,7 @@ def test_an_unsure_answer_stays_hidden(db_session):
     texts.store(
         db_session,
         Group((raw,)),
-        Accepted(item(raw, names_person=False), needs_review=True),
+        Accepted(item(raw, names_person=False, unsure=True), needs_review=True),
         "ai-call-1",
     )
 
@@ -122,6 +124,24 @@ def test_an_unsure_answer_stays_hidden(db_session):
     )
     assert check is not None
     assert check.names_person is True
+
+
+def test_a_street_off_the_parcel_list_does_not_hide_a_title(db_session):
+    texts = MeetingTexts(STREETS)
+    raw = "Regular Meeting"
+
+    texts.store(
+        db_session,
+        Group((raw,)),
+        Accepted(item(raw, names_person=False, street="Nowhere Rd"), needs_review=True),
+        "ai-call-1",
+    )
+
+    check = db_session.scalar(
+        select(MeetingTextCheck).where(MeetingTextCheck.raw_text == raw)
+    )
+    assert check is not None
+    assert check.names_person is False
 
 
 def test_a_redo_sends_old_ai_checks_but_never_a_human_one(db_session):

@@ -93,9 +93,9 @@ class MeetingTexts:
         values = {
             # Only the person flags are kept; the normalized address is not used.
             # An answer the model was unsure of stays hidden until a person clears it.
-            "names_person": item.names_person
-            or item.name_names_person
-            or accepted.needs_review,
+            # The check's needs_review also covers a street off the parcel list, which
+            # is about the address, not a person, so it is not used here.
+            "names_person": item.names_person or item.name_names_person or item.unsure,
             "failed_attempts": 0,
             "source": "ai",
             "prompt_version": self.version(),

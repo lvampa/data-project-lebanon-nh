@@ -141,10 +141,13 @@ pub fn entries_from(meetings: &[MeetingRow], documents: &[DocumentRow]) -> Vec<M
 fn what_it_has(meeting: &MeetingRow, kinds: &[&str]) -> Vec<&'static str> {
     let has_kind = |wanted: &[&str]| kinds.iter().any(|kind| wanted.contains(kind));
     [
-        ("agenda", has_kind(&["agenda", "agenda_package"])),
+        ("agenda", has_kind(&["agenda_outline", "agenda_package"])),
         ("minutes", has_kind(&["minutes"])),
         ("recording", meeting.has_recording),
-        ("transcript", meeting.has_transcript),
+        (
+            "transcript",
+            meeting.has_transcript || has_kind(&["transcript"]),
+        ),
     ]
     .into_iter()
     .filter_map(|(name, has)| has.then_some(name))
@@ -244,7 +247,7 @@ mod tests {
         let mut row = meeting(1, "2026-01-12", "Held", &["Planning Board"]);
         row.has_transcript = true;
         row.has_recording = true;
-        let documents = ["minutes", "agenda_package", "attachment"].map(|kind| DocumentRow {
+        let documents = ["minutes", "agenda_outline", "public_notice"].map(|kind| DocumentRow {
             meeting_id: 1,
             kind: kind.to_string(),
         });

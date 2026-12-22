@@ -24,6 +24,7 @@ dependencies = [
 migrate = "scripts.migrate:main"
 normalize = "scripts.normalize.job:main"
 ballot-questions = "scripts.ingest.ballot_questions:main"
+budget-line-items = "scripts.ingest.budget_line_items:main"
 ai-eval = "scripts.evals.cli:main"
 ai-eval-cases = "scripts.evals.labels:main"
 geocode = "scripts.normalize.geocode:main"

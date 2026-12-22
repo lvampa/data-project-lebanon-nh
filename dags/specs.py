@@ -78,12 +78,13 @@ SPECS = [
         command="python -m maintenance.build_properties",
         timeout=timedelta(hours=1),
         tags=("property",),
-        triggers=("llc_lookup",),
     ),
     DagSpec(
         dag_id="llc_lookup",
-        schedule=None,
-        command="python scripts/scrape/scrape_llcs.py --limit 50",
+        # A few lookups a day on the state site. A run with nothing pending exits
+        # before it opens a browser.
+        schedule="0 8 * * *",  # 8am daily
+        command="python scripts/scrape/scrape_llcs.py --limit 5",
         timeout=timedelta(hours=1),
         tags=("property", "llc"),
     ),

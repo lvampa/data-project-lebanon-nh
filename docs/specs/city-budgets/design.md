@@ -2,17 +2,20 @@
 
 **Status:** Done
 **Created:** 2026-06-07
-**Updated:** 2026-11-14
+**Updated:** 2026-12-09
 
 ## Overview
 
-Four steps run on their own and hand off through the database or files.
+The steps run on their own and hand off through the database or files.
 A Scrapy spider finds the Budget Book and Line Items PDF for each fiscal year and records them in `budget_documents`.
 A download script fetches pending PDFs and writes their text to disk with `pypdf`.
-An external Claude Code agent reads the text and writes one JSON handoff file.
-An import script validates that file and upserts it into `budget_line_items` and `budget_capital_projects`.
+The `budget-line-items` command parses one year's line items text in code and upserts `budget_line_items`.
+An external Claude Code agent reads capital projects and writes one JSON handoff file.
+An import script validates that file and upserts it into `budget_capital_projects`.
 Generated files stay out of git.
-The PDFs from 2016 to 2026 extract cleanly with `pypdf`, so no OCR is needed.
+Only 2026 is published as a single Line Items PDF.
+2025 is one PDF per department, 2018 to 2024 are Publitas flipbooks, and 2016 and 2017 are sectioned PDFs.
+The parser has only been run on 2026.
 
 ## Data flow
 
@@ -20,8 +23,9 @@ The PDFs from 2016 to 2026 extract cleanly with `pypdf`, so no OCR is needed.
 lebanonnh.gov index page
   -> budget_discovery spider (monthly DAG) -> BudgetDocumentPipeline -> budget_documents
   -> scripts/scrape/download_budget_pdfs.py -> scripts/data/budgets/{year}-{type}.pdf and .txt
-  -> Claude Code agent (outside this repo)   -> budget_data.json
-  -> scripts/ingest/import_budget_data.py    -> budget_line_items, budget_capital_projects
+     -> budget-line-items {year}                -> budget_line_items
+     -> Claude Code agent (outside this repo)   -> budget_data.json
+        -> scripts/ingest/import_budget_data.py -> budget_capital_projects
 ```
 
 - **Discovery:** the spider follows the budget links on the index page, reads the fiscal year from each year page URL, and matches link text to a document type.
@@ -31,30 +35,43 @@ lebanonnh.gov index page
   The pipeline is idempotent, so extra runs cost nothing.
 - **Download:** the script handles documents with `text_extracted` false, one at a time, and commits after each.
   A failure stops the run and leaves the rest pending.
-- **Extraction agent:** it reads the `.txt` files and writes one JSON array, one object per fiscal year, with `line_items` and `capital_projects`.
-  It skips "Total Department" subtotal rows, takes the department from the section heading, and takes the fund name from the fund code in the GL number.
-- **Import:** the script strips an optional Markdown fence, checks that each year entry has an integer `fiscal_year`, and upserts one year at a time.
+- **Line item parser:** a row is a GL number, a description and three amounts (prior year amended, requested, approved).
+  The department is the section heading, and the fund comes from the fund code in the GL number.
+  Every department must add up to its printed "Total Department" row in all three columns, and every line that starts with a GL number must be accounted for.
+  Any mismatch fails the year before anything is written, and so does a column header for a different year than the one asked for.
+  A run upserts the year and deletes its rows that are no longer in the file, in one transaction.
+  The capital projects page has only two amount columns and no department totals, so its rows are counted and left to the agent.
+  A row with three amounts on a page without the prior year header also fails the year, because skipping a row of zeros would not change any total.
+  An account printed in two reports is stored once, and fails the year if the two prints differ in any field, the department included.
+- **Extraction agent:** it reads the `.txt` files and writes one JSON array, one object per fiscal year, with `capital_projects`.
+- **Import:** the script strips an optional Markdown fence, checks that each year entry has an integer `fiscal_year`, and upserts capital projects one year at a time.
+  It rejects a file that carries `line_items`, so an old agent prompt cannot overwrite parsed rows.
 
 ## Data model
 
 - `budget_documents`: unique on `(fiscal_year, document_type)`, with `source_url`, `text_extracted` and `scraped_at`.
 - `budget_line_items`: unique on `(fiscal_year, gl_number)`, with fund code and name, department, description, and three amounts (prior year amended, requested, approved).
 - `budget_capital_projects`: unique on `(fiscal_year, gl_number)`, with project name, fund and two amounts.
-- GL numbers look like `FFFF-GGGG-SSSS-TTTT-CCCC`; the first four digits are the fund code (1100 General Fund, 2108 Solid Waste, 2110 Water, 2115 Wastewater, 2120 Airport, 1455 to 1477 capital and airport projects).
+- GL numbers look like `FFFF-GGGG-SSSS-TTTT-CCCC`, sometimes with a sixth group; the first four digits are the fund code (1100 General Fund, 2108 Solid Waste, 2110 Water, 2115 Wastewater, 2120 Airport, 1455 to 1477 capital and airport projects, 2147 Properties Revolving Fund, 2200 Downtown Lebanon, 2210 Airport Technology Park).
+  The text gives no name for funds 2135 and 2142, so they are stored by number.
+  A fund code not listed here logs a warning and is named by number, or by its page title when that title ends in "FUND".
 - Department totals come from a `GROUP BY` query, not a table.
 
 ## Failure handling
 
 - A year page with no fiscal year in its URL, or a link that matches no document type, is skipped with a warning.
 - A missing handoff file stops the import with a message to run the agent first; bad JSON stops it before any write.
-- A line item missing a required key fails that year's import, and earlier years stay committed.
+- A capital project missing a required key, or any `line_items`, stops the import before any write.
 
 ## Decisions
 
 - **Separate discovery, download, extraction and import.**
   Each step can be re-run alone, and the AI step stays outside the codebase.
   Rejected: one end-to-end job, because a bad extraction would force a fresh download.
-- **File handoff to an external agent.**
+- **Line items parsed in code.**
+  The rows have a fixed shape and the printed totals prove the result.
+  This follows the vision line "Fixed rules go first, and AI sees only what the rules cannot settle."
+- **File handoff to an external agent for capital projects.**
   It matches incident type categorization and keeps the agent on a subscription plan instead of the billed API.
 - **No URL queue.**
   About 20 PDFs do not justify the queue the police log spiders use.

@@ -94,6 +94,8 @@ class MeetingDocument(Base):
     archived: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
+    # Set when Govinity's detail no longer lists the document, cleared if it returns.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     scraped_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 

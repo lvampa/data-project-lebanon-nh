@@ -77,6 +77,26 @@ def test_a_removed_meeting_and_its_documents_are_not_public(db_session):
     )
 
 
+def test_a_removed_document_is_not_public(db_session):
+    meeting = add_meeting(db_session, "m-1")
+    for govinity_id, removed_at in (("d-1", NOW), ("d-2", None)):
+        db_session.add(
+            MeetingDocument(
+                govinity_document_id=govinity_id,
+                meeting_id=meeting.id,
+                kind="minutes",
+                source={},
+                removed_at=removed_at,
+                scraped_at=NOW,
+            )
+        )
+    db_session.flush()
+
+    rows = db_session.execute(text("SELECT * FROM public_meeting_documents")).all()
+
+    assert len(rows) == 1
+
+
 def test_an_unchecked_title_or_location_is_null(db_session):
     add_meeting(db_session, "m-1", title="Regular Meeting", location="Example Room")
 

@@ -66,7 +66,7 @@ CREATE VIEW public_meeting_documents AS
 SELECT d.meeting_id, d.kind, d.govinity_updated_at
 FROM meeting_documents d
 JOIN meetings m ON m.id = d.meeting_id
-WHERE m.removed_at IS NULL
+WHERE m.removed_at IS NULL AND d.removed_at IS NULL
 """
 
 
@@ -133,6 +133,7 @@ def upgrade() -> None:
         sa.Column("sha256", sa.Text(), nullable=True),
         sa.Column("size_bytes", sa.Integer(), nullable=True),
         sa.Column("archived", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("removed_at", sa.DateTime(), nullable=True),
         sa.Column("scraped_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["meeting_id"], ["meetings.id"]),
         sa.PrimaryKeyConstraint("id"),

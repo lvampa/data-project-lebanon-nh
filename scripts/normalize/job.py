@@ -3,7 +3,7 @@
 Run from the repo root, with Postgres and MongoDB up (`docker compose up -d postgres
 mongo`) and `claude` logged in:
 
-    uv run normalize [--field incident_type|location] [--redo]
+    uv run normalize [--field incident_type|location|meeting_text] [--redo]
 
 The job is a workflow, not an agent. Code finds the waiting values, settles what rules
 can, sends the rest in batches to a backend that has no tools, checks every answer,
@@ -34,11 +34,12 @@ from scripts.normalize.backends import (
 )
 from scripts.normalize.checks import AnswerOffSchema
 from scripts.normalize.fields import Field, Group, IncidentTypes, Locations
+from scripts.normalize.meeting_texts import MeetingTexts
 from scripts.normalize.streets import load_street_list
 
 BATCH_SIZE = 50
 CALLS_PER_FIELD = 5
-FIELD_NAMES = ("incident_type", "location")
+FIELD_NAMES = ("incident_type", "location", "meeting_text")
 
 
 @dataclass(frozen=True)
@@ -97,9 +98,12 @@ def run(
         every_field: dict[str, Field] = {
             "incident_type": IncidentTypes(),
             "location": Locations(streets),
+            "meeting_text": MeetingTexts(streets),
         }
         chosen = [every_field[name] for name in FIELD_NAMES if name in fields]
-        result.street_list_was_empty = "location" in fields and not streets
+        result.street_list_was_empty = not streets and any(
+            name in fields for name in ("location", "meeting_text")
+        )
         if result.street_list_was_empty:
             logfire.error(
                 "no streets in the parcel table; no location AI calls this run. "

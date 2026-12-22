@@ -2,11 +2,8 @@
 //! each on Govinity. The page works out "the next 14 days" in the browser, since the export
 //! is run by hand.
 
-// Removed by whoever fills in the stubs: `expect` fails the build once nothing is dead.
-#![expect(dead_code, reason = "scaffold: the stubs below do not read these yet")]
-
 use anyhow::Result;
-use chrono::{NaiveDate, NaiveDateTime, Utc};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
 use std::collections::BTreeMap;
@@ -77,19 +74,94 @@ pub async fn build(pool: &PgPool) -> Result<MeetingsFile> {
 
 /// Held meetings per board per year, cancelled ones left out, and each board's last one.
 pub fn boards_from(meetings: &[MeetingRow], today: NaiveDate) -> Vec<BoardSummary> {
-    let _ = (meetings, today);
-    unimplemented!("boards_from")
+    let mut by_board: BTreeMap<&str, BoardSummary> = BTreeMap::new();
+    for meeting in meetings {
+        for name in &meeting.boards {
+            by_board
+                .entry(name)
+                .or_insert_with(|| BoardSummary {
+                    name: name.clone(),
+                    slug: slug_of(name),
+                    held_by_year: BTreeMap::new(),
+                    last_held: None,
+                })
+                .count_if_held(meeting, today);
+        }
+    }
+    by_board.into_values().collect()
+}
+
+impl BoardSummary {
+    fn count_if_held(&mut self, meeting: &MeetingRow, today: NaiveDate) {
+        let Some(day) = held_day(meeting, today) else {
+            return;
+        };
+        *self.held_by_year.entry(day.year().to_string()).or_default() += 1;
+        self.last_held = self.last_held.max(Some(day));
+    }
+}
+
+/// The day of a meeting that has been held: dated before today and not cancelled.
+fn held_day(meeting: &MeetingRow, today: NaiveDate) -> Option<NaiveDate> {
+    let cancelled = meeting
+        .status
+        .as_deref()
+        .is_some_and(|status| status.eq_ignore_ascii_case("cancelled"));
+    let day = meeting.starts_at?.date();
+    (!cancelled && day < today).then_some(day)
 }
 
 pub fn entries_from(meetings: &[MeetingRow], documents: &[DocumentRow]) -> Vec<MeetingEntry> {
-    let _ = (meetings, documents);
-    unimplemented!("entries_from")
+    let mut kinds: BTreeMap<i32, Vec<&str>> = BTreeMap::new();
+    for document in documents {
+        kinds
+            .entry(document.meeting_id)
+            .or_default()
+            .push(&document.kind);
+    }
+    meetings
+        .iter()
+        .map(|meeting| {
+            let own_kinds = kinds.get(&meeting.id).map_or(&[][..], Vec::as_slice);
+            MeetingEntry {
+                id: meeting.id,
+                title: meeting.title.clone(),
+                starts_at: meeting.starts_at,
+                boards: meeting.boards.iter().map(|name| slug_of(name)).collect(),
+                location: meeting.location.clone(),
+                status: meeting.status.clone(),
+                url: meeting.portal_url.clone(),
+                has: what_it_has(meeting, own_kinds),
+            }
+        })
+        .collect()
+}
+
+/// Which of agenda, minutes, recording and transcript a meeting has, in that order.
+fn what_it_has(meeting: &MeetingRow, kinds: &[&str]) -> Vec<&'static str> {
+    let has_kind = |wanted: &[&str]| kinds.iter().any(|kind| wanted.contains(kind));
+    [
+        ("agenda", has_kind(&["agenda_outline", "agenda_package"])),
+        ("minutes", has_kind(&["minutes"])),
+        ("recording", meeting.has_recording),
+        (
+            "transcript",
+            meeting.has_transcript || has_kind(&["transcript"]),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(name, has)| has.then_some(name))
+    .collect()
 }
 
 /// The board page's address, such as `planning-board`.
 pub fn slug_of(board: &str) -> String {
-    let _ = board;
-    unimplemented!("slug_of")
+    board
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 #[cfg(test)]
@@ -168,6 +240,35 @@ mod tests {
         assert_eq!(entries[0].url, meetings[0].portal_url);
         assert_eq!(entries[0].boards, ["planning-board"]);
         assert_eq!(entries[0].has, ["minutes"]);
+    }
+
+    #[test]
+    fn a_meeting_has_what_its_documents_and_flags_say_in_order() {
+        let mut row = meeting(1, "2026-01-12", "Held", &["Planning Board"]);
+        row.has_transcript = true;
+        row.has_recording = true;
+        let documents = ["minutes", "agenda_outline", "public_notice"].map(|kind| DocumentRow {
+            meeting_id: 1,
+            kind: kind.to_string(),
+        });
+
+        let entries = entries_from(&[row], &documents);
+
+        assert_eq!(
+            entries[0].has,
+            ["agenda", "minutes", "recording", "transcript"]
+        );
+    }
+
+    #[test]
+    fn a_meeting_without_a_date_is_never_held() {
+        let mut row = meeting(1, "2026-01-12", "Held", &["Planning Board"]);
+        row.starts_at = None;
+
+        let boards = boards_from(&[row], today());
+
+        assert!(boards[0].held_by_year.is_empty());
+        assert_eq!(boards[0].last_held, None);
     }
 
     #[test]

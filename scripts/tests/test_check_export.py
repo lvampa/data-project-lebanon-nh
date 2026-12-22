@@ -81,6 +81,7 @@ def export(tmp_path: Path) -> Path:
     ):
         write(tmp_path, name, [])
     write(tmp_path, "elections.json", valid_elections())
+    write(tmp_path, "meetings.json", {"boards": [], "meetings": []})
     write(tmp_path, "stats.json", {"total": 100, "mapped_total": 90})
     write(tmp_path, "addresses.json", [{"id": "main-st"}])
     write(tmp_path, "places/main-st.json", {})

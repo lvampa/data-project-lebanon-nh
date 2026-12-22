@@ -8,6 +8,7 @@ from mongo.ai_calls import AiCallLog
 from postgres.models.crawl_run import CrawlRun
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.log_entry import LogEntry
+from postgres.models.meeting import Meeting, MeetingTextCheck
 from postgres.models.property import Property
 from postgres_testing.location_rows import add_row, the_row
 from sqlalchemy import select, text
@@ -1557,3 +1558,56 @@ def test_a_business_or_institution_named_after_someone_is_published(
     published = db_session.execute(text("SELECT location FROM public_log_entries"))
     assert published.scalars().all() == [name]
     assert privacy_holds.mark(db_session) == (0, 0)
+
+
+# =====================================================================
+# meeting titles and locations
+# =====================================================================
+
+
+def test_a_meeting_text_is_checked_for_a_person_and_a_human_check_is_kept(
+    db_session, call_log
+):
+    add_parcels(db_session, "7 Main St")
+    for govinity_id, location in (
+        ("m-1", "Site Walk ZZ Placeholder Rd"),
+        ("m-2", "Hall"),
+    ):
+        db_session.add(
+            Meeting(
+                govinity_meeting_id=govinity_id,
+                title="Regular Meeting",
+                location=location,
+                portal_url=f"https://public.govinity.com/portal/lebanonnh/{govinity_id}",
+                source={},
+                scraped_at=NOW,
+            )
+        )
+    db_session.add(
+        MeetingTextCheck(
+            raw_text="Hall", names_person=False, source="human", checked_at=NOW
+        )
+    )
+    db_session.commit()
+    backend = FakeBackend(
+        replies=[
+            location_answer(
+                "Regular Meeting", "Site Walk ZZ Placeholder Rd", names_person=False
+            )
+        ]
+    )
+    backend.replies[0]["items"][1]["names_person"] = True
+
+    result = run(backend, call_log, fields=("meeting_text",))
+
+    checks = {
+        check.raw_text: (check.names_person, check.source)
+        for check in db_session.scalars(select(MeetingTextCheck))
+    }
+    assert checks == {
+        "Regular Meeting": (False, "ai"),
+        "Site Walk ZZ Placeholder Rd": (True, "ai"),
+        "Hall": (False, "human"),
+    }
+    assert sent_values(backend) == ["Regular Meeting", "Site Walk ZZ Placeholder Rd"]
+    assert result.summary("meeting_text").waiting == 0

@@ -71,7 +71,12 @@ def test_triggered_dags_have_no_schedule():
 
 def test_the_property_jobs_run_in_order():
     assert "build_properties" in SPECS_BY_ID["vgsi_property"].triggers
-    assert "llc_lookup" in SPECS_BY_ID["build_properties"].triggers
+
+
+def test_the_llc_lookup_runs_daily_on_its_own():
+    spec = SPECS_BY_ID["llc_lookup"]
+    assert spec.schedule == "0 8 * * *"
+    assert all("llc_lookup" not in other.triggers for other in SPECS)
 
 
 def test_the_police_log_reprocess_is_run_by_hand_and_nothing_triggers_it():

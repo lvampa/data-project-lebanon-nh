@@ -2,31 +2,32 @@
 
 **Status:** In progress
 **Created:** 2026-11-23
-**Updated:** 2026-12-03
+**Updated:** 2026-12-22
 
 ## Overview
 
-The site's code deploys from GitHub Actions to Cloudflare Pages when a commit lands on main.
+The site's code deploys from GitHub Actions to Cloudflare Workers, as static assets with no Worker script, when a commit lands on main.
 The data is published separately, to a data host described below.
 The build contains no data, so CI can build it.
 
 The deploy is its own workflow, `.github/workflows/deploy.yml`, which runs when a push lands on main and touches `frontend/**`, `scripts/deploy.sh` or the workflow itself.
 That push is its only trigger.
 A redeploy is "Re-run all jobs" on the last run, and a deploy from another branch is a local `scripts/deploy.sh`.
-Re-running an older run deploys that older commit over a newer one, so it is a rollback; the Pages Rollback in the Cloudflare dashboard is the intended way to do that.
+Re-running an older run deploys that older commit over a newer one, so it is a rollback; the Worker's Deployments rollback in the Cloudflare dashboard, or `wrangler rollback`, is the intended way to do that.
 A backend-only merge does not deploy.
 It does not wait on `ci-ok`, since `ci.yml` is checks only.
 It relies on `ci-ok` being a required check on pull requests, so nothing merges without passing, and the workflow fails on a broken build, so nothing broken ships.
 The frontend job also runs `bun run build` on every PR, so a build break fails the PR and not main.
 The deploy workflow runs `bash scripts/deploy.sh` and nothing else for the build and the upload, so a hand run and CI cannot drift.
-The script runs `bun ci --ignore-scripts`, then `bun run build` in `frontend/web`, then `wrangler pages deploy out --branch=main`.
+The script runs `bun ci --ignore-scripts`, then `bun run build` in `frontend/web`, then `wrangler deploy`.
 `--dry-run` stops before the upload.
 There is no staging step and no smoke check: if the build passes, it ships.
 `scripts/deploy.sh` replaces the old hand-run script, which uploaded a build with data in it and ran no checks.
 A hand run ships whatever is checked out, on any branch, with local changes and ignored files such as a `.env.local`.
 That is the operator's call, and CI is the path that builds a clean checkout of main.
 The script makes no git calls, runs from the repo root with paths relative to it, and exits with a message if it is run from anywhere else.
-It reads `CLOUDFLARE_PAGES_PROJECT`, and auth comes from `wrangler login` locally or the token in CI.
+The Worker's name and asset settings are in `frontend/web/wrangler.jsonc`: the `out` folder, and `not_found_handling: "404-page"` so a missing path gets Next's `404.html`, as Pages did on its own.
+Auth comes from `wrangler login` locally or the token in CI.
 
 ## Data in the browser
 
@@ -180,13 +181,14 @@ The repo is public, so the workflow is narrow:
   The export is not under `public/`, so a clean checkout has no data there.
   A leftover `frontend/web/public/data` from the old export location would be uploaded by a hand run, so delete that folder.
 
-Pages is used as a direct upload only, with no GitHub connection on the Cloudflare project.
+The Worker is deployed by upload only, with no Workers Builds connection to GitHub.
 Otherwise Cloudflare would build pull request branches on its own.
+The custom domain is added to the Worker in the dashboard, not in `wrangler.jsonc`, so the token needs no zone permission.
+Workers serves custom domains only on zones whose nameservers are on Cloudflare, which the site's domain is.
 
 Repository settings, set by the operator:
-- Secret `CLOUDFLARE_API_TOKEN`, in the `production` environment, with the Cloudflare Pages: Edit permission only.
+- Secret `CLOUDFLARE_API_TOKEN`, in the `production` environment, with the account permission Workers Scripts: Edit only.
 - Variable `CLOUDFLARE_ACCOUNT_ID`.
-- Variable `CLOUDFLARE_PAGES_PROJECT`, the name of the Pages project.
 - Branch protection on main: `ci-ok` required, "Require branches to be up to date before merging" on, and direct pushes blocked with no admin bypass.
   The deploy workflow does not wait on `ci-ok`, so these settings are what stop untested code from shipping.
   A push that bypasses them deploys whatever it contains, and the script catches a broken build but not a failing test.
@@ -204,6 +206,11 @@ Repository settings, set by the operator:
   Rejected: `workflow_run`, which runs against the default branch's latest commit and is a trigger that zizmor flags as dangerous.
   Rejected: `needs: ci-ok` in the same file, which ties the deploy to every check, including the ones a frontend deploy does not depend on.
   The cost is that nothing in the workflow proves the checks passed, so `ci-ok` has to stay required in branch protection.
+- **Workers static assets, not Pages.**
+  Cloudflare now points new static sites to Workers, and the Pages project was never made, so nothing moves.
+  The site has no server code, so the Worker is only an `assets` folder and costs nothing per request.
+  Workers needs the domain's nameservers on Cloudflare, which they are.
+  Rejected: staying on Pages, which still works but is no longer where Cloudflare is building.
 - **One script for CI and hand runs.**
   Rejected: a workflow with its own build and upload steps, which would drift from what a person runs.
   The token is in the step's environment, but the script runs the install and the build without the Cloudflare variables, so only the Wrangler line sees them.
@@ -217,23 +224,23 @@ Repository settings, set by the operator:
   Pinning only wrangler would let its dependencies resolve fresh on each run.
   Bump the version by hand.
 - **No staging, no smoke check.**
-  Pages keeps every deployment, so a bad one is undone with Rollback in the Cloudflare dashboard or the rollback API.
+  Workers keeps past versions, so a bad one is undone with a rollback in the dashboard or `wrangler rollback`.
   The site is a hobby site and the checks run first.
 
 ## Cost
 
-Everything stays on free tiers: Pages free, the R2 free tier, and GitHub Actions on a public repo.
-Pages Free allows 500 builds a month, and the plan is fewer than 5 deploys a month.
+Everything stays on free tiers: Workers free, the R2 free tier, and GitHub Actions on a public repo.
+Requests for static assets on Workers are free, and with no Worker script no request is billed.
 
-## Cloudflare Pages limits
+## Cloudflare Workers limits
 
-Checked against the Cloudflare docs on 2026-11-24:
-- Free plan: 20,000 files per site and 25 MiB per file.
+Checked against the Cloudflare Workers limits page on 2026-12-22:
+- Free plan: 20,000 static asset files per Worker version and 25 MiB per file.
 - A build with no data is under 100 files, so the limits matter only if the data ever goes back into the build.
-- Free Functions requests are not used.
+- No Worker script runs, so no request counts against the free request limit.
 
 ## Open questions
 
 - How the data gets into the bucket, for example from an Airflow job.
   Until it does, the deployed site has no data.
-- Whether the Pages project keeps the name `lebanon-pd-log`.
+- Whether the Worker keeps the name `lebanon-data-project`, set in `frontend/web/wrangler.jsonc`.

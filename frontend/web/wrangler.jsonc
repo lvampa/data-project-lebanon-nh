@@ -1,0 +1,12 @@
+// The site is a static Worker: Cloudflare serves the `out` folder from `bun run build`, with
+// no Worker script. scripts/deploy.sh is the only thing that deploys it.
+{
+    "$schema": "../node_modules/wrangler/config-schema.json",
+    "name": "lebanon-data-project",
+    "compatibility_date": "2026-12-22",
+    "assets": {
+        "directory": "./out",
+        // Next's static export writes 404.html. Pages served it on its own; Workers needs telling.
+        "not_found_handling": "404-page",
+    },
+}

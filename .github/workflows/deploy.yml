@@ -1,6 +1,6 @@
 name: Deploy
 
-# The static site, built and uploaded to Cloudflare Pages when code merges to main.
+# The static site, built and uploaded to Cloudflare Workers when code merges to main.
 # There is no `needs: ci-ok` here: `ci-ok` must be a required check on pull requests, so
 # what merges has passed, and scripts/deploy.sh fails on a broken build. No pull_request
 # trigger, no workflow_run and no manual trigger. A redeploy is "Re-run all jobs" on the last
@@ -43,11 +43,10 @@ jobs:
 
       # One entrypoint for the build and the upload, so a hand run and CI cannot drift.
       # The script keeps these variables away from the install and the build.
-      - name: Build and deploy to Cloudflare Pages
+      - name: Build and deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           # Unset until the data host exists, and then the pages read /data.
           NEXT_PUBLIC_DATA_URL: ${{ vars.NEXT_PUBLIC_DATA_URL }}
         run: bash scripts/deploy.sh

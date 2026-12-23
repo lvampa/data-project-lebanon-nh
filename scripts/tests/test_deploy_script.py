@@ -41,3 +41,10 @@ def test_the_worker_serves_the_static_export_with_its_404_page():
     assert config["assets"] == {"directory": "./out", "not_found_handling": "404-page"}
     # A Worker script would bill each request, and the site has no server code.
     assert "main" not in config
+
+
+def test_the_worker_is_reachable_on_its_custom_domain_only():
+    text = re.sub(r"^\s*//.*$", "", WRANGLER_CONFIG.read_text(), flags=re.M)
+    config = json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+    assert config["workers_dev"] is False
+    assert config["preview_urls"] is False

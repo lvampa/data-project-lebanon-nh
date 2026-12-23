@@ -4,6 +4,10 @@
     "$schema": "../node_modules/wrangler/config-schema.json",
     "name": "lebanon-data-project",
     "compatibility_date": "2026-12-22",
+    // The site lives on its custom domain only. Wrangler turns workers.dev on at every deploy
+    // unless this says not to.
+    "workers_dev": false,
+    "preview_urls": false,
     "assets": {
         "directory": "./out",
         // Next's static export writes 404.html. Pages served it on its own; Workers needs telling.

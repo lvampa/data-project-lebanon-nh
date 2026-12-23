@@ -172,7 +172,7 @@ The repo is public, so the workflow is narrow:
 - It runs in the `production` environment, which is limited to the main branch in the repository settings.
   The API token is a secret of that environment, so a branch cannot read it.
 - `permissions: contents: read`, and every action is pinned by SHA.
-- Wrangler is a devDependency of `frontend/web` at `~4.168`, and the lockfile fixes the exact version that `bun ci` installs, failing on a stale lockfile.
+- Wrangler is a devDependency of `frontend/web` at `~4.169`, and the lockfile fixes the exact version that `bun ci` installs, failing on a stale lockfile.
   Both CI installs and the script use `bun ci --ignore-scripts`.
   Bun runs the install scripts of packages on its built-in default trust list unless told not to, so the flag is what keeps them off.
 - The deploy workflow has only the `push` trigger, and its own file, so a trigger added to `ci.yml` later cannot deploy by accident.
@@ -184,11 +184,15 @@ The repo is public, so the workflow is narrow:
 The Worker is deployed by upload only, with no Workers Builds connection to GitHub.
 Otherwise Cloudflare would build pull request branches on its own.
 The custom domain is added to the Worker in the dashboard, not in `wrangler.jsonc`, so the token needs no zone permission.
+`workers_dev` and `preview_urls` are off in `wrangler.jsonc`, so the site has no second public address on `workers.dev`.
+Wrangler turns workers.dev on at every deploy unless the config says not to, and a CI deploy on an account with no workers.dev subdomain would fail asking for one.
 Workers serves custom domains only on zones whose nameservers are on Cloudflare, which the site's domain is.
 
 Repository settings, set by the operator:
 - Secret `CLOUDFLARE_API_TOKEN`, in the `production` environment, with the account permission Workers Scripts: Edit only.
 - Variable `CLOUDFLARE_ACCOUNT_ID`.
+- In Cloudflare, Web Analytics turned on for the custom domain's hostname in the zone.
+  Pages turned it on per project, and a Worker has no such switch, so without this the visit counts the privacy and AI policy pages describe do not happen.
 - Branch protection on main: `ci-ok` required, "Require branches to be up to date before merging" on, and direct pushes blocked with no admin bypass.
   The deploy workflow does not wait on `ci-ok`, so these settings are what stop untested code from shipping.
   A push that bypasses them deploys whatever it contains, and the script catches a broken build but not a failing test.
@@ -219,8 +223,8 @@ Repository settings, set by the operator:
 - **Fetch in the browser, not at build time.**
   CI has no database and no export, so a build that needs data cannot run there.
   Cost: the four lists are not in the page HTML, so a crawler that does not run JavaScript sees a loading state.
-- **Wrangler at `~4.168`, in the lockfile, not `bunx wrangler@x`.**
-  The range is the operator's choice, so patch releases of 4.168 are accepted, and the lockfile fixes the one that installs.
+- **Wrangler at `~4.169`, in the lockfile, not `bunx wrangler@x`.**
+  The range is the operator's choice, so patch releases of 4.169 are accepted, and the lockfile fixes the one that installs.
   Pinning only wrangler would let its dependencies resolve fresh on each run.
   Bump the version by hand.
 - **No staging, no smoke check.**

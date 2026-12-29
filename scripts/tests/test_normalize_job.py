@@ -762,6 +762,22 @@ def test_a_text_leaves_its_place_when_an_entry_without_the_code_arrives(
     assert len(backend.calls) == 1
 
 
+def test_a_reopened_text_is_not_copied_back_from_its_code_placed_sibling(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_locations(db_session, "EXAMPLE RD", "EXAMPLE ROAD", place_code="L EXAMPLE")
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert sent_values(backend) == ["EXAMPLE RD"]
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Store, Example Rd"
+
+
 def test_a_new_spelling_does_not_copy_a_place_that_came_from_a_code(
     db_session, call_log
 ):

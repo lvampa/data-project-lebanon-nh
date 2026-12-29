@@ -12,6 +12,7 @@ import { percent } from '@/lib/elections/turnout'
 import type { OwnerRow, PropertiesSummary } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
+import { Panel } from '@/components/panel'
 
 const KIND: Record<OwnerRow['kind'], string> = {
   company: 'Company',
@@ -21,10 +22,10 @@ const KIND: Record<OwnerRow['kind'], string> = {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4.5 shadow-md">
+    <Panel className="p-4.5">
       <p className="text-display-3 tabular-nums">{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{label}</p>
-    </div>
+    </Panel>
   )
 }
 

@@ -17,6 +17,7 @@ import {
   type WeekRange,
 } from '@/lib/police-views/findings'
 import { weekNote, weekStart } from './weeks'
+import { PageSection } from '@/components/page-section'
 
 interface Props {
   activity: Activity
@@ -71,10 +72,7 @@ export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) 
   )
 
   return (
-    <section aria-labelledby="busy-heading" className="grid gap-4">
-      <h2 id="busy-heading" className="text-display-3">
-        When Police Are Busiest
-      </h2>
+    <PageSection id="busy-heading" title="When Police Are Busiest">
       <p className="-mt-2 text-sm text-muted-foreground">{coverage}</p>
 
       <div className={BOX}>
@@ -91,7 +89,7 @@ export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) 
       <div className={BOX}>
         <StayChart rows={stayRows(activity, kept)} calls={allVisits(activity, kept)} />
       </div>
-    </section>
+    </PageSection>
   )
 }
 

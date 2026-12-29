@@ -1,4 +1,4 @@
-import { ChartCard } from '@/components/elections/chart-parts'
+import { ChartCard } from '@/components/charts/chart-parts'
 import { dollars, type BarRow } from '@/lib/government/budget'
 
 // Horizontal bars, biggest first. The name sits above its bar so it reads the same on a phone.

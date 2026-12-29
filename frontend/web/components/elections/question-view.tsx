@@ -10,8 +10,8 @@ import { findQuestion, questionTitle } from '@/lib/elections/questions'
 import { neededToPass, summarizeQuestion } from '@/lib/elections/results'
 import { count, longDate, percent } from '@/lib/elections/turnout'
 import type { ElectionsFile, Question } from '@/lib/elections/types'
+import { LINK } from '@/components/link-class'
 
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
 const WARDS = ['Ward 1', 'Ward 2', 'Ward 3']
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {

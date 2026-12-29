@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { ChartCard, TipBox } from '@/components/elections/chart-parts'
+import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { SampleBadge } from '@/components/sample-badge'
 import { money } from '@/lib/properties/format'
 import {
@@ -17,6 +17,7 @@ import {
   SAMPLE_PERMITS_BY_YEAR,
   SAMPLE_RECENT_PERMITS,
 } from '@/lib/properties/stub'
+import { PageSection } from '@/components/page-section'
 
 const TYPES = ['residential', 'commercial', 'demolition', 'solar', 'other'] as const
 const config: ChartConfig = Object.fromEntries(
@@ -30,18 +31,13 @@ const config: ChartConfig = Object.fromEntries(
 export function BuildingSection() {
   const years = SAMPLE_PERMITS_BY_YEAR.years.map((y) => ({ year: y.year, ...y.by_type }))
   return (
-    <section aria-labelledby="building-heading" className="flex flex-col gap-4">
-      <div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 id="building-heading" className="text-display-3">
-            What&apos;s Being Built
-          </h2>
-          <SampleBadge />
-        </div>
-        <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          Sample numbers, until permit records are added.
-        </p>
-      </div>
+    <PageSection
+      id="building-heading"
+      title="What's Being Built"
+      badge={<SampleBadge />}
+      sub="Sample numbers, until permit records are added."
+      prose
+    >
       <ChartCard title="Permits by Year" sub="By type of permit.">
         <ChartContainer
           config={config}
@@ -124,6 +120,6 @@ export function BuildingSection() {
           ))}
         </TableBody>
       </Table>
-    </section>
+    </PageSection>
   )
 }

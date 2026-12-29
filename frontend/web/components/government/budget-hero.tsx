@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { describeChange, dollars, type Change } from '@/lib/government/budget'
+import { StatTile } from '@/components/stat-tile'
 
 // The headline: one fund's total for one kind, how it moved from the year before, and where it
 // comes from.
@@ -17,7 +18,7 @@ export function BudgetHero({
   source: ReactNode
 }) {
   return (
-    <div role="group" aria-label={label} className="rounded-2xl bg-accent p-6">
+    <StatTile label={label}>
       <p className="eyebrow">{label}</p>
       <p className="mt-1 text-display-1 tabular-nums">
         {total === null ? 'Not added yet' : dollars(total)}
@@ -28,6 +29,6 @@ export function BudgetHero({
         </p>
       )}
       <div className="mt-3">{source}</div>
-    </div>
+    </StatTile>
   )
 }

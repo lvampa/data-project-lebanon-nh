@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { TipBox } from '@/components/elections/chart-parts'
+import { TipBox } from '@/components/charts/chart-parts'
 import { money } from '@/lib/properties/format'
 
 const config: ChartConfig = { total: { label: 'Assessed value', color: 'var(--chart-1)' } }

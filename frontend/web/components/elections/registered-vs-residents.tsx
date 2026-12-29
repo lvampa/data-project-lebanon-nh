@@ -8,7 +8,7 @@ import {
   PhoneLegend,
   TipBox,
   type DotProps,
-} from '@/components/elections/chart-parts'
+} from '@/components/charts/chart-parts'
 import { popFor, type Population } from '@/lib/population/population'
 import { cityTotals, count, percent } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'

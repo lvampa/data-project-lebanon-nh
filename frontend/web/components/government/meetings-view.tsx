@@ -8,9 +8,10 @@ import { DATA_FILES } from '@/lib/data'
 import { easternToday, longDate } from '@/lib/government/dates'
 import { GOVINITY_URL, isStale, type MeetingsFile } from '@/lib/government/meetings'
 import { BoardCard } from './board-card'
-import { PageHeader } from './page-header'
 import { SourceNote } from '@/components/source-note'
 import { UpcomingList } from './upcoming-list'
+import { PageHeader } from '@/components/page-header'
+import { PageSection } from '@/components/page-section'
 
 export function MeetingsView() {
   const file = useDataFile(DATA_FILES.meetings, { schema: meetingsFileSchema })
@@ -24,6 +25,8 @@ export function MeetingsView() {
     <div className="flex flex-col gap-10">
       <PageStatus states={[file]} />
       <PageHeader
+        eyebrow="Government"
+        eyebrowHref="/government"
         title="Board Meetings"
         lede="The city's boards and commissions, with a link to each meeting on Govinity."
       />
@@ -31,21 +34,21 @@ export function MeetingsView() {
         <p>No board meetings are published yet.</p>
       ) : (
         <>
-          <section aria-labelledby="next-heading" className="flex flex-col gap-4">
-            <div>
-              <h2 id="next-heading" className="text-display-3">
-                Next 14 Days
-              </h2>
-              {file.status !== 'error' && (
-                <p className="mt-1 text-sm text-muted-foreground">
+          <PageSection
+            id="next-heading"
+            title="Next 14 Days"
+            sub={
+              file.status !== 'error' && (
+                <>
                   Updated{' '}
                   <Figure
                     value={data && longDate(easternToday(new Date(data.generated_at)))}
                     className="min-w-32"
                   />
-                </p>
-              )}
-            </div>
+                </>
+              )
+            }
+          >
             <Await states={[file]} reserve="min-h-96">
               {([meetings]) => (
                 <>
@@ -58,15 +61,12 @@ export function MeetingsView() {
                 </>
               )}
             </Await>
-          </section>
-          <section aria-labelledby="boards-heading" className="flex flex-col gap-4">
-            <h2 id="boards-heading" className="text-display-3">
-              How Often Each Board Meets
-            </h2>
+          </PageSection>
+          <PageSection id="boards-heading" title="How Often Each Board Meets">
             <Await states={[file]} reserve="min-h-96">
               {([meetings]) => <Boards data={meetings} today={today} />}
             </Await>
-          </section>
+          </PageSection>
         </>
       )}
       <SourceNote

@@ -6,6 +6,7 @@ import type { Activity } from '@/lib/police-views/activity'
 import { leftOutLine } from '@/lib/police-views/findings'
 import { tally, topOf, typical, type Tally } from '@/lib/police-views/counts'
 import { HourStrip } from './hour-strip'
+import { PageSection } from '@/components/page-section'
 
 interface Props {
   activity: Activity
@@ -41,18 +42,17 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
   )
 
   return (
-    <section aria-labelledby="officers-heading">
-      <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2.5">
-        <div>
-          <h2 id="officers-heading" className="text-display-3">
-            Who Handled the Activity
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}
-            {rangeLabel}. {leftOutLine(leftOut)}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">{coverage}</p>
-        </div>
+    <PageSection
+      id="officers-heading"
+      title="Who Handled the Activity"
+      sub={
+        <>
+          {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}
+          {rangeLabel}. {leftOutLine(leftOut)}
+          <span className="mt-1 block">{coverage}</span>
+        </>
+      }
+      actions={
         <Tabs
           variant="pill"
           items={[
@@ -62,8 +62,9 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
           value={sort}
           onChange={(id) => setSort(id as Sort)}
         />
-      </div>
-
+      }
+      className="gap-3.5"
+    >
       {shown.length === 0 ? (
         <p className="text-muted-foreground">
           No activity matches these filters. Try a wider date range.
@@ -82,11 +83,11 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
           ))}
         </ol>
       )}
-      <p className="mt-3.5 text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Self-initiated means the officer started the entry: a patrol, a check or a stop. Dispatched
         means the officer was sent to a call. Time on scene runs from arrival to clearing.
       </p>
-    </section>
+    </PageSection>
   )
 }
 

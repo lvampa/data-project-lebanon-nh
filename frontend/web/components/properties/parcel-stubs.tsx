@@ -10,8 +10,7 @@ import {
 import { SampleBadge } from '@/components/sample-badge'
 import { money } from '@/lib/properties/format'
 import type { ParcelDetail, ZonesFile } from '@/lib/properties/types'
-
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
+import { LINK } from '@/components/link-class'
 
 // A section whose data may still be a placeholder. It says so whenever the block is a stub.
 export function ParcelSection({

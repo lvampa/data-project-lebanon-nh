@@ -19,8 +19,7 @@ import {
 import { longDate } from '@/lib/elections/turnout'
 import { latestRate, money, taxEstimate, typeLabel } from '@/lib/properties/format'
 import type { ParcelDetail, PropertiesSummary, Sale, ZonesFile } from '@/lib/properties/types'
-
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
+import { LINK } from '@/components/link-class'
 
 const monthYear = (date: string) =>
   new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })

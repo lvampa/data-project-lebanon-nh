@@ -9,7 +9,7 @@ import {
   PhoneLegend,
   TipBox,
   type DotProps,
-} from '@/components/elections/chart-parts'
+} from '@/components/charts/chart-parts'
 import {
   KIND_COLOR,
   KIND_LABEL,

@@ -6,6 +6,7 @@ import type { WeekRange } from '@/lib/police-views/findings'
 import { buildRoads, type Road } from '@/lib/police-views/roads'
 import type { Address } from '@/lib/types'
 import { WeekBars } from './week-bars'
+import { PageSection } from '@/components/page-section'
 
 interface Props {
   // The addresses with the counts the filters keep, as the map shows them.
@@ -34,17 +35,12 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
   const weekMax = Math.max(1, ...shown.flatMap((road) => road.weeks.slice(range.first)))
 
   return (
-    <section aria-labelledby="roads-heading">
-      <div className="mb-3.5">
-        <h2 id="roads-heading" className="text-display-3">
-          Roads with the Most Activity
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The number counts the entries on the road, the places listed on it and its crossings. The
-          crossings show on the map.
-        </p>
-      </div>
-
+    <PageSection
+      id="roads-heading"
+      title="Roads with the Most Activity"
+      sub="The number counts the entries on the road, the places listed on it and its crossings. The crossings show on the map."
+      className="gap-3.5"
+    >
       {shown.length === 0 ? (
         <p className="text-muted-foreground">
           No activity matches these filters. Try a wider date range.
@@ -65,8 +61,8 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
           ))}
         </ol>
       )}
-      <p className="mt-3.5 text-sm text-muted-foreground">Striped weeks are missing some logs.</p>
-    </section>
+      <p className="text-sm text-muted-foreground">Striped weeks are missing some logs.</p>
+    </PageSection>
   )
 }
 

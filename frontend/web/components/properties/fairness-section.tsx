@@ -1,7 +1,7 @@
 'use client'
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, TipBox } from '@/components/elections/chart-parts'
+import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { Section } from '@/components/properties/section'
 import { ASSESSOR, TAX_RATES } from '@/components/properties/sources'
 import type { PropertiesSummary } from '@/lib/properties/types'

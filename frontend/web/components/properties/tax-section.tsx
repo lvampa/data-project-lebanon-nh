@@ -3,13 +3,14 @@ import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { Input } from '@project/ui/components/ui/input'
-import { ChartCard, TipBox } from '@/components/elections/chart-parts'
+import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { Section } from '@/components/properties/section'
 import { TAX_RATES } from '@/components/properties/sources'
 import { latestRate, money, taxEstimate } from '@/lib/properties/format'
 import type { PropertiesSummary, TaxRate } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
+import { Panel } from '@/components/panel'
 
 const PARTS: { key: 'city' | 'local_school' | 'state_school' | 'county'; label: string }[] = [
   { key: 'city', label: 'City' },
@@ -106,7 +107,7 @@ function Estimator({ rate, start }: { rate: TaxRate; start: number }) {
   const [text, setText] = useState(String(start))
   const assessed = Number(text.replace(/[^0-9.]/g, ''))
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4.5 shadow-md">
+    <Panel className="flex flex-col gap-2 p-4.5">
       <label htmlFor="assessed-value" className="text-base font-semibold">
         Assessed value
       </label>
@@ -122,7 +123,7 @@ function Estimator({ rate, start }: { rate: TaxRate; start: number }) {
           ? `About ${money(taxEstimate(assessed, rate.total))} a year at the ${rate.year} rate.`
           : 'Type a value to see an estimate.'}
       </p>
-    </div>
+    </Panel>
   )
 }
 

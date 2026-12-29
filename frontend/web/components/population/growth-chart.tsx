@@ -1,7 +1,7 @@
 'use client'
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { TipBox } from '@/components/elections/chart-parts'
+import { TipBox } from '@/components/charts/chart-parts'
 import {
   growthSince,
   niceStep,

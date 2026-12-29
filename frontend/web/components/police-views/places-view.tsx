@@ -10,6 +10,7 @@ import type { WeekRange } from '@/lib/police-views/findings'
 import type { Address } from '@/lib/types'
 import { HourStrip } from './hour-strip'
 import { WeekBars } from './week-bars'
+import { PageSection } from '@/components/page-section'
 
 interface Props {
   addresses: Address[]
@@ -32,17 +33,12 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
   const weekMax = Math.max(1, ...ranked.flatMap(([, t]) => t.weeks.slice(range.first)))
 
   return (
-    <section aria-labelledby="places-heading">
-      <div className="mb-3.5">
-        <h2 id="places-heading" className="text-display-3">
-          Places with the Most Incidents and Alarms
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Incidents at the place, whoever started them, and every alarm, false or not. Leaves out
-          traffic stops, patrols and checks, paperwork, and the police station.
-        </p>
-      </div>
-
+    <PageSection
+      id="places-heading"
+      title="Places with the Most Incidents and Alarms"
+      sub="Incidents at the place, whoever started them, and every alarm, false or not. Leaves out traffic stops, patrols and checks, paperwork, and the police station."
+      className="gap-3.5"
+    >
       {ranked.length === 0 ? (
         <p className="text-muted-foreground">
           No incidents or alarms match these filters. Try a wider date range.
@@ -66,11 +62,11 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
           ))}
         </ol>
       )}
-      <p className="mt-3.5 text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Night is 7pm to 7am. Striped weeks are missing some logs. The station is left out because
         reports taken there are logged at the station, not where they happened.
       </p>
-    </section>
+    </PageSection>
   )
 }
 

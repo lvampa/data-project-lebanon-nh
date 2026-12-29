@@ -6,14 +6,8 @@ import { electionId, isCounted } from '@/lib/elections/turnout'
 import type { ElectionsFile } from '@/lib/elections/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
-
-function TurnoutHeading() {
-  return (
-    <h2 id="turnout-heading" className="scroll-mt-24 text-display-3">
-      Voter Turnout by Ward
-    </h2>
-  )
-}
+import { PageSection } from '@/components/page-section'
+import { Panel } from '@/components/panel'
 
 interface Props {
   data: ElectionsFile
@@ -22,12 +16,11 @@ interface Props {
 
 export function TurnoutSection({ view }: { view: DataState<Props> }) {
   return (
-    <section aria-labelledby="turnout-heading" className="flex flex-col gap-4">
-      <TurnoutHeading />
+    <PageSection id="turnout-heading" title="Voter Turnout by Ward" anchored>
       <Await states={[view]} reserve="min-h-160 sm:min-h-145">
         {([shown]) => <Turnout data={shown.data} selectedId={shown.selectedId} />}
       </Await>
-    </section>
+    </PageSection>
   )
 }
 
@@ -39,14 +32,14 @@ function Turnout({ data, selectedId }: Props) {
   return (
     <>
       {election && isCounted(election) && (
-        <div className="grid overflow-hidden rounded-xl border border-border bg-card shadow-md md:grid-cols-3">
+        <Panel className="grid overflow-hidden md:grid-cols-3">
           <div className="h-80 sm:h-130 md:col-span-2">
             <WardMap wards={data.wards} election={election} onHover={setHovered} />
           </div>
           <div className="border-t border-border md:border-t-0 md:border-l">
             <WardTable election={election} hovered={hovered} />
           </div>
-        </div>
+        </Panel>
       )}
 
       <p className="border-l-3 border-chart-1 pl-3 text-sm text-muted-foreground">

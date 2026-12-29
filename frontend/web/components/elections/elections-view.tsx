@@ -19,6 +19,8 @@ import { usePageSections, type Section } from '@/components/use-page-sections'
 import { scrollToSection } from '@/lib/scroll-to-section'
 import { mapData, type DataState } from '@/components/use-data-file'
 import type { ElectionsExport } from '@/components/elections/use-elections'
+import { PageHeader } from '@/components/page-header'
+import { PageSection } from '@/components/page-section'
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
@@ -28,13 +30,11 @@ function subscribeToHash(onChange: () => void) {
 // The links under the title are the page's sections, read from its headings.
 export function ElectionsHeader({ sections = [] }: { sections?: Section[] }) {
   return (
-    <header>
-      <p className="eyebrow">Elections</p>
-      <h1 className="mt-1.5 text-display-2">Lebanon Election Data</h1>
-      <p className="mt-2 max-w-prose text-muted-foreground">
-        Lebanon election results from city sources, going back to 2015. These results are visualized
-        to show each election in detail and trends over time.
-      </p>
+    <PageHeader
+      eyebrow="Elections"
+      title="Lebanon Election Data"
+      lede="Lebanon election results from city sources, going back to 2015. These results are visualized to show each election in detail and trends over time."
+    >
       {/* Below the widest screens the margin has no room for the column of sections, so the
           links sit under the title. */}
       <nav aria-label="On this page" className="mt-3 3xl:hidden">
@@ -54,7 +54,7 @@ export function ElectionsHeader({ sections = [] }: { sections?: Section[] }) {
           ))}
         </ul>
       </nav>
-    </header>
+    </PageHeader>
   )
 }
 
@@ -112,14 +112,11 @@ export function ElectionsView({ file }: { file: DataState<ElectionsExport> }) {
       <ElectionsHeader sections={sections} />
       <div ref={content} className="relative flex flex-col gap-12">
         <TurnoutSection view={view} />
-        <section aria-labelledby="voters-heading" className="flex flex-col gap-4">
-          <h2 id="voters-heading" className="scroll-mt-24 text-display-3">
-            Voter Turnout Over Time
-          </h2>
+        <PageSection id="voters-heading" title="Voter Turnout Over Time" anchored>
           <Await states={[view]} reserve="min-h-96">
             {([shown]) => <Charts shown={shown} />}
           </Await>
-        </section>
+        </PageSection>
         <ElectionResults
           election={mapData(view, (shown) => shown.selected)}
           population={data?.population}

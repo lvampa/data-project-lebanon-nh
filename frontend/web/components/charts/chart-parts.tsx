@@ -1,6 +1,8 @@
 'use client'
 import { usePlotArea, useYAxisScale } from 'recharts'
 import type { ReactNode } from 'react'
+import { cn } from '@project/ui/lib/utils'
+import { Panel } from '@/components/panel'
 
 // A card for one chart: a title, a line under it, the chart, and the notes.
 export function ChartCard({
@@ -21,14 +23,12 @@ export function ChartCard({
 }) {
   const Heading = level === 2 ? 'h2' : 'h3'
   return (
-    <section
-      className={`rounded-xl border border-border bg-card p-4.5 shadow-md ${className ?? ''}`}
-    >
+    <Panel as="section" className={cn('p-4.5', className)}>
       <Heading className="text-xl font-semibold">{title}</Heading>
       {sub && <p className="mb-2 text-sm text-muted-foreground">{sub}</p>}
       {children}
       {notes && <div className="mt-3.5 text-sm text-muted-foreground">{notes}</div>}
-    </section>
+    </Panel>
   )
 }
 

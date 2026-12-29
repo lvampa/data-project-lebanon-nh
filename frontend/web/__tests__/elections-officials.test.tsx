@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { electionsFileSchema, officialsBlockSchema, questionSchema } from '@project/ui/lib/schemas'
-import { SAMPLE_QUESTIONS } from '@/lib/elections/questions-stub'
 import { ElectionsView } from '@/components/elections/elections-view'
 import { OfficialsView } from '@/components/elections/officials-view'
 import { QuestionView } from '@/components/elections/question-view'
@@ -11,6 +10,8 @@ import { FullResults } from '@/components/elections/full-results'
 import { allResults } from '@/lib/elections/full-results'
 import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
 import { OFFICIALS_STUB } from '../scripts/sample/officials-stub'
+import { SAMPLE_QUESTIONS } from '../scripts/sample/questions-stub'
+import { buildElections } from '../scripts/sample/elections'
 import { howTheyGotTheSeat, monthsLeft } from '@/lib/elections/officials'
 import { ElectionResults } from '@/components/elections/election-results'
 import {
@@ -207,7 +208,8 @@ describe('a ballot question page', () => {
   const real = allQuestions(data)
   const noThreshold = real.find((e) => e.question.threshold === null)!
   const withThreshold = real.find((e) => e.question.threshold !== null)!
-  const sample = findQuestion(data, 'sample-article')!
+  const sampleData = buildElections()
+  const sample = findQuestion(sampleData, 'sample-article')!
 
   it('says the wording is not on record, and shows no result without a threshold', () => {
     render(<QuestionView id={noThreshold.id} data={data} />)
@@ -230,7 +232,7 @@ describe('a ballot question page', () => {
   })
 
   it('keeps the sample page on a date no real election has', () => {
-    render(<QuestionView id={sample.id} data={data} />)
+    render(<QuestionView id={sample.id} data={sampleData} />)
 
     expect(sample.date).toBe('2099-01-01')
     expect(data.elections.some((e) => e.date === sample.date)).toBe(false)
@@ -238,7 +240,7 @@ describe('a ballot question page', () => {
   })
 
   it('shows every sample field, labeled sample data', () => {
-    render(<QuestionView id={sample.id} data={data} />)
+    render(<QuestionView id={sample.id} data={sampleData} />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sample Article' })).toBeInTheDocument()
     expect(screen.getByText('School district')).toBeInTheDocument()
@@ -251,7 +253,7 @@ describe('a ballot question page', () => {
   })
 
   it('puts the ballot wording first, then the summary with its AI label and warning', () => {
-    render(<QuestionView id={sample.id} data={data} />)
+    render(<QuestionView id={sample.id} data={sampleData} />)
 
     const wording = screen.getByRole('heading', { name: 'Ballot Wording' })
     const summary = screen.getByRole('region', { name: 'AI summary' })
@@ -280,12 +282,12 @@ describe('a ballot question page', () => {
   })
 
   it('puts the state sample on a state election, and the others on a city one', () => {
-    expect(findQuestion(data, 'sample-amendment')!.kind).toBe('general')
-    expect(findQuestion(data, 'sample-article')!.kind).toBe('city')
+    expect(findQuestion(sampleData, 'sample-amendment')!.kind).toBe('general')
+    expect(findQuestion(sampleData, 'sample-article')!.kind).toBe('city')
   })
 
   it("shows Lebanon's vote on a state question, and never passed or failed", () => {
-    render(<QuestionView id="sample-amendment" data={data} />)
+    render(<QuestionView id="sample-amendment" data={sampleData} />)
 
     expect(screen.getByRole('heading', { name: "Lebanon's Vote" })).toBeInTheDocument()
     expect(screen.getByText('State')).toBeInTheDocument()
@@ -423,8 +425,7 @@ describe('full election data', () => {
     expect(screen.getByText('Question for state')).toBeInTheDocument()
   })
 
-  it('never lists a sample question, but gives every real one its own id', () => {
-    expect(entries.some((e) => e.sample || e.id.startsWith('sample-'))).toBe(false)
+  it('gives every question its own id', () => {
     expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length)
   })
 })
@@ -624,9 +625,19 @@ describe('the Elections page', () => {
 describe('the contract with the export', () => {
   it('accepts the checked-in data, the sample officials and the sample questions', () => {
     expect(electionsFileSchema.safeParse(data).success).toBe(true)
+    expect(electionsFileSchema.safeParse(buildElections()).success).toBe(true)
     expect(officialsBlockSchema.safeParse(OFFICIALS_STUB).success).toBe(true)
     for (const { question } of SAMPLE_QUESTIONS) {
       expect(questionSchema.safeParse(question).success).toBe(true)
     }
   })
+})
+
+describe('a question that is not on record', () => {
+  it.each(['sample-article', 'sample-amendment', 'no-such-question'])(
+    'finds nothing for %s on the real data',
+    (id) => {
+      expect(findQuestion(data, id)).toBeUndefined()
+    },
+  )
 })

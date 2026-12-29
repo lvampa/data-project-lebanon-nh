@@ -24,7 +24,6 @@ const entry = (date: string, checklist: number | null): QuestionEntry => ({
   kind: 'city',
   question: question('city'),
   passed: true,
-  sample: false,
   checklist,
 })
 

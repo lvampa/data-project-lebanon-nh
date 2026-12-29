@@ -1,7 +1,7 @@
 // SAMPLE DATA. Every title, number and source below is made up to show the layout of a question
-// page. Its name and date match no real election, and nothing in the real list links to it. Replace
-// this file with the questions the export writes. The page labels it "Sample data".
-import type { Question } from './types'
+// page. Its name and date match no real election. Only the sample server serves these, and the page
+// labels them "Sample data".
+import type { Question } from '../../lib/elections/types'
 
 export const SAMPLE_QUESTIONS: { date: string; question: Question }[] = [
   {

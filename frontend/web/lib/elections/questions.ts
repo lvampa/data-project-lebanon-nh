@@ -1,5 +1,4 @@
 import { summarizeQuestion } from './results'
-import { SAMPLE_QUESTIONS } from './questions-stub'
 import type { Election, ElectionKind, ElectionsFile, Question, QuestionBody } from './types'
 
 export interface QuestionEntry {
@@ -9,7 +8,6 @@ export interface QuestionEntry {
   question: Question
   // The result, or null while the share needed to pass is not on record.
   passed: boolean | null
-  sample: boolean
   // The names on the election's checklist, or null when the sheet gives no ward counts.
   checklist: number | null
 }
@@ -47,17 +45,8 @@ export const questionIds = (date: string, questions: Question[]): string[] =>
 export const raceAnchors = (date: string, offices: string[]): string[] =>
   uniqueIds(offices.map((office) => raceAnchor(date, office)))
 
-function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
-  const elections = sample
-    ? SAMPLE_QUESTIONS.map((s) => ({
-        date: s.date,
-        // A state question is on the state's ballot.
-        kind: (s.question.body === 'state' ? 'general' : 'city') as ElectionKind,
-        questions: [s.question],
-        wards: undefined,
-      }))
-    : data.elections
-  return elections.flatMap(({ date, kind, questions = [], wards = [] }) => {
+function entries(data: ElectionsFile): QuestionEntry[] {
+  return data.elections.flatMap(({ date, kind, questions = [], wards = [] }) => {
     const ids = questionIds(date, questions)
     const checklist = wards.length > 0 ? wards.reduce((sum, ward) => sum + ward.checklist, 0) : null
     return questions.map((question, i) => ({
@@ -66,7 +55,6 @@ function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
       kind,
       question,
       passed: summarizeQuestion(question).passed,
-      sample,
       checklist,
     }))
   })
@@ -101,12 +89,10 @@ export function yesReach(entry: QuestionEntry, population: ElectionsFile['popula
 
 // Every ballot question the clerk's sheets hold, newest first.
 export const allQuestions = (data: ElectionsFile): QuestionEntry[] =>
-  entries(data, false).sort((a, b) => b.date.localeCompare(a.date))
+  entries(data).sort((a, b) => b.date.localeCompare(a.date))
 
-// One question by id. The placeholder questions are reachable here, to show the page's layout,
-// and are never part of the list.
 export const findQuestion = (data: ElectionsFile, id: string | null): QuestionEntry | undefined =>
-  [...entries(data, false), ...entries(data, true)].find((e) => e.id === id)
+  entries(data).find((e) => e.id === id)
 
 // The sheets print a heading in capitals, such as "ARTICLE 3". Any other name is kept.
 export const questionTitle = ({ name }: Question): string =>

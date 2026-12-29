@@ -8,7 +8,7 @@ import type {
   statsSchema,
 } from '@project/ui/lib/schemas'
 
-export type { Incident, TypeStat, WeekdayStat } from '@project/ui/lib/types'
+export type { Incident, WeekdayStat } from '@project/ui/lib/types'
 
 export type HourStat = z.infer<typeof hourStatSchema>
 export type StatsData = z.infer<typeof statsSchema>

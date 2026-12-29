@@ -44,7 +44,7 @@ from scripts.normalize.backends import (
 
 # Bump when the wording of the prompt changes. It is stored on every question, and
 # `--redo` asks again for the questions on an older one.
-BALLOT_PROMPT_VERSION = "ballot-questions-2"
+BALLOT_PROMPT_VERSION = "ballot-questions-3"
 CALL_TIMEOUT_SECONDS = 600
 MAX_SUMMARY_CHARACTERS = 500
 
@@ -125,8 +125,8 @@ For each question return:
 from its heading to the last sentence about it, such as the board's recommendation. Leave out \
 the YES and NO boxes. Do not fix typos, join words, or shorten it. A later page may repeat the \
 question for another ward: return it once.
-- ai_summary: exactly two plain sentences on what a YES vote does. Use only facts in the \
-text, and no opinion.
+- ai_summary: exactly two plain sentences on what a YES vote does, 60 words at most in all. \
+Use only facts in the text, and no opinion.
 - effective: the words copied exactly from the ballot that say when it takes effect, or null.
 - cost: only when the ballot prints a dollar amount that the question would spend or raise: \
 amount as a whole number of dollars, funding as the words copied exactly from the ballot \

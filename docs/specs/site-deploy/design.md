@@ -93,7 +93,9 @@ When it is unclear that this is enough, the publish does not fail: the location 
 The checks are in `scripts/check_export.py`, and they fail closed and print counts, never the matched text:
 - **Person text.** No flagged location's text appears in the export.
   The raw text of a flagged spelling, or of any spelling of a flagged location, must not appear at all.
-  No entry of a flagged spelling may have a public location, on a place card or in the incidents list.
+  No entry of a flagged spelling may have a public location, on a place card or on a pin in `activity.json`.
+  `activity.json` has no case numbers, so its entries are matched on time, category, type, outcome, source and officer.
+  An entry on a pin that matches no log entry fails too, so a change in either side's format cannot pass silently.
   Its name may appear only when it is a plain address or street, or when its hold has been released.
   It reads the parsed string values, so a name written with a JSON escape is still found.
   A flagged row's own street is skipped, and so is any text under 8 characters, because a short street name would match half the export.
@@ -157,7 +159,7 @@ Safety notes:
 
 ### Links in the data
 
-Three fields from the data are used as a link target: `source_url` (the incidents table and a call row), `detail_url` (a parcel's VGSI link) and `person.email` (a `mailto:`).
+Three fields from the data are used as a link target: `source_url` (a call row), `detail_url` (a parcel's VGSI link) and `person.email` (a `mailto:`).
 There is no `dangerouslySetInnerHTML` and no data-driven `src`.
 React 19 blocks a `javascript:` URL in an `href`.
 Every link that opens a new tab sets `rel="noopener noreferrer"`.

@@ -17,7 +17,7 @@ It replaced two Python generators.
 ```
 scripts/generate_report.sh   load .env, derive DATABASE_URL from POSTGRES_* if unset,
                              then cargo run -p report-gen --release -- --output-dir <dir>
-      stats.json  incidents.json  addresses.json  staff.json  properties/
+      stats.json  addresses.json  activity.json  staff.json  properties/
 ```
 
 Each query runs and its file is written before the next starts.
@@ -26,13 +26,12 @@ Each query runs and its file is written before the next starts.
 ## What each file holds
 
 - `stats.json`: total valid incidents, the top 20 incident types, and counts by weekday, with `generated_at` and `since` stamps.
-- `incidents.json`: the newest 2,000 valid log entries, ones with no reported time last.
 - `addresses.json`: valid log entries joined to their location through the public views, one row per pin, for the map.
 - `staff.json`: `city_staff` by department, division and name.
 - `properties/`: the Properties pages' files, from the public property views. See the property records spec.
 
 Valid means `parse_error = false`.
-The three police log files only hold entries with a `log_date` on or after `--since`.
+The police log files only hold entries with a `log_date` on or after `--since`.
 Without `--since`, it is 364 days before the last log day, so the card counts, the Places counts and `activity.json` cover the same 365 days.
 The export also marks each entry for the frontend: whether it counts toward its place, and whether it is traffic.
 Each road pin lists the roads it counts toward, and `activity.json` carries the roads table; see the export cleanup spec.
@@ -67,8 +66,6 @@ A type mismatch shows up at run time, as it did with `EXTRACT(DOW)`, which retur
 - **Generated data is not committed.**
   The files carry names and owner addresses, so they are regenerated locally and never committed.
   Rejected: empty placeholder files in git, which would let a build without the exporter ship empty pages.
-- **Incidents with no reported time sort last, and the cap is printed.**
-  The stdout line shows the row count next to the total, so a run that hits the 2,000 cap says so.
 - **Police entries are cut off by a start date, and nothing else is filtered.**
   `--since` filters on `log_date`, which is never null, so an entry with no reported time is kept.
   A public filtering layer was built and parked; see the police log pipeline spec.

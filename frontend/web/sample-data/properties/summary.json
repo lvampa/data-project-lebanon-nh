@@ -143,47 +143,21 @@
         "parcels": 2,
         "kind": "company",
         "total_assessed": 2430000,
-        "average_assessed": 1215000,
-        "parcel_list": [
-          {
-            "mblu": "00/05/000//",
-            "location": "1 Example Plaza",
-            "assessed": 1650000
-          },
-          {
-            "mblu": "00/04/000//",
-            "location": "20 Sample St",
-            "assessed": 780000
-          }
-        ]
+        "average_assessed": 1215000
       },
       {
         "name": "Example City",
         "parcels": 1,
         "kind": "government",
         "total_assessed": 88000,
-        "average_assessed": 88000,
-        "parcel_list": [
-          {
-            "mblu": "00/07/000//",
-            "location": "77 Test Rd",
-            "assessed": 88000
-          }
-        ]
+        "average_assessed": 88000
       },
       {
         "name": "Sample College",
         "parcels": 1,
         "kind": "institution",
         "total_assessed": 255000,
-        "average_assessed": 255000,
-        "parcel_list": [
-          {
-            "mblu": "00/02/000//",
-            "location": "3 Sample Ave",
-            "assessed": 255000
-          }
-        ]
+        "average_assessed": 255000
       }
     ]
   },

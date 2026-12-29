@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  ownersFileSchema,
   parcelDetailSchema,
   propertiesSummarySchema,
   propertyIndexSchema,
@@ -23,9 +24,10 @@ function expectAccepted(schema: { parse: (value: unknown) => unknown }, name: st
 }
 
 describe('report-gen properties export', () => {
-  it('writes an index, a summary and zones the schemas accept, with no extra keys', () => {
+  it('writes an index, a summary, owners and zones the schemas accept, with no extra keys', () => {
     expectAccepted(propertyIndexSchema, 'index.json')
     expectAccepted(propertiesSummarySchema, 'summary.json')
+    expectAccepted(ownersFileSchema, 'owners.json')
     expectAccepted(zonesFileSchema, 'zones.json')
   })
 

@@ -14,6 +14,7 @@ export const DATA_FILES = {
   meetings: 'meetings.json',
   propertiesIndex: 'properties/index.json',
   propertiesSummary: 'properties/summary.json',
+  propertiesOwners: 'properties/owners.json',
   propertiesZones: 'properties/zones.json',
   staff: 'staff.json',
   stats: 'stats.json',

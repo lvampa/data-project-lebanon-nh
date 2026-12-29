@@ -75,33 +75,14 @@
         "parcels": 2,
         "kind": "company",
         "total_assessed": 1000000,
-        "average_assessed": 500000,
-        "parcel_list": [
-          {
-            "mblu": "00/02/000//",
-            "location": "12 Example St",
-            "assessed": 900000
-          },
-          {
-            "mblu": "00/04/000//",
-            "location": "12 Example St",
-            "assessed": 100000
-          }
-        ]
+        "average_assessed": 500000
       },
       {
         "name": "Sample College",
         "parcels": 1,
         "kind": "institution",
         "total_assessed": 250000,
-        "average_assessed": 250000,
-        "parcel_list": [
-          {
-            "mblu": "00/03/000//",
-            "location": "12 Example St",
-            "assessed": 250000
-          }
-        ]
+        "average_assessed": 250000
       }
     ]
   },

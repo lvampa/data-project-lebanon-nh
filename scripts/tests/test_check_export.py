@@ -106,6 +106,7 @@ def export(tmp_path: Path) -> Path:
     write(tmp_path, "properties/index.json", [PARCEL])
     write(tmp_path, "properties/00-00-000--.json", {"mailing": None})
     write(tmp_path, "properties/summary.json", {})
+    write(tmp_path, "properties/owners.json", [])
     write(tmp_path, "properties/zones.json", {"stub": True, "zones": []})
     write(tmp_path, "elections.json", valid_elections())
     write(tmp_path, "meetings.json", {"boards": [], "meetings": []})
@@ -113,6 +114,16 @@ def export(tmp_path: Path) -> Path:
     write(tmp_path, "addresses.json", [{"id": "main-st"}])
     write(tmp_path, "places/main-st.json", {})
     return tmp_path
+
+
+@pytest.mark.parametrize("owner", [{}, {"kind": None}, {"kind": "person"}])
+def test_an_owner_with_no_kind_fails_without_printing_it(export, owner):
+    owners = [{"name": "Pat Example", **owner}, {"name": "Co LLC", "kind": "company"}]
+    write(export, "properties/owners.json", owners)
+
+    problems = check_properties(export)
+
+    assert problems == ["1 owners in properties/owners.json have no kind"]
 
 
 def add_location(session, raw: str, **columns) -> None:

@@ -3,7 +3,7 @@
 //! here can be tested without a database. How each is counted is in
 //! `docs/specs/property-records/design.md`.
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use chrono::{Datelike, NaiveDate};
 use regex::Regex;
 use serde::Serialize;
@@ -76,8 +76,8 @@ pub enum OwnerKind {
 #[derive(Debug, PartialEq, Serialize)]
 pub struct OwnedParcel {
     pub mblu: String,
-    pub location: Option<String>,
-    pub assessed: Option<i64>,
+    pub location: String,
+    pub assessed: i64,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -87,6 +87,13 @@ pub struct OwnerRow {
     pub kind: OwnerKind,
     pub total_assessed: i64,
     pub average_assessed: i64,
+}
+
+/// A row of `properties/owners.json`.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ListedOwner {
+    #[serde(flatten)]
+    pub owner: OwnerRow,
     /// Largest assessed first.
     pub parcel_list: Vec<OwnedParcel>,
 }
@@ -129,12 +136,21 @@ pub struct Summary {
     pub land_use: Vec<LandUseGroup>,
 }
 
-pub fn build(data: &PropertyData) -> Result<Summary> {
-    let parcels: Vec<&ParcelRow> = data
-        .parcels
+/// The parcels that get a file and count in the figures.
+fn published(data: &PropertyData) -> Vec<&ParcelRow> {
+    data.parcels
         .iter()
         .filter(|p| p.assessed_total.is_some() && p.location.is_some())
-        .collect();
+        .collect()
+}
+
+/// Every owner with a kind, the most parcels first.
+pub fn owner_list(data: &PropertyData) -> Result<Vec<ListedOwner>> {
+    ranked_owners(&published(data))
+}
+
+pub fn build(data: &PropertyData) -> Result<Summary> {
+    let parcels = published(data);
     let Some(assessment_year) = parcels.iter().filter_map(|p| p.assessment_year).max() else {
         bail!("no parcel has an assessment year");
     };
@@ -156,7 +172,7 @@ pub fn build(data: &PropertyData) -> Result<Summary> {
         tax_rates: data.tax_rates.clone(),
         fairness,
         sales: sales_by_year(&parcels, &sales),
-        owners: owners(&parcels),
+        owners: owners(&parcels)?,
         land_use: land_use(&parcels),
     })
 }
@@ -382,27 +398,44 @@ static INSTITUTION: LazyLock<Regex> = LazyLock::new(|| {
         "COLLEGE|UNIVERSITY|HOSPITAL|DARTMOUTH.HITCHCOCK|MARY HITCHCOCK|CHURCH OF|BAPTIST CHURCH|DIOCESE|CATHOLIC|METHODIST|EPISCOPAL|LUTHERAN|PRESBYTERIAN|CONGREGATIONAL|SYNAGOGUE|ACADEMY|FOUNDATION|SCHOOL|LIBRARY|CEMETERY|CLUB|SOCIETY|ASSOCIATION|MEDICAL CENTER",
     )
 });
+/// The words that make a name a company even when it is also a trust. "L.L.C" has no last
+/// period here, because a word boundary does not follow one.
+const ENTITY_SUFFIXES: &str =
+    r"LLC|L\.L\.C|INC|INCORPORATED|CORP|CORPORATION|COMPANY|LP|LLP|LTD|BANK";
+static ENTITY: LazyLock<Regex> = LazyLock::new(|| pattern(ENTITY_SUFFIXES));
 static COMPANY: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(
-        r"LLC|L\.L\.C\.|INC|INCORPORATED|CORP|CORPORATION|COMPANY|LP|LLP|LTD|PARTNERS|PARTNERSHIP|ENTERPRISES|PROPERTIES|HOLDINGS|REALTY|BANK|ASSOCIATES",
-    )
+    pattern(&format!(
+        "{ENTITY_SUFFIXES}|PARTNERS|PARTNERSHIP|ENTERPRISES|PROPERTIES|HOLDINGS|REALTY|ASSOCIATES"
+    ))
 });
+static TRUST: LazyLock<Regex> =
+    LazyLock::new(|| pattern("TRUST|TRUSTS|TR|TRS|TRST|TRUSTEE|TRUSTEES"));
 /// "CO" alone is also the start of "CO-TRUSTEE", so it counts only as a last word.
 static COMPANY_CO: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\sCO\.?$").expect("owner pattern is valid"));
 
-/// What an owner's name says it is. A trust with no company word in its name is a family
-/// trust, and a private person, so it has no kind.
+/// What an owner's name says it is. A trust with no entity suffix may be a family holding a
+/// house, so unless it is government or an institution it has no kind, like a private person.
 pub fn owner_kind(name: &str) -> Option<OwnerKind> {
     let name = name.to_uppercase();
     if GOVERNMENT.is_match(&name) {
         Some(OwnerKind::Government)
     } else if INSTITUTION.is_match(&name) {
         Some(OwnerKind::Institution)
-    } else if COMPANY.is_match(&name) || COMPANY_CO.is_match(&name) {
+    } else if is_company(&name) {
         Some(OwnerKind::Company)
     } else {
         None
+    }
+}
+
+fn is_company(name: &str) -> bool {
+    if COMPANY_CO.is_match(name) {
+        true
+    } else if TRUST.is_match(name) {
+        ENTITY.is_match(name)
+    } else {
+        COMPANY.is_match(name)
     }
 }
 
@@ -422,35 +455,70 @@ fn share(part: usize, whole: usize) -> Option<f64> {
     Some(f64::from(thousandths) / 1000.0)
 }
 
-fn owner_row(name: String, kind: OwnerKind, owned: &[&ParcelRow]) -> OwnerRow {
-    let mut parcel_list: Vec<OwnedParcel> = owned
+fn by_owner<'a>(parcels: &[&'a ParcelRow]) -> HashMap<String, (&'a str, Vec<&'a ParcelRow>)> {
+    let mut by_owner: HashMap<String, (&str, Vec<&ParcelRow>)> = HashMap::new();
+    for parcel in parcels {
+        if let Some(owner) = parcel.owner.as_deref() {
+            by_owner
+                .entry(owner_key(owner))
+                .or_insert_with(|| (owner, Vec::new()))
+                .1
+                .push(parcel);
+        }
+    }
+    by_owner
+}
+
+fn owned_parcel(parcel: &ParcelRow) -> Result<OwnedParcel> {
+    let location = parcel.location.clone();
+    Ok(OwnedParcel {
+        mblu: parcel.mblu.clone(),
+        location: location.context("a listed parcel has no address")?,
+        assessed: parcel
+            .assessed_total
+            .context("a listed parcel has no assessed value")?
+            .into(),
+    })
+}
+
+fn listed_owner(name: &str, kind: OwnerKind, owned: &[&ParcelRow]) -> Result<ListedOwner> {
+    let mut parcel_list = owned
         .iter()
-        .map(|p| OwnedParcel {
-            mblu: p.mblu.clone(),
-            location: p.location.clone(),
-            assessed: p.assessed_total.map(i64::from),
-        })
-        .collect();
+        .map(|p| owned_parcel(p))
+        .collect::<Result<Vec<_>>>()?;
     parcel_list.sort_by(|a, b| {
         b.assessed
             .cmp(&a.assessed)
             .then_with(|| a.mblu.cmp(&b.mblu))
     });
-    let total: i64 = parcel_list.iter().filter_map(|p| p.assessed).sum();
-    let count = owned.len();
+    let total: i64 = parcel_list.iter().map(|p| p.assessed).sum();
     // Every owner here has at least one parcel, so this never divides by zero.
-    let divisor = i64::try_from(count).unwrap_or(i64::MAX);
-    OwnerRow {
-        name,
-        parcels: count,
-        kind,
-        total_assessed: total,
-        average_assessed: (total + divisor / 2) / divisor,
+    let count = i64::try_from(parcel_list.len())?;
+    Ok(ListedOwner {
+        owner: OwnerRow {
+            name: name.to_string(),
+            parcels: parcel_list.len(),
+            kind,
+            total_assessed: total,
+            average_assessed: (total + count / 2) / count,
+        },
         parcel_list,
-    }
+    })
 }
 
-fn owners(parcels: &[&ParcelRow]) -> Owners {
+fn ranked_owners(parcels: &[&ParcelRow]) -> Result<Vec<ListedOwner>> {
+    let mut ranked = by_owner(parcels)
+        .into_values()
+        .filter_map(|(name, owned)| Some(listed_owner(name, owner_kind(name)?, &owned)))
+        .collect::<Result<Vec<_>>>()?;
+    ranked.sort_by(|a, b| {
+        let (a, b) = (&a.owner, &b.owner);
+        b.parcels.cmp(&a.parcels).then_with(|| a.name.cmp(&b.name))
+    });
+    Ok(ranked)
+}
+
+fn owners(parcels: &[&ParcelRow]) -> Result<Owners> {
     let with_owner: Vec<(&ParcelRow, &str)> = parcels
         .iter()
         .filter_map(|p| Some((*p, p.owner.as_deref()?)))
@@ -469,28 +537,19 @@ fn owners(parcels: &[&ParcelRow]) -> Owners {
         .filter(|(_, owner)| company_owned(owner))
         .count();
 
-    let mut by_owner: HashMap<String, (&str, Vec<&ParcelRow>)> = HashMap::new();
-    for (parcel, owner) in &with_owner {
-        by_owner
-            .entry(owner_key(owner))
-            .or_insert_with(|| (owner, Vec::new()))
-            .1
-            .push(parcel);
-    }
-    let with_5_plus = by_owner
+    let with_5_plus = by_owner(parcels)
         .values()
         .filter(|(_, owned)| owned.len() >= MANY_PARCELS)
         .count();
-    let mut largest: Vec<OwnerRow> = by_owner
-        .into_values()
-        .filter_map(|(name, owned)| Some(owner_row(name.to_string(), owner_kind(name)?, &owned)))
+    let largest = ranked_owners(parcels)?
+        .into_iter()
+        .take(LARGEST_OWNERS)
+        .map(|listed| listed.owner)
         .collect();
-    largest.sort_by(|a, b| b.parcels.cmp(&a.parcels).then_with(|| a.name.cmp(&b.name)));
-    largest.truncate(LARGEST_OWNERS);
 
     let placed: Vec<bool> = parcels.iter().filter_map(|p| p.mailing_in_town).collect();
     let in_town = placed.iter().filter(|in_town| **in_town).count();
-    Owners {
+    Ok(Owners {
         company_share: share(companies, with_owner.len()).unwrap_or(0.0),
         multi_family_company_share: share(multi_companies, multi.len()),
         with_5_plus,
@@ -499,7 +558,7 @@ fn owners(parcels: &[&ParcelRow]) -> Owners {
             elsewhere: placed.len() - in_town,
         },
         largest,
-    }
+    })
 }
 
 /// The five groups the page charts. Anything else is "Other".
@@ -806,12 +865,39 @@ mod tests {
     #[test]
     fn an_owner_is_a_company_an_institution_or_government_by_its_name() {
         assert_eq!(owner_kind("Example Holdings LLC"), Some(OwnerKind::Company));
-        assert_eq!(owner_kind("EXAMPLE REALTY TRUST"), Some(OwnerKind::Company));
         assert_eq!(owner_kind("Sample College"), Some(OwnerKind::Institution));
         assert_eq!(owner_kind("CITY OF EXAMPLE"), Some(OwnerKind::Government));
         assert_eq!(
             owner_kind("SAMPLE HOUSING AUTHORITY"),
             Some(OwnerKind::Government)
+        );
+    }
+
+    #[test]
+    fn a_trust_is_a_company_only_with_an_entity_suffix() {
+        for name in [
+            "EXAMPLE REALTY TRUST",
+            "EXAMPLE REALTY TRUSTS",
+            "EXAMPLE REALTY TRST",
+            "EXAMPLE REALTY TR",
+            "EXAMPLE PROPERTIES TRS",
+            "EXAMPLE HOLDINGS TRUSTEE",
+            "EXAMPLE ASSOCIATES TRUSTEES",
+            "EXAMPLE, JANE R REALTY TRUST",
+        ] {
+            assert_eq!(owner_kind(name), None, "{name}");
+        }
+        for name in [
+            "Example Bank & Trust",
+            "Example Realty Trust LLC",
+            "Example Realty Trust L.L.C.",
+            "Example Trust Co",
+        ] {
+            assert_eq!(owner_kind(name), Some(OwnerKind::Company), "{name}");
+        }
+        assert_eq!(
+            owner_kind("Trustees of Sample College"),
+            Some(OwnerKind::Institution)
         );
     }
 
@@ -870,7 +956,7 @@ mod tests {
         parcels[0].mailing_in_town = None;
         let refs: Vec<&ParcelRow> = parcels.iter().collect();
 
-        let owners = owners(&refs);
+        let owners = owners(&refs).unwrap();
 
         assert_eq!(owners.company_share, 0.625);
         assert_eq!(owners.multi_family_company_share, Some(0.833));
@@ -890,16 +976,36 @@ mod tests {
                 kind: OwnerKind::Company,
                 total_assessed: 5,
                 average_assessed: 1,
-                parcel_list: (0..5).map(|i| owned(&format!("c{i}"), 1)).collect(),
             }]
         );
+    }
+
+    #[test]
+    fn every_owner_with_a_kind_is_listed_and_the_summary_keeps_the_top_ten() {
+        let mut parcels: Vec<ParcelRow> = (0..11)
+            .map(|i| {
+                let owner = format!("Example {i:02} LLC");
+                parcel(&format!("m{i:02}"), "ONE FAM", &owner, 1)
+            })
+            .collect();
+        parcels.push(parcel("x", "ONE FAM", "Example 10 LLC", 1));
+        let refs: Vec<&ParcelRow> = parcels.iter().collect();
+
+        let listed = ranked_owners(&refs).unwrap();
+        let largest = owners(&refs).unwrap().largest;
+
+        assert_eq!(listed.len(), 11);
+        assert_eq!(listed[0].owner.name, "Example 10 LLC");
+        assert_eq!(largest.len(), 10);
+        assert_eq!(largest[0].name, "Example 10 LLC");
+        assert_eq!(largest[9].name, "Example 08 LLC");
     }
 
     fn owned(mblu: &str, assessed: i64) -> OwnedParcel {
         OwnedParcel {
             mblu: mblu.into(),
-            location: Some("1 Example St".into()),
-            assessed: Some(assessed),
+            location: "1 Example St".into(),
+            assessed,
         }
     }
 
@@ -912,12 +1018,12 @@ mod tests {
         ];
         let refs: Vec<&ParcelRow> = parcels.iter().collect();
 
-        let largest = owners(&refs).largest;
+        let largest = ranked_owners(&refs).unwrap();
 
         assert_eq!(largest.len(), 1);
-        assert_eq!(largest[0].parcels, 3);
-        assert_eq!(largest[0].total_assessed, 501);
-        assert_eq!(largest[0].average_assessed, 167);
+        assert_eq!(largest[0].owner.parcels, 3);
+        assert_eq!(largest[0].owner.total_assessed, 501);
+        assert_eq!(largest[0].owner.average_assessed, 167);
         assert_eq!(
             largest[0].parcel_list,
             vec![owned("b", 300), owned("c", 101), owned("a", 100)]
@@ -932,7 +1038,7 @@ mod tests {
         ];
         let refs: Vec<&ParcelRow> = parcels.iter().collect();
 
-        assert_eq!(owners(&refs).largest[0].average_assessed, 2);
+        assert_eq!(owners(&refs).unwrap().largest[0].average_assessed, 2);
     }
 
     #[test]
@@ -940,12 +1046,13 @@ mod tests {
         let parcels = [
             parcel("person-1", "ONE FAM", "Owner A", 900),
             parcel("person-2", "ONE FAM", "EXAMPLE FAMILY TRUST", 900),
+            parcel("person-3", "ONE FAM", "EXAMPLE, JANE REALTY TRUST", 900),
             parcel("company-1", "ONE FAM", "Example Holdings LLC", 100),
         ];
         let refs: Vec<&ParcelRow> = parcels.iter().collect();
 
-        let listed: Vec<String> = owners(&refs)
-            .largest
+        let listed: Vec<String> = ranked_owners(&refs)
+            .unwrap()
             .into_iter()
             .flat_map(|owner| owner.parcel_list)
             .map(|parcel| parcel.mblu)
@@ -961,7 +1068,7 @@ mod tests {
             .collect();
         let refs: Vec<&ParcelRow> = parcels.iter().collect();
 
-        let owners = owners(&refs);
+        let owners = owners(&refs).unwrap();
 
         assert_eq!(owners.with_5_plus, 1);
         assert_eq!(owners.largest, []);

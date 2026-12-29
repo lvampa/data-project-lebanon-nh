@@ -68,7 +68,6 @@ export const SUMMARY: PropertiesSummary = {
         kind: 'company',
         total_assessed: 780000,
         average_assessed: 780000,
-        parcel_list: [{ mblu: '00/04/000//', location: '20 Sample St', assessed: 780000 }],
       },
     ],
   },

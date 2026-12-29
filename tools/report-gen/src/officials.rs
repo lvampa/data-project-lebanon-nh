@@ -380,7 +380,9 @@ fn settle(mut group: Vec<RaceOfficials>, size: usize) -> Vec<Official> {
 
 fn current_races(elections: &[Election], as_of: NaiveDate) -> Vec<RaceOfficials> {
     let mut found = Vec::new();
-    for election in elections {
+    // Only a city election's sheets count the whole vote for a seat. A state election's are
+    // Lebanon's share of a wider race.
+    for election in elections.iter().filter(|e| e.kind == "city") {
         let Ok(date) = election.date.parse::<NaiveDate>() else {
             continue;
         };
@@ -468,6 +470,7 @@ mod tests {
             office: office.to_string(),
             seats,
             term: term.to_string(),
+            ballot: None,
             candidates: candidates
                 .iter()
                 .map(|(n, w)| (n.to_string(), *w))
@@ -494,6 +497,26 @@ mod tests {
     }
 
     const NONE: Option<i32> = None;
+
+    #[test]
+    fn a_state_election_seats_no_one() {
+        let general = Election {
+            kind: "general".to_string(),
+            ..election(
+                "2026-11-03",
+                vec![named_race(
+                    "Ward 1 Councilor",
+                    1,
+                    "2 year term",
+                    &["Candidate A"],
+                )],
+            )
+        };
+
+        let block = build(&[general], day("2026-12-01"));
+
+        assert_eq!(block.officials.len(), 0);
+    }
 
     #[test]
     fn office_spellings_map_to_a_body_and_seat() {

@@ -168,6 +168,15 @@ export const ownerRowSchema = z.object({
   kind: z.enum(['company', 'institution', 'government']),
 })
 
+// FHFA's annual house price index. Only the ratio of two years means anything.
+export const priceSeriesSchema = z.object({
+  // "lebanon_area", "nh", "vt", "me" or "us".
+  id: z.string(),
+  name: z.string(),
+  // Oldest first, whole years only.
+  years: z.array(z.object({ year: z.number(), index: z.number() })),
+})
+
 export const propertiesSummarySchema = z.object({
   // The day the assessor's database was read, YYYY-MM-DD.
   read_on: z.string(),
@@ -198,6 +207,10 @@ export const propertiesSummarySchema = z.object({
   }),
   // Five groups plus "Other".
   land_use: z.array(z.object({ group: z.string(), parcels: z.number(), value: z.number() })),
+  // Optional because the site deploys before the data is published again.
+  price_index: z.optional(z.array(priceSeriesSchema)),
+  // The day of the latest recorded sale, YYYY-MM-DD.
+  sales_through: z.optional(z.string()),
 })
 
 export const permitSchema = z.object({

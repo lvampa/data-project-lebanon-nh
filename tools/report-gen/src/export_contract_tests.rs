@@ -9,7 +9,9 @@ use chrono::NaiveDate;
 use std::path::PathBuf;
 
 use crate::output;
-use crate::properties::{self, ParcelRow, PropertyData, SaleRow, TaxRateRow, ValueRow};
+use crate::properties::{
+    self, ParcelRow, PriceIndexRow, PropertyData, SaleRow, TaxRateRow, ValueRow,
+};
 use crate::property_summary;
 
 fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -121,6 +123,17 @@ fn town() -> PropertyData {
             total: 21.53,
             ratio: Some(97.9),
         }],
+        price_index: ["lebanon_area", "us"]
+            .into_iter()
+            .flat_map(|series_id| {
+                [(2024, 200.0), (2025, 210.5)].map(|(year, index_value)| PriceIndexRow {
+                    series_id: series_id.into(),
+                    name: "Sample series".into(),
+                    year,
+                    index_value,
+                })
+            })
+            .collect(),
     }
 }
 

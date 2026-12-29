@@ -38,6 +38,7 @@ OFFICIAL_BODIES = (
     "Ward officers",
 )
 OFFICIAL_HOW = ("elected", "write-in")
+PRICE_SERIES = ("lebanon_area", "nh", "vt", "me", "us")
 EXPECTED_FILES = (
     "stats.json",
     "addresses.json",
@@ -235,6 +236,21 @@ def check_properties(export: Path) -> list[str]:
         problems.append(
             f"{bad_mailing} parcels have more than an in-town flag and state mailing"
         )
+    return problems
+
+
+def check_price_index(export: Path) -> list[str]:
+    """The properties summary has every price index series and the last sale's date."""
+    path = export / "properties" / "summary.json"
+    if not path.is_file():
+        return []
+    summary = json.loads(path.read_text())
+    problems: list[str] = []
+    found = {s.get("id") for s in summary.get("price_index", []) if s.get("years")}
+    if missing := [name for name in PRICE_SERIES if name not in found]:
+        problems.append(f"the price index has no {', '.join(missing)} series")
+    if not summary.get("sales_through"):
+        problems.append("properties/summary.json does not say how far the sales go")
     return problems
 
 
@@ -520,6 +536,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems += check_links(args.export)
         problems += check_meetings(args.export)
         problems += check_properties(args.export)
+        problems += check_price_index(args.export)
         with open_session() as session:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)

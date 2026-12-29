@@ -103,5 +103,36 @@
       "parcels": 1,
       "value": 100000
     }
-  ]
+  ],
+  "price_index": [
+    {
+      "id": "lebanon_area",
+      "name": "Sample series",
+      "years": [
+        {
+          "year": 2024,
+          "index": 200.0
+        },
+        {
+          "year": 2025,
+          "index": 210.5
+        }
+      ]
+    },
+    {
+      "id": "us",
+      "name": "Sample series",
+      "years": [
+        {
+          "year": 2024,
+          "index": 200.0
+        },
+        {
+          "year": 2025,
+          "index": 210.5
+        }
+      ]
+    }
+  ],
+  "sales_through": "2025-07-01"
 }

@@ -12,6 +12,7 @@ from .election import (
     ElectionSheet,
     ElectionTurnout,
 )
+from .house_price_index import HousePriceIndex
 from .housing_supply import HousingSupply
 from .incident_type_category import IncidentTypeCategory
 from .llc import Llc
@@ -42,6 +43,7 @@ __all__ = [
     "ElectionResult",
     "ElectionSheet",
     "ElectionTurnout",
+    "HousePriceIndex",
     "HousingSupply",
     "IncidentTypeCategory",
     "Llc",

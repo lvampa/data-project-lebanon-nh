@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use crate::properties::{ParcelRow, PropertyData, SaleRow, TaxRateRow, ValueRow};
+use crate::properties::{ParcelRow, PriceIndexRow, PropertyData, SaleRow, TaxRateRow, ValueRow};
 
 /// The year the assessor last revalued every property. It comes from the assessor, who does
 /// it about every five years, so it changes by hand when the next revaluation is done.
@@ -104,6 +104,19 @@ pub struct LandUseGroup {
     pub value: i64,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+pub struct YearIndex {
+    pub year: i32,
+    pub index: f64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct PriceSeries {
+    pub id: String,
+    pub name: String,
+    pub years: Vec<YearIndex>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Summary {
     pub read_on: NaiveDate,
@@ -116,6 +129,10 @@ pub struct Summary {
     pub sales: SalesByKind,
     pub owners: Owners,
     pub land_use: Vec<LandUseGroup>,
+    /// FHFA's annual house price index, which has whole years only.
+    pub price_index: Vec<PriceSeries>,
+    /// The day of the latest recorded sale, so the page can say how far a part year goes.
+    pub sales_through: NaiveDate,
 }
 
 pub fn build(data: &PropertyData) -> Result<Summary> {
@@ -133,6 +150,9 @@ pub fn build(data: &PropertyData) -> Result<Summary> {
     let Some(median_home) = median_home(&parcels, &data.values, assessment_year) else {
         bail!("no single-family parcel is assessed in {assessment_year}");
     };
+    let Some(sales_through) = data.sales.iter().map(|s| s.sale_date).max() else {
+        bail!("no recorded sales");
+    };
     let sales = one_parcel_sales(&data.sales);
     let Some(fairness) = fairness(&parcels, &sales, &data.values, REVALUATION_YEAR) else {
         bail!("no single-family sale with a price to compare with");
@@ -147,6 +167,8 @@ pub fn build(data: &PropertyData) -> Result<Summary> {
         sales: sales_by_year(&parcels, &sales),
         owners: owners(&parcels),
         land_use: land_use(&parcels),
+        price_index: price_series(&data.price_index),
+        sales_through,
     })
 }
 
@@ -355,6 +377,23 @@ fn sales_by_year(parcels: &[&ParcelRow], sales: &[SaleRow]) -> SalesByKind {
         condo: yearly(&condo),
         all: yearly(&all),
     }
+}
+
+/// The rows as one list per series, in the order they arrive.
+fn price_series(rows: &[PriceIndexRow]) -> Vec<PriceSeries> {
+    rows.chunk_by(|a, b| a.series_id == b.series_id)
+        .map(|series| PriceSeries {
+            id: series[0].series_id.clone(),
+            name: series[0].name.clone(),
+            years: series
+                .iter()
+                .map(|row| YearIndex {
+                    year: row.year,
+                    index: row.index_value,
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 fn pattern(words: &str) -> Regex {
@@ -578,7 +617,39 @@ mod tests {
             sales,
             values,
             tax_rates: vec![],
+            price_index: vec![],
         }
+    }
+
+    fn index(series_id: &str, year: i32, index_value: f64) -> PriceIndexRow {
+        PriceIndexRow {
+            series_id: series_id.into(),
+            name: series_id.to_uppercase(),
+            year,
+            index_value,
+        }
+    }
+
+    #[test]
+    fn the_price_index_rows_become_one_list_per_series_in_their_order() {
+        let series = price_series(&[
+            index("nh", 2024, 100.0),
+            index("nh", 2025, 110.0),
+            index("us", 2025, 105.0),
+        ]);
+
+        let found: Vec<(&str, &str, usize)> = series
+            .iter()
+            .map(|s| (s.id.as_str(), s.name.as_str(), s.years.len()))
+            .collect();
+        assert_eq!(found, [("nh", "NH", 2), ("us", "US", 1)]);
+        assert_eq!(
+            series[0].years[1],
+            YearIndex {
+                year: 2025,
+                index: 110.0
+            }
+        );
     }
 
     #[test]

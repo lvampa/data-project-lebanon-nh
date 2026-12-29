@@ -5,6 +5,7 @@ import type {
   ownerRowSchema,
   parcelDetailSchema,
   permitSchema,
+  priceSeriesSchema,
   permitsByYearSchema,
   propertiesSummarySchema,
   propertyIndexRowSchema,
@@ -18,6 +19,7 @@ export type TaxRate = z.infer<typeof taxRateSchema>
 export type OwnerRow = z.infer<typeof ownerRowSchema>
 export type PropertiesSummary = z.infer<typeof propertiesSummarySchema>
 export type SaleFilter = keyof PropertiesSummary['sales']
+export type PriceSeries = z.infer<typeof priceSeriesSchema>
 export type Permit = z.infer<typeof permitSchema>
 export type Sale = z.infer<typeof saleSchema>
 export type ParcelDetail = z.infer<typeof parcelDetailSchema>

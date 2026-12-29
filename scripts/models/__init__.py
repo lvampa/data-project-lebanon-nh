@@ -3,6 +3,7 @@ from .housing import BuildingPermitRecord, HousingSupplyRecord
 from .llc import LlcLookupRecord, LlcPrincipal
 from .planning import PlanningDocumentRecord, PlanningMeetingRecord
 from .population import PopulationRecord
+from .price_index import PriceIndexRecord
 
 __all__ = [
     "BudgetCapitalProjectRecord",
@@ -15,4 +16,5 @@ __all__ = [
     "PlanningDocumentRecord",
     "PlanningMeetingRecord",
     "PopulationRecord",
+    "PriceIndexRecord",
 ]

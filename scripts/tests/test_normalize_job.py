@@ -7,6 +7,7 @@ import pytest
 from mongo.ai_calls import AiCallLog
 from postgres.models.crawl_run import CrawlRun
 from postgres.models.incident_type_category import IncidentTypeCategory
+from postgres.models.location import Location
 from postgres.models.log_entry import LogEntry
 from postgres.models.meeting import Meeting, MeetingTextCheck
 from postgres.models.property import Property
@@ -738,6 +739,73 @@ def test_a_code_is_not_learned_from_a_text_only_some_entries_print_it_on(
     run(backend, call_log, fields=("location",))
 
     assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+
+
+def place_example_rd_by_its_code(session, call_log) -> None:
+    add_example_store(session)
+    add_entry(session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+    assert the_row(session, "EXAMPLE RD").name == "Example Store, Example Rd"
+
+
+def test_a_text_leaves_its_place_when_an_entry_without_the_code_arrives(
+    db_session, call_log
+):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert len(backend.calls) == 1
+
+
+def test_a_new_spelling_does_not_copy_a_place_that_came_from_a_code(
+    db_session, call_log
+):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "uncoded", location="EXAMPLE ROAD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE ROAD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Store, Example Rd"
+    assert len(backend.calls) == 1
+
+
+def test_a_reopened_text_on_a_hand_placed_pin_is_asked_about_once(db_session, call_log):
+    place_example_rd_by_its_code(db_session, call_log)
+    store = db_session.scalars(
+        select(Location).where(Location.name == "Example Store, Example Rd")
+    ).one()
+    store.geocoded_via = "manual"
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.needs_review) == ("Example Store, Example Rd", True)
+    assert len(backend.calls) == 1
+
+
+def test_spellings_of_one_text_that_share_a_code_are_settled_by_it(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_locations(db_session, "EXAMPLE RD", "EXAMPLE ROAD", place_code="L EXAMPLE")
+    backend = FakeBackend(replies=[])
+
+    run(backend, call_log, fields=("location",))
+
+    for raw in ("EXAMPLE RD", "EXAMPLE ROAD"):
+        assert the_row(db_session, raw).name == "Example Store, Example Rd"
+    assert backend.calls == []
 
 
 def test_a_place_code_with_a_review_mark_is_not_reused(db_session, call_log):

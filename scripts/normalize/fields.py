@@ -262,10 +262,13 @@ class Locations:
         rows = _spellings(session)
         raws = sorted(place_codes)
         redoing = {raw for raw in raws if redo and _is_redo_location(rows.get(raw))}
+        # A code-placed row is not copied: a new spelling needs its own code.
         valued = {
             canonical_address(raw): row
             for raw, row in rows.items()
-            if row.location_id is not None and raw not in redoing
+            if row.location_id is not None
+            and raw not in redoing
+            and not _is_code_placed(row)
         }
 
         settled = 0
@@ -275,12 +278,12 @@ class Locations:
             key = canonical_address(raw)
             if raw in redoing:
                 by_key[key].append(raw)
-            elif _needs_value(row, row.location_id if row else None):
+            elif _waits_for_location(row, place_codes[raw]):
                 sibling = valued.get(key)
                 if sibling is None:
                     by_key[key].append(raw)
                 else:
-                    self._copy(session, raw, sibling)
+                    self._copy(session, raw, sibling, row)
                     settled += 1
 
         groups = _groups(by_key)
@@ -346,7 +349,13 @@ class Locations:
         """A redo skips a row that is already on the version it would get."""
         return raw in redoing and row is not None and row.prompt_version == version
 
-    def _copy(self, session: Session, raw: str, sibling: LocationSpelling) -> None:
+    def _copy(
+        self,
+        session: Session,
+        raw: str,
+        sibling: LocationSpelling,
+        row: LocationSpelling | None,
+    ) -> None:
         _upsert(
             session,
             LocationSpelling,
@@ -355,7 +364,8 @@ class Locations:
             {
                 "location_id": sibling.location_id,
                 # The same canonical text, so what it says about a person holds too.
-                "names_person": sibling.names_person,
+                "names_person": sibling.names_person
+                or (row is not None and row.names_person),
                 "source": sibling.source,
                 "prompt_version": sibling.prompt_version,
                 "ai_call_id": sibling.ai_call_id,
@@ -444,8 +454,8 @@ class Locations:
     def waiting(self, session: Session) -> int:
         rows = _spellings(session)
         return sum(
-            _needs_value(rows.get(raw), rows[raw].location_id if raw in rows else None)
-            for raw in _place_codes(session)
+            _waits_for_location(rows.get(raw), code)
+            for raw, code in _place_codes(session).items()
         )
 
     def _write(
@@ -569,15 +579,15 @@ def _place_codes(session: Session) -> dict[str, str | None]:
             LogEntry.location,
             func.count(),
             func.count(LogEntry.place_code),
+            func.count(LogEntry.place_code.distinct()),
             func.min(LogEntry.place_code),
-            func.max(LogEntry.place_code),
         )
         .where(LogEntry.location.is_not(None))
         .group_by(LogEntry.location)
     ).all()
     return {
-        location: first if coded == total and first == last else None
-        for location, total, coded, first, last in rows
+        location: code if coded == total and codes == 1 else None
+        for location, total, coded, codes, code in rows
         if location is not None
     }
 
@@ -685,6 +695,24 @@ def _is_redo_location(row: LocationSpelling | None) -> bool:
     return (
         row is not None and row.location_id is not None and row.source in ("ai", "rule")
     )
+
+
+def _is_code_placed(row: LocationSpelling) -> bool:
+    """On a place because of a place code, the only way a rule puts a text on one. A row
+    an AI answer left on a kept pin has the AI's version, so it no longer counts."""
+    return (
+        row.source == "rule"
+        and (row.prompt_version or "").startswith("rules-")
+        and row.location is not None
+        and row.location.kind == "place"
+    )
+
+
+def _waits_for_location(row: LocationSpelling | None, place_code: str | None) -> bool:
+    """Waiting, or placed by a code that its entries no longer all print."""
+    if row is not None and _is_code_placed(row) and place_code is None:
+        return True
+    return _needs_value(row, row.location_id if row else None)
 
 
 def _needs_value(row: Any, value: object | None) -> bool:

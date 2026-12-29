@@ -43,7 +43,13 @@ def test_a_missing_field_is_named_and_no_value_is_printed(overrides, name):
     assert "key-secret" not in str(raised.value)
 
 
-def test_the_command_sees_the_settings_and_this_process_does_not(tmp_path, caplog):
+def test_the_command_sees_the_settings_and_this_process_does_not(
+    tmp_path, caplog, monkeypatch
+):
+    # A shell with real R2 settings would fail this test, and a failed assert on
+    # os.environ prints every variable in it, keys included.
+    for name in r2_env(connection()):
+        monkeypatch.delenv(name, raising=False)
     out = tmp_path / "seen.txt"
     script = (
         f"import os; open({str(out)!r}, 'w').write(os.environ['R2_BUCKET'] + ' ' + "
@@ -53,8 +59,8 @@ def test_the_command_sees_the_settings_and_this_process_does_not(tmp_path, caplo
     run_with_r2([sys.executable, "-c", script], str(tmp_path), connection())
 
     assert out.read_text() == "data key-secret"
-    assert "R2_BUCKET" not in os.environ
-    assert "AWS_SECRET_ACCESS_KEY" not in os.environ
+    assert os.environ.get("R2_BUCKET") is None
+    assert os.environ.get("AWS_SECRET_ACCESS_KEY") is None
 
 
 def test_a_failing_command_raises_without_the_secret(tmp_path):

@@ -1,4 +1,4 @@
-"""The export's stats and incidents queries, run against the test database.
+"""The export's stats queries, run against the test database.
 
 The queries live in files that report-gen includes, so this is the same SQL.
 """
@@ -18,8 +18,8 @@ NOW = datetime(2026, 11, 19)
 
 
 def query(name: str) -> str:
-    # report-gen binds $1 as the first day, and $2 as a row limit.
-    return (SQL / name).read_text().replace("$1", ":since").replace("$2", ":limit")
+    # report-gen binds $1 as the first day.
+    return (SQL / name).read_text().replace("$1", ":since")
 
 
 def add_entry(
@@ -75,16 +75,6 @@ def test_the_total_counts_entries_by_log_date_from_the_day(db_session, three_day
     assert total == 2
 
 
-def test_incidents_leave_out_before_the_day_and_put_unreported_ones_last(
-    db_session, three_days
-):
-    rows = db_session.execute(
-        text(query("incidents.sql")), {"since": SINCE, "limit": 10}
-    ).all()
-
-    assert [row.case_number for row in rows] == ["case-2", "case-3"]
-
-
 def test_an_entry_is_in_range_by_the_day_it_is_reported_as_the_frontend_counts_it(
     db_session,
 ):
@@ -95,12 +85,8 @@ def test_an_entry_is_in_range_by_the_day_it_is_reported_as_the_frontend_counts_i
     db_session.flush()
 
     total = db_session.scalar(text(query("stats_total.sql")), {"since": SINCE})
-    rows = db_session.execute(
-        text(query("incidents.sql")), {"since": SINCE, "limit": 10}
-    ).all()
 
     assert total == 1
-    assert [row.case_number for row in rows] == ["case-2"]
 
 
 def test_the_last_log_day_ignores_a_day_in_the_future(db_session):
@@ -124,7 +110,7 @@ def test_the_total_still_counts_every_entry(db_session):
     assert db_session.scalar(text(query("stats_total.sql")), {"since": SINCE}) == 2
 
 
-def test_incidents_publish_the_public_location(db_session):
+def test_the_public_view_gives_an_entry_its_public_location(db_session):
     for raw, columns in [
         ("MAIN STREET", {"name": "Main St"}),
         ("SHOP", {"name": "Shop, Main St"}),
@@ -152,7 +138,7 @@ def test_incidents_publish_the_public_location(db_session):
         )
 
     rows = (
-        db_session.execute(text(query("incidents.sql")), {"since": SINCE, "limit": 10})
+        db_session.execute(text("SELECT case_number, location FROM public_log_entries"))
         .mappings()
         .all()
     )

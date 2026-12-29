@@ -104,14 +104,6 @@ async fn main() -> Result<()> {
 
     let total = db::fetch_total(&pool, since).await?;
 
-    let incidents = db::fetch_incidents(&pool, since).await?;
-    println!(
-        "✓ incidents.json  ({} rows of {total} total, capped at {})",
-        incidents.len(),
-        db::INCIDENT_LIMIT
-    );
-    output::write_json(&args.output_dir, "incidents.json", &incidents)?;
-
     let roads = roads::assign(&mut places);
     // The stats count the entries on a pin, so they come after the pins.
     let stats = stats::build(total, since, &places)?;
@@ -175,6 +167,10 @@ async fn main() -> Result<()> {
     // keeps a file that is still on this disk.
     if output::remove_file(&args.output_dir, "properties.json")? {
         println!("  removed the old properties.json");
+    }
+    // An export folder from an earlier run still has it, and check-export refuses it.
+    if output::remove_file(&args.output_dir, "incidents.json")? {
+        println!("  removed the old incidents.json");
     }
 
     let elections = elections::build(&pool).await?;

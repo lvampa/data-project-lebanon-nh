@@ -1,6 +1,5 @@
 use anyhow::Result;
 use chrono::NaiveDate;
-use chrono::NaiveDateTime;
 use serde::Serialize;
 use sqlx::PgPool;
 
@@ -38,22 +37,6 @@ pub struct Stats {
     // The entries in range that are on a pin, which is what the three lists above count.
     // `total` is every entry in range.
     pub mapped_total: i64,
-}
-
-// ---- Incident ----
-
-#[derive(Debug, Serialize, sqlx::FromRow)]
-#[allow(clippy::struct_field_names)]
-pub struct Incident {
-    pub case_number: Option<String>,
-    pub reported_at: Option<NaiveDateTime>,
-    pub call_source: Option<String>,
-    pub incident_type: Option<String>,
-    pub disposition: Option<String>,
-    pub location: Option<String>,
-    pub officer: Option<String>,
-    pub reference_number: Option<String>,
-    pub source_url: String,
 }
 
 // ---- Address ----
@@ -119,8 +102,6 @@ pub struct Staff {
 
 // ---- Query functions ----
 
-pub const INCIDENT_LIMIT: i64 = 2000;
-
 /// Every parsed entry in range, whether or not it is on a pin.
 pub async fn fetch_total(pool: &PgPool, since: NaiveDate) -> Result<i64> {
     sqlx::query_scalar(include_str!("sql/stats_total.sql"))
@@ -134,15 +115,6 @@ pub async fn fetch_total(pool: &PgPool, since: NaiveDate) -> Result<i64> {
 pub async fn fetch_last_log_day(pool: &PgPool) -> Result<Option<NaiveDate>> {
     sqlx::query_scalar(include_str!("sql/last_day.sql"))
         .fetch_one(pool)
-        .await
-        .map_err(Into::into)
-}
-
-pub async fn fetch_incidents(pool: &PgPool, since: NaiveDate) -> Result<Vec<Incident>> {
-    sqlx::query_as::<_, Incident>(include_str!("sql/incidents.sql"))
-        .bind(since)
-        .bind(INCIDENT_LIMIT)
-        .fetch_all(pool)
         .await
         .map_err(Into::into)
 }

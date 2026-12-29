@@ -59,7 +59,7 @@ It holds no case numbers or links, and no address text beyond the pin ids, which
 But it is a minute-level timeline of every entry at every pin for the year, where a card shows only a pin's top types and latest ten calls.
 House-level data was accepted on 2026-11-14.
 When person-named locations are hidden on the public site, the same rule must scrub `pins` here as well as `addresses.json`.
-It also names the officer on every entry, where `incidents.json` holds only the latest 2,000.
+It also names the officer on every entry.
 
 ## Key decisions
 

@@ -120,7 +120,7 @@ Deleting a spelling hands the raw text back to AI and leaves the location.
 
 ## The export check
 
-`check-export` fails if an entry whose spelling names a person has a public location, asked of the view and of the place cards and the incidents list.
+`check-export` fails if an entry whose spelling names a person has a public location, asked of the view, of the place cards and of the pins in `activity.json`.
 It also scans the raw text of every flagged spelling, and of every spelling of a flagged place.
 
 ## Testing

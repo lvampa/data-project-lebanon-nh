@@ -8,7 +8,9 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Sequence
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -38,7 +40,6 @@ OFFICIAL_BODIES = (
 OFFICIAL_HOW = ("elected", "write-in")
 EXPECTED_FILES = (
     "stats.json",
-    "incidents.json",
     "addresses.json",
     "activity.json",
     "staff.json",
@@ -384,7 +385,7 @@ def check_flagged_entries(export: Path, session: Session) -> list[str]:
     """No entry whose location text names a person has a public location.
 
     Asked of the database, through the view the export reads, and of the files: such an
-    entry is on no place card, and has no location in the incidents list.
+    entry is on no place card and on no pin in activity.json.
     """
     flagged = (
         select(LogEntry.case_number)
@@ -406,14 +407,55 @@ def check_flagged_entries(export: Path, session: Session) -> list[str]:
         for path in (export / "places").glob("*.json")
         for call in json.loads(path.read_text()).get("calls", [])
     }
-    incidents = json.loads((export / "incidents.json").read_text())
-    in_list = {row["case_number"] for row in incidents if row.get("location")}
     problems = []
     if located:
         problems.append(f"{located} entries that name a person have a public location")
-    if shown := len(cases & (on_cards | in_list)):
+    if shown := len(cases & on_cards):
         problems.append(f"{shown} entries that name a person are shown at a location")
+    if pinned := _flagged_entries_in_activity(export, session):
+        problems.append(f"{pinned} entries that name a person are on a pin")
     return problems
+
+
+def _flagged_entries_in_activity(export: Path, session: Session) -> int:
+    """How many entries that name a person are among the pins of activity.json.
+
+    The file has no case numbers, so entries are matched on what it does hold. Entries that
+    look the same cannot be told apart, so only those past the number of unflagged ones count.
+    """
+    activity = json.loads((export / "activity.json").read_text())
+    columns, lookups = activity["columns"], activity["lookups"]
+    start = datetime.combine(date.fromisoformat(activity["since"]), time())
+    names = ("category", "type", "disposition", "source", "officer")
+    published: Counter[tuple[object, ...]] = Counter(
+        (minute, *(lookups[name][columns[name][row]] for name in names))
+        for row, minute in enumerate(columns["minute"])
+    )
+
+    def keys(names_person: bool) -> Counter[tuple[object, ...]]:
+        rows = session.execute(
+            text(
+                "SELECT p.reported_at, p.log_date, p.category, p.incident_type,"
+                " p.disposition, p.call_source, p.officer"
+                " FROM public_log_entries p"
+                " JOIN log_entries le ON le.id = p.id"
+                " JOIN location_spellings s ON s.raw_address = le.location"
+                " WHERE s.names_person = :names_person AND NOT p.parse_error"
+            ),
+            {"names_person": names_person},
+        )
+        found: Counter[tuple[object, ...]] = Counter()
+        for reported_at, log_date, *values in rows:
+            logged_at = reported_at or datetime.combine(log_date, time())
+            minute = int((logged_at - start).total_seconds() // 60)
+            found[(minute, *values)] += 1
+        return found
+
+    flagged, unflagged = keys(True), keys(False)
+    return sum(
+        min(count, max(published[key] - unflagged[key], 0))
+        for key, count in flagged.items()
+    )
 
 
 def check_links(export: Path) -> list[str]:

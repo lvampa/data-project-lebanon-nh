@@ -4,9 +4,13 @@ mod activity;
 mod ballots;
 mod db;
 mod elections;
+#[cfg(test)]
+mod export_contract_tests;
 mod meetings;
 mod officials;
 mod output;
+mod properties;
+mod property_summary;
 #[cfg(test)]
 mod public_rules;
 mod roads;
@@ -149,9 +153,29 @@ async fn main() -> Result<()> {
     println!("✓ staff.json  ({} rows)", staff.len());
     output::write_json(&args.output_dir, "staff.json", &staff)?;
 
-    let properties = db::fetch_properties(&pool).await?;
-    println!("✓ properties.json  ({} rows)", properties.len());
-    output::write_json(&args.output_dir, "properties.json", &properties)?;
+    let properties = properties::fetch(&pool).await?;
+    // Built first, so a figure that cannot be worked out stops the export before
+    // properties/ is emptied.
+    let property_summary = property_summary::build(&properties)?;
+    let properties_dir = args.output_dir.join("properties");
+    let written = properties::write(&properties_dir, &properties)?;
+    println!(
+        "✓ properties/  (index and {} parcel files, {} left out for no address or assessment)",
+        written.parcels, written.skipped
+    );
+    println!(
+        "✓ properties/summary.json  ({} tax rates, {} fairness sales, {} largest owners)",
+        property_summary.tax_rates.len(),
+        property_summary.fairness.sales,
+        property_summary.owners.largest.len()
+    );
+    output::write_json(&properties_dir, "summary.json", &property_summary)?;
+    output::write_json(&properties_dir, "zones.json", &properties::ZONES_STUB)?;
+    // The old single file held owners' street mailing addresses, and `aws s3 sync --delete`
+    // keeps a file that is still on this disk.
+    if output::remove_file(&args.output_dir, "properties.json")? {
+        println!("  removed the old properties.json");
+    }
 
     let elections = elections::build(&pool).await?;
     println!(

@@ -117,25 +117,6 @@ pub struct Staff {
     pub source_url: String,
 }
 
-// ---- Property ----
-
-#[derive(Debug, Serialize, sqlx::FromRow)]
-pub struct Property {
-    pub parcel_id: String,
-    pub location: Option<String>,
-    pub owner: Option<String>,
-    pub owner_address: Option<String>,
-    pub land_use: Option<String>,
-    pub lot_size_acres: Option<f64>,
-    pub year_built: Option<i32>,
-    pub building_sqft: Option<i32>,
-    pub assessed_land: Option<i32>,
-    pub assessed_building: Option<i32>,
-    pub assessed_total: Option<i32>,
-    pub assessment_year: Option<i32>,
-    pub detail_url: Option<String>,
-}
-
 // ---- Query functions ----
 
 pub const INCIDENT_LIMIT: i64 = 2000;
@@ -180,24 +161,6 @@ pub async fn fetch_staff(pool: &PgPool) -> Result<Vec<Staff>> {
         SELECT id, name, title, department, division, email, phone, source_url
         FROM city_staff
         ORDER BY department, division, name
-        ",
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(Into::into)
-}
-
-pub async fn fetch_properties(pool: &PgPool) -> Result<Vec<Property>> {
-    sqlx::query_as::<_, Property>(
-        r"
-        SELECT
-            parcel_id, location, owner, owner_address, land_use,
-            lot_size_acres::FLOAT8 AS lot_size_acres,
-            year_built, building_sqft,
-            assessed_land, assessed_building, assessed_total, assessment_year,
-            detail_url
-        FROM public_properties
-        ORDER BY assessed_total DESC NULLS LAST
         ",
     )
     .fetch_all(pool)

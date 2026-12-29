@@ -26,6 +26,15 @@ pub fn reset_dir(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Deletes a file the exporter no longer writes. Returns whether there was one.
+pub fn remove_file(dir: &Path, filename: &str) -> Result<bool> {
+    match std::fs::remove_file(dir.join(filename)) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +79,19 @@ mod tests {
 
         assert!(places.is_dir());
         assert!(!places.join("old.json").exists());
+    }
+
+    #[test]
+    fn remove_file_deletes_a_file_and_says_so() {
+        let dir = tempdir().unwrap();
+        std::fs::write(dir.path().join("old.json"), "[]").unwrap();
+        assert!(remove_file(dir.path(), "old.json").unwrap());
+        assert!(!dir.path().join("old.json").exists());
+    }
+
+    #[test]
+    fn remove_file_on_a_missing_file_is_not_an_error() {
+        let dir = tempdir().unwrap();
+        assert!(!remove_file(dir.path(), "old.json").unwrap());
     }
 }

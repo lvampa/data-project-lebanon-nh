@@ -98,7 +98,7 @@ The checks are in `scripts/check_export.py`, and they fail closed and print coun
   It reads the parsed string values, so a name written with a JSON escape is still found.
   A flagged row's own street is skipped, and so is any text under 8 characters, because a short street name would match half the export.
   That means this check is not fail-closed for a short text.
-  `properties.json` and `staff.json` are not scanned, since a parcel's address may be the same text.
+  `staff.json` and every file under `properties/` are not scanned, since a parcel's address may be the same text.
   This is the guard after the holds: it fails closed if anything slips through.
 - **Prompt version.** No AI location is on a prompt older than `MIN_PRIVACY_LOCATION_PROMPT`, the first one that flags a person.
   The number is parsed from `location-<n>+streets-<hash>`, since the street suffix varies.

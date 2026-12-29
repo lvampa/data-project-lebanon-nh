@@ -19,6 +19,7 @@ from scripts.check_export import (
     check_officials_capacity,
     check_person_text,
     check_prompt_versions,
+    check_properties,
 )
 from scripts.normalize.prompts import (
     LOCATION_PROMPT_VERSION,
@@ -26,6 +27,7 @@ from scripts.normalize.prompts import (
 )
 
 NOW = datetime(2026, 11, 24)
+PARCEL = {"mblu": "00/00/000//", "location": "1 Example St"}
 PLACE = "ZZ Placeholder Person Lane 99"
 
 
@@ -77,9 +79,12 @@ def export(tmp_path: Path) -> Path:
         "incidents.json",
         "activity.json",
         "staff.json",
-        "properties.json",
     ):
         write(tmp_path, name, [])
+    write(tmp_path, "properties/index.json", [PARCEL])
+    write(tmp_path, "properties/00-00-000--.json", {"mailing": None})
+    write(tmp_path, "properties/summary.json", {})
+    write(tmp_path, "properties/zones.json", {"stub": True, "zones": []})
     write(tmp_path, "elections.json", valid_elections())
     write(tmp_path, "meetings.json", {"boards": [], "meetings": []})
     write(tmp_path, "stats.json", {"total": 100, "mapped_total": 90})
@@ -215,7 +220,7 @@ def test_a_held_rows_text_in_the_export_still_fails(export, db_session):
 
 def test_a_parcel_address_equal_to_a_flagged_location_is_not_a_leak(export, db_session):
     add_location(db_session, PLACE, normalized_address=PLACE, names_person=True)
-    write(export, "properties.json", [{"location": PLACE}])
+    write(export, "properties/00-00-000--.json", {"location": PLACE})
     assert check_person_text(export, db_session) == []
 
 
@@ -300,6 +305,7 @@ def test_current_ai_and_rule_locations_pass(db_session):
         ("source_url", "https://www.lebanonnh.gov/DocumentCenter/View/1/log.pdf"),
         ("detail_url", "https://gis.vgsi.com/lebanonnh/Parcel.aspx?pid=1"),
         ("url", "https://www.lebanonnh.gov/DocumentCenter/View/23054"),
+        ("record_url", "https://gis.vgsi.com/lebanonnh/Parcel.aspx?pid=1"),
     ],
 )
 def test_a_link_to_an_expected_https_host_passes(export, field, url):
@@ -321,6 +327,15 @@ def test_a_link_to_an_expected_https_host_passes(export, field, url):
 )
 def test_any_other_link_fails(export, url):
     write(export, "places/main-st.json", {"calls": [{"source_url": url}]})
+    assert check_links(export) == ["1 links are not https on an expected host"]
+
+
+def test_a_parcel_link_to_another_host_fails(export):
+    write(
+        export,
+        "properties/00-00-000--.json",
+        {"record_url": "https://evil.example.test/1"},
+    )
     assert check_links(export) == ["1 links are not https on an expected host"]
 
 
@@ -626,3 +641,97 @@ def test_main_prints_a_capacity_warning_and_still_exits_zero(
     assert "warning: City Council, Ward 1: 3 holders listed for 2 seats" in (
         capsys.readouterr().err
     )
+
+
+# --- properties ---
+
+
+def test_an_index_with_a_file_per_parcel_passes(export):
+    write(export, "properties/index.json", [PARCEL])
+    write(
+        export,
+        "properties/00-00-000--.json",
+        {"mailing": {"in_town": True, "state": "NH"}},
+    )
+    assert check_properties(export) == []
+
+
+def test_an_empty_index_fails(export):
+    write(export, "properties/index.json", [])
+    assert check_properties(export) == ["properties/index.json has no parcels"]
+
+
+def test_a_parcel_in_the_index_with_no_file_is_counted(export):
+    (export / "properties" / "00-00-000--.json").unlink()
+    assert check_properties(export) == ["1 parcels in the index have no file"]
+
+
+def test_a_mailing_address_with_a_street_fails_without_printing_it(export):
+    write(export, "properties/index.json", [PARCEL])
+    write(
+        export,
+        "properties/00-00-000--.json",
+        {"mailing": {"in_town": True, "state": "NH", "street": "1 Example St"}},
+    )
+    assert check_properties(export) == [
+        "1 parcels have more than an in-town flag and state mailing"
+    ]
+
+
+def test_a_parcel_with_no_mailing_passes(export):
+    write(export, "properties/index.json", [PARCEL])
+    write(export, "properties/00-00-000--.json", {"mailing": None})
+    assert check_properties(export) == []
+
+
+@pytest.mark.parametrize("name", ["summary.json", "zones.json"])
+def test_the_files_under_properties_are_required(export, name):
+    (export / "properties" / name).unlink()
+    assert check_files(export) == [f"properties/{name} is missing"]
+
+
+@pytest.mark.parametrize(
+    "mailing",
+    [
+        {"town": "Lebanon", "state": "NH"},
+        {"in_town": "yes", "state": "NH"},
+        {"in_town": True, "state": "New Hampshire"},
+        {"in_town": True, "state": "nh"},
+        {"in_town": True, "state": 7},
+        {"in_town": True},
+    ],
+)
+def test_a_mailing_block_of_any_other_shape_fails_without_printing_it(export, mailing):
+    write(export, "properties/00-00-000--.json", {"mailing": mailing})
+    assert check_properties(export) == [
+        "1 parcels have more than an in-town flag and state mailing"
+    ]
+
+
+@pytest.mark.parametrize("state", ["NH", "VT", None])
+def test_a_mailing_block_with_a_flag_and_a_state_or_none_passes(export, state):
+    write(
+        export,
+        "properties/00-00-000--.json",
+        {"mailing": {"in_town": False, "state": state}},
+    )
+    assert check_properties(export) == []
+
+
+def test_a_leftover_file_at_the_top_level_fails(export):
+    write(export, "properties.json", [])
+    assert check_files(export) == ["properties.json is not an expected file"]
+
+
+def test_an_unexpected_top_level_folder_fails(export):
+    write(export, "old/properties.json", [])
+    assert check_files(export) == ["old is not an expected folder"]
+
+
+def test_an_empty_top_level_folder_is_not_a_problem(export):
+    (export / ".claude" / "nested").mkdir(parents=True)
+    assert check_files(export) == []
+
+
+def test_the_places_and_properties_folders_are_not_unexpected_files(export):
+    assert check_files(export) == []

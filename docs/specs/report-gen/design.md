@@ -17,7 +17,7 @@ It replaced two Python generators.
 ```
 scripts/generate_report.sh   load .env, derive DATABASE_URL from POSTGRES_* if unset,
                              then cargo run -p report-gen --release -- --output-dir <dir>
-      stats.json  incidents.json  addresses.json  staff.json  properties.json
+      stats.json  incidents.json  addresses.json  staff.json  properties/
 ```
 
 Each query runs and its file is written before the next starts.
@@ -29,7 +29,7 @@ Each query runs and its file is written before the next starts.
 - `incidents.json`: the newest 2,000 valid log entries, ones with no reported time last.
 - `addresses.json`: valid log entries joined to their location through the public views, one row per pin, for the map.
 - `staff.json`: `city_staff` by department, division and name.
-- `properties.json`: `properties` by assessed total, highest first.
+- `properties/`: the Properties pages' files, from the public property views. See the property records spec.
 
 Valid means `parse_error = false`.
 The three police log files only hold entries with a `log_date` on or after `--since`.

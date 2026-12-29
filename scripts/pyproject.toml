@@ -31,6 +31,7 @@ geocode = "scripts.normalize.geocode:main"
 osm-snapshot = "scripts.normalize.osm_snapshot:main"
 place-sheet = "scripts.normalize.place_sheet:main"
 check-export = "scripts.check_export:main"
+tax-rates = "scripts.ingest.tax_rates:main"
 privacy-holds = "scripts.privacy_holds:main"
 with-lock = "scripts.with_lock:main"
 

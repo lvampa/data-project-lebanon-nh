@@ -6,6 +6,7 @@ that matched, because the text is the thing that must not go out.
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -41,26 +42,39 @@ EXPECTED_FILES = (
     "addresses.json",
     "activity.json",
     "staff.json",
-    "properties.json",
+    "properties/index.json",
+    "properties/summary.json",
+    "properties/zones.json",
     "elections.json",
     "meetings.json",
 )
+EXPECTED_FOLDERS = ("places", "properties")
+# A parcel's mailing block holds whether the mail goes to Lebanon and the state, as two capitals.
+STATE_CODE = re.compile(r"[A-Z]{2}")
 # Less than this and the map is mostly empty, which means an upstream job did not finish.
 COVERAGE_FLOOR = 0.85
 # A shorter string, such as a street name, would match half the export.
 MIN_PERSON_TEXT = 8
 # Parcel, staff and election records are not police data, and a parcel's address may be the same
-# text as a flagged location, so these two files are not scanned.
+# text as a flagged location, so these files, and every file under properties/, are not scanned.
+NOT_POLICE_FOLDERS = ("properties",)
 NOT_POLICE_DATA = (
-    "properties.json",
     "staff.json",
     "elections.json",
     "meetings.json",
 )
 # The data fields the site uses as a link target, and the only hosts they may point at: the
 # city's police log and sample ballots, the VGSI parcel records, and the Govinity portal.
-# `url` is a ballot question's source.
-LINK_FIELDS = ("source_url", "detail_url", "url")
+# `url` is a ballot question's source, and a board mention's. `record_url` is a parcel's page
+# on the assessor's site.
+LINK_FIELDS = (
+    "source_url",
+    "detail_url",
+    "url",
+    "record_url",
+    "ordinance_url",
+    "state_record_url",
+)
 LINK_HOSTS = (
     "www.lebanonnh.gov",
     "lebanonnh.gov",
@@ -73,6 +87,20 @@ def check_files(export: Path) -> list[str]:
     """Every expected file is there, and every pin on the map has its place card."""
     problems = [
         f"{name} is missing" for name in EXPECTED_FILES if not (export / name).is_file()
+    ]
+    expected_top_level = {name for name in EXPECTED_FILES if "/" not in name}
+    problems += [
+        f"{path.name} is not an expected file"
+        for path in sorted(export.glob("*"))
+        if path.is_file() and path.name not in expected_top_level
+    ]
+    problems += [
+        f"{path.name} is not an expected folder"
+        for path in sorted(export.glob("*"))
+        if path.is_dir()
+        and path.name not in EXPECTED_FOLDERS
+        # `aws s3 sync` uploads no empty folder.
+        and any(child.is_file() for child in path.rglob("*"))
     ]
     if problems:
         return problems
@@ -175,6 +203,44 @@ MEETING_PRIVATE_KEYS = ("text", "pages", "file_name", "transcript", "applicant")
 MEETING_FLAG_KEYS = ("has_transcript",)
 
 
+def _is_mailing(mailing: object) -> bool:
+    if not isinstance(mailing, dict) or set(mailing) != {"in_town", "state"}:
+        return False
+    state = mailing["state"]
+    return isinstance(mailing["in_town"], bool) and (
+        state is None
+        or (isinstance(state, str) and STATE_CODE.fullmatch(state) is not None)
+    )
+
+
+def check_properties(export: Path) -> list[str]:
+    """The index lists parcels, each has its file, and no parcel carries more of a mailing
+    address than whether it is in town and its state. Only counts are reported."""
+    index_path = export / "properties" / "index.json"
+    if not index_path.is_file():
+        return []
+    index = json.loads(index_path.read_text())
+    if not index:
+        return ["properties/index.json has no parcels"]
+    problems: list[str] = []
+    missing = bad_mailing = 0
+    for row in index:
+        parcel_path = export / "properties" / f"{row['mblu'].replace('/', '-')}.json"
+        if not parcel_path.is_file():
+            missing += 1
+            continue
+        mailing = json.loads(parcel_path.read_text()).get("mailing")
+        if mailing is not None and not _is_mailing(mailing):
+            bad_mailing += 1
+    if missing:
+        problems.append(f"{missing} parcels in the index have no file")
+    if bad_mailing:
+        problems.append(
+            f"{bad_mailing} parcels have more than an in-town flag and state mailing"
+        )
+    return problems
+
+
 def check_meetings(export: Path) -> list[str]:
     """No key in meetings.json is named like text, pages, a file name, a transcript or an
     applicant. Only the key is reported, never its value."""
@@ -264,7 +330,8 @@ def exported_strings(export: Path) -> str:
                 collect(item)
 
     for path in export.rglob("*.json"):
-        if path.name not in NOT_POLICE_DATA:
+        folder = path.relative_to(export).parts[0]
+        if path.name not in NOT_POLICE_DATA and folder not in NOT_POLICE_FOLDERS:
             collect(json.loads(path.read_text()))
     return "\n".join(found).casefold()
 
@@ -404,6 +471,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems += check_elections(args.export)
         problems += check_links(args.export)
         problems += check_meetings(args.export)
+        problems += check_properties(args.export)
         with open_session() as session:
             problems += check_prompt_versions(session)
             problems += check_person_text(args.export, session)

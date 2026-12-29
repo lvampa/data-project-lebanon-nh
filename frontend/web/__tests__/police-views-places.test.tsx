@@ -29,7 +29,7 @@ describe('PlacesView', () => {
     places(times(3, { pin: 'ford', day: 1, category: 'premises' }))
 
     expect(
-      screen.getByRole('heading', { name: 'Places with the most incidents and alarms' }),
+      screen.getByRole('heading', { name: 'Places with the Most Incidents and Alarms' }),
     ).toBeInTheDocument()
     expect(screen.getByText(/^Incidents and alarms per week, /)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/Calls per week/)

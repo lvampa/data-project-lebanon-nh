@@ -45,7 +45,7 @@ export function TownSummary({
   return (
     <div>
       <div className="eyebrow">Lebanon, NH · {windowLabel(stats.since, stats.generated_at)}</div>
-      <h2 className="text-display-3 mb-0.5 mt-1.5">The town at a glance</h2>
+      <h2 className="text-display-3 mb-0.5 mt-1.5">The City at a Glance</h2>
       <div className="mt-4 flex items-baseline gap-2.5">
         <b className="text-display-2 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
           {onMap.toLocaleString('en-US')}
@@ -71,7 +71,7 @@ export function TownSummary({
 
       {stats.by_type.length > 0 && (
         <>
-          <h3 className={SECTION_HEADING}>What police spent time on</h3>
+          <h3 className={SECTION_HEADING}>What Police Spent Time On</h3>
           <ol>
             {stats.by_type.slice(0, TOP_TYPES).map((row) => (
               <li
@@ -90,12 +90,12 @@ export function TownSummary({
         </>
       )}
 
-      <h3 className={SECTION_HEADING}>Busiest places</h3>
+      <h3 className={SECTION_HEADING}>Busiest Places</h3>
       <BusiestList
         rows={busiestPlaces(addresses, TOP_LISTED).map((a) => ({ address: a, total: a.count }))}
         onChoose={onChoose}
       />
-      <h3 className={SECTION_HEADING}>Busiest streets</h3>
+      <h3 className={SECTION_HEADING}>Busiest Streets</h3>
       <BusiestList rows={busiestStreets(addresses, TOP_LISTED)} onChoose={onChoose} />
       <HowWeCount since={stats.since} />
     </div>

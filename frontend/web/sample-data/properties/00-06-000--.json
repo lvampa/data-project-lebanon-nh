@@ -1,0 +1,48 @@
+{
+  "mblu": "00/06/000//",
+  "location": "5 Sample Ave",
+  "land_use": "ONE FAM",
+  "zone": "R2",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 119400,
+    "building": 278600,
+    "total": 398000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 290540
+    },
+    {
+      "year": 2024,
+      "total": 290540
+    },
+    {
+      "year": 2025,
+      "total": 398000
+    }
+  ],
+  "owner": "Owner G",
+  "co_owner": null,
+  "mailing": {
+    "in_town": true,
+    "state": "NH"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 318400,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

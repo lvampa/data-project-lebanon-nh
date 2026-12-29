@@ -6,7 +6,8 @@ import { brandFontClasses } from '@project/ui/lib/fonts'
 
 export const metadata: Metadata = {
   title: 'Lebanon Data Project',
-  description: 'Police incidents, properties, and city staff for Lebanon, NH',
+  description:
+    'Elections, public safety, population, properties and city government in Lebanon, NH.',
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: '48x48' },

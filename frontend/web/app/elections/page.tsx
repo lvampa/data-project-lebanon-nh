@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
-import { ElectionsView } from '@/components/elections/elections-view'
-import { getElectionsData } from '@/lib/elections'
+import { ElectionsScreen } from '@/components/elections/elections-screen'
 
 export const metadata: Metadata = {
   title: 'Elections - Lebanon Data Project',
-  description: 'Turnout by ward for every Lebanon election since 2015.',
+  description: 'Turnout since 2015, and the results of each March city election.',
 }
 
 export default function ElectionsPage() {
-  return <ElectionsView data={getElectionsData()} />
+  return <ElectionsScreen />
 }

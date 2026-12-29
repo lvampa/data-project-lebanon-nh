@@ -1,23 +1,29 @@
 'use client'
 import { Suspense } from 'react'
 import { DATA_FILES } from '@/lib/data'
-import { DataStatus } from '@/components/data-status'
+import { Await, PageStatus } from '@/components/data-status'
 import { useDataFile } from '@/components/use-data-file'
-import { IncidentsFilters } from '@/components/incidents-filters'
+import { IncidentsFilters, IncidentsFiltersFallback } from '@/components/incidents-filters'
 import { IncidentsTable } from '@/components/incidents-table'
 import { incidentsSchema } from '@project/ui/lib/schemas'
 
 export default function IncidentsPage() {
   const incidentsFile = useDataFile(DATA_FILES.incidents, { schema: incidentsSchema })
-  if (incidentsFile.status !== 'ready') return <DataStatus states={[incidentsFile]} />
 
   return (
     <div>
+      <PageStatus states={[incidentsFile]} />
       <h1 className="text-display-2 mb-4">Incidents</h1>
-      <Suspense>
+      <Suspense fallback={<IncidentsFiltersFallback />}>
         <IncidentsFilters />
-        <IncidentsTable incidents={incidentsFile.data} />
       </Suspense>
+      <Await states={[incidentsFile]} reserve="min-h-150">
+        {([incidents]) => (
+          <Suspense>
+            <IncidentsTable incidents={incidents} />
+          </Suspense>
+        )}
+      </Await>
     </div>
   )
 }

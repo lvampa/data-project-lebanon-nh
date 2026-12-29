@@ -1,0 +1,423 @@
+{
+  "generated_at": "2026-12-22T11:00:00+00:00",
+  "years": [2023, 2024, 2025, 2026],
+  "funds": [
+    {
+      "code": "1100",
+      "name": "General Fund"
+    },
+    {
+      "code": "2110",
+      "name": "Water Fund"
+    },
+    {
+      "code": "2115",
+      "name": "Wastewater Fund"
+    }
+  ],
+  "sources": [
+    {
+      "fiscal_year": 2026,
+      "document": "line_items",
+      "label": "2026 Line Item Budget (PDF)",
+      "url": "https://example.org/sample-2026-line-items.pdf"
+    }
+  ],
+  "departments": [
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "City Clerk",
+      "printed_name": "CITY CLERK",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 800000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 820000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 14
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "City Council",
+      "printed_name": "CITY COUNCIL",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 210000.5,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 215000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 9
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Finance",
+      "printed_name": "FINANCE",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 1450000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 1500250.75,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 22
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Assessing",
+      "printed_name": "ASSESSING",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 640000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 655000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 12
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Police",
+      "printed_name": "POLICE",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 9800000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 10300000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 48
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Fire",
+      "printed_name": "FIRE",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 8700000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 9100000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 44
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Public Works",
+      "printed_name": "PUBLIC WORKS",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 7200000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 7450000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 51
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Recreation",
+      "printed_name": "RECREATION",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 1950000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 2010000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 27
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Planning and Development",
+      "printed_name": "PLANNING AND DEVELOPMENT",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 1120000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 1180000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 19
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Library Support",
+      "printed_name": "LIBRARY SUPPORT",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 1600000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 1640000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 8
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Sample Resilience Office",
+      "printed_name": "SAMPLE RESILIENCE OFFICE",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": null,
+        "2026": {
+          "amount": 175000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 5
+    },
+    {
+      "fund_code": "1100",
+      "kind": "spending",
+      "name": "Old Sample Program",
+      "printed_name": "OLD SAMPLE PROGRAM",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 90000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 0,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 3
+    },
+    {
+      "fund_code": "2110",
+      "kind": "spending",
+      "name": "Water Treatment",
+      "printed_name": "WATER TREATMENT",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 3100000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 3250000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 21
+    },
+    {
+      "fund_code": "2110",
+      "kind": "spending",
+      "name": "Water Distribution",
+      "printed_name": "WATER DISTRIBUTION",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 2300000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 2380000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 17
+    },
+    {
+      "fund_code": "2115",
+      "kind": "spending",
+      "name": "Wastewater Treatment",
+      "printed_name": "WASTEWATER TREATMENT",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 4100000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 4300000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 25
+    },
+    {
+      "fund_code": "1100",
+      "kind": "revenue",
+      "name": "Motor Vehicle Permit Fees",
+      "printed_name": "MOTOR VEHICLE PERMIT FEES",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 2900000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 3000000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 1
+    },
+    {
+      "fund_code": "1100",
+      "kind": "revenue",
+      "name": "Property Taxes",
+      "printed_name": "PROPERTY TAXES",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 41000000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 43500000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 1
+    },
+    {
+      "fund_code": "1100",
+      "kind": "revenue",
+      "name": "Building Permits",
+      "printed_name": "BUILDING PERMITS",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 480000.25,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 510000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 4
+    },
+    {
+      "fund_code": "1100",
+      "kind": "revenue",
+      "name": "Interest on Investments",
+      "printed_name": "INTEREST ON INVESTMENTS",
+      "amounts": {
+        "2023": null,
+        "2024": null,
+        "2025": {
+          "amount": 150000,
+          "basis": "amended",
+          "source": 2026
+        },
+        "2026": {
+          "amount": 220000,
+          "basis": "approved",
+          "source": 2026
+        }
+      },
+      "line_items": 2
+    }
+  ]
+}

@@ -8,6 +8,8 @@ import { Section } from '@/components/properties/section'
 import { TAX_RATES } from '@/components/properties/sources'
 import { latestRate, money, taxEstimate } from '@/lib/properties/format'
 import type { PropertiesSummary, TaxRate } from '@/lib/properties/types'
+import { Await } from '@/components/data-status'
+import type { DataState } from '@/components/use-data-file'
 
 const PARTS: { key: 'city' | 'local_school' | 'state_school' | 'county'; label: string }[] = [
   { key: 'city', label: 'City' },
@@ -40,7 +42,7 @@ function RateBar({ rate }: { rate: TaxRate }) {
           <li key={part.key} className="flex items-center gap-1.5">
             <span aria-hidden className={`size-2.5 rounded-xs ${SERIES[i]}`} />
             {part.label}{' '}
-            <span className="tabular-nums text-muted-foreground">{rate[part.key].toFixed(2)}</span>
+            <span className="tabular-nums text-muted-foreground">${rate[part.key].toFixed(2)}</span>
           </li>
         ))}
       </ul>
@@ -51,8 +53,8 @@ function RateBar({ rate }: { rate: TaxRate }) {
 function RateChart({ rates }: { rates: TaxRate[] }) {
   return (
     <ChartCard
-      title="Total rate by year"
-      sub="Dollars of tax per $1,000 of assessed value. The scale does not start at zero."
+      title="Total Rate by Year"
+      sub="Per $1,000 of assessed value. The scale does not start at zero."
     >
       <ChartContainer
         config={config}
@@ -124,30 +126,43 @@ function Estimator({ rate, start }: { rate: TaxRate; start: number }) {
   )
 }
 
-export function TaxSection({ summary }: { summary: PropertiesSummary }) {
-  const rate = latestRate(summary.tax_rates)
-  if (!rate) return null
+export function TaxSection({ summary }: { summary: DataState<PropertiesSummary> }) {
   return (
     <Section
       id="tax"
-      title="Your tax bill"
-      sub="The tax on a property is its assessed value over $1,000, times the rate."
+      title="Your Tax Bill"
+      sub="Tax is the assessed value divided by 1,000, times the rate."
       source={TAX_RATES}
-      aboutNote="Rates are the city's published tax rate table, in dollars per $1,000 of assessed value. The estimate is the value over $1,000 times the latest total rate, rounded to the dollar. It is not a bill."
+      aboutNote="Rates are from the city's published tax rate table. The estimate uses the latest total rate, rounded to the dollar. It is not a bill."
     >
-      <div className="flex flex-col gap-4">
-        <p>
-          <span className="text-display-2 tabular-nums">${rate.total.toFixed(2)}</span>{' '}
-          <span className="text-muted-foreground">per $1,000, {rate.year}</span>
-        </p>
-        <RateBar rate={rate} />
-        <p className="max-w-prose text-sm text-muted-foreground">
-          A lower rate after a revaluation does not mean a lower bill. The bill is the rate times
-          the new assessed value.
-        </p>
-        <Estimator rate={rate} start={summary.median_home.value} />
-        <RateChart rates={summary.tax_rates} />
-      </div>
+      <Await states={[summary]} reserve="min-h-170">
+        {([figures]) => {
+          const rate = latestRate(figures.tax_rates)
+          return rate ? (
+            <TaxFigures summary={figures} rate={rate} />
+          ) : (
+            <p>No tax rates are published yet.</p>
+          )
+        }}
+      </Await>
     </Section>
+  )
+}
+
+export function TaxFigures({ summary, rate }: { summary: PropertiesSummary; rate: TaxRate }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p>
+        <span className="text-display-2 tabular-nums">${rate.total.toFixed(2)}</span>{' '}
+        <span className="text-muted-foreground">per $1,000, {rate.year}</span>
+      </p>
+      <RateBar rate={rate} />
+      <p className="max-w-prose text-sm text-muted-foreground">
+        A lower rate after a revaluation does not mean a lower bill, because the assessed value
+        changes too.
+      </p>
+      <Estimator rate={rate} start={summary.median_home.value} />
+      <RateChart rates={summary.tax_rates} />
+    </div>
   )
 }

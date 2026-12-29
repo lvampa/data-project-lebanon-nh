@@ -50,6 +50,12 @@ export const electionName = (election: Election): string =>
 export const pickerLabel = (election: Election): string =>
   `${KIND_LABEL[election.kind]} · ${shortDate(election.date)}`
 
+// The picked election in one line, with its year, for a place with no year tabs beside it.
+export const currentLabel = (election: Election): string => {
+  const kind = KIND_LABEL[election.kind].replace(' (March)', '')
+  return `${kind} · ${shortDate(election.date)}, ${yearOf(election)}`
+}
+
 export const percent = (share: number): string => (share * 100).toFixed(1) + '%'
 export const count = (n: number): string => n.toLocaleString('en-US')
 

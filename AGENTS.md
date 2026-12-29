@@ -130,8 +130,10 @@ uv run ai-eval <suite>                       # ballot-questions, or a normalize-
 uv run ai-eval-cases export                  # builds normalization cases in tmp/eval-cases
 uv run ai-eval-cases check                   # the word check on the committed cases
 
-# Local dev has no data server. Without NEXT_PUBLIC_DATA_URL the data pages show the error
+# `next dev` on its own has no data server. Without NEXT_PUBLIC_DATA_URL the data pages show the error
 # state. Set it to the R2 URL in frontend/web/.env.local to read live data.
+# From frontend/web, `bun run dev:sample` serves made-up data, or your own export with
+# SAMPLE_DATA_DIR=data/export.
 
 # Deploy by hand (CI runs the same script on merge to main)
 bash scripts/deploy.sh [--dry-run]           # ships whatever is checked out

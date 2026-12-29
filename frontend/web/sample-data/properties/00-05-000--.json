@@ -1,0 +1,48 @@
+{
+  "mblu": "00/05/000//",
+  "location": "1 Example Plaza",
+  "land_use": "COMM BLDG",
+  "zone": "R1",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 495000,
+    "building": 1155000,
+    "total": 1650000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 1204500
+    },
+    {
+      "year": 2024,
+      "total": 1204500
+    },
+    {
+      "year": 2025,
+      "total": 1650000
+    }
+  ],
+  "owner": "Owner F",
+  "co_owner": null,
+  "mailing": {
+    "in_town": false,
+    "state": "NH"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 1320000,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

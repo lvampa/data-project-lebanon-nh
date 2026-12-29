@@ -16,11 +16,11 @@ async function load(route: string) {
 }
 
 const POLICIES = [
-  ['ai-policy', 'AI policy'],
-  ['privacy', 'Privacy policy'],
-  ['terms', 'Terms of use'],
+  ['ai-policy', 'AI Policy'],
+  ['privacy', 'Privacy Policy'],
+  ['terms', 'Terms of Use'],
 ] as const
-const PAGES = [['about', 'About the data'], ...POLICIES] as const
+const PAGES = [['about', 'About the Data'], ...POLICIES] as const
 
 describe.each(PAGES)('the %s page', (route, title) => {
   it('renders its h1', async () => {
@@ -69,13 +69,13 @@ describe('the terms page', () => {
       screen.getByRole('link', { name: 'Creative Commons Attribution 4.0 license' }),
     ).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
     expect(
-      screen.getByRole('heading', { level: 2, name: '9. Limits on liability' }),
+      screen.getByRole('heading', { level: 2, name: '9. Limits on Liability' }),
     ).toBeInTheDocument()
   })
 })
 
 const UPDATED = {
-  'ai-policy': 'December 7, 2026',
+  'ai-policy': 'December 29, 2026',
   privacy: 'December 1, 2026',
   terms: 'December 1, 2026',
 }
@@ -113,7 +113,7 @@ describe('the AI policy page', () => {
     const { container } = render(<Page />)
 
     expect(
-      screen.getByRole('heading', { level: 3, name: '4.4 Summarizing ballot questions' }),
+      screen.getByRole('heading', { level: 3, name: '4.4 Summarizing Ballot Questions' }),
     ).toBeInTheDocument()
     expect(container).toHaveTextContent("from the question's own wording")
     expect(container).toHaveTextContent('labeled as AI-written and unverified')

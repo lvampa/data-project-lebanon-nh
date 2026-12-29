@@ -50,12 +50,12 @@ export function FilteredSection({
   }
   return (
     <section>
-      <h3 className={SECTION_HEADING}>Time of day, with your filters</h3>
+      <h3 className={SECTION_HEADING}>Time of Day, with Your Filters</h3>
       <HourStrip hours={summary.hours} />
       {summary.scene !== null && (
         <p className="mt-3 text-sm">
           <b className="font-semibold">Typical time on scene {summary.scene} min</b>, from{' '}
-          {summary.sceneTimed.toLocaleString('en-US')} timed entries.
+          {summary.sceneTimed.toLocaleString('en-US')} timed calls.
         </p>
       )}
       {summary.response !== null && (

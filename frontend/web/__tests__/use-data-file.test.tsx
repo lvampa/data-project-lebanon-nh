@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import * as z from 'zod/mini'
-import { DataStatus } from '@/components/data-status'
+import { DataStatus, PageStatus } from '@/components/data-status'
 import { clearDataFileCache, useDataFile } from '@/components/use-data-file'
 
 function Probe() {
   const file = useDataFile<{ total: number }>('stats.json')
-  if (file.status !== 'ready') return <DataStatus states={[file]} />
+  if (file.status !== 'ready')
+    return (
+      <>
+        <PageStatus states={[file]} />
+        <DataStatus states={[file]} />
+      </>
+    )
   return <p>total {file.data.total}</p>
 }
 
@@ -14,7 +20,12 @@ function TwoFiles() {
   const first = useDataFile<number>('a.json')
   const second = useDataFile<number>('b.json')
   if (first.status !== 'ready' || second.status !== 'ready') {
-    return <DataStatus states={[first, second]} />
+    return (
+      <>
+        <PageStatus states={[first, second]} />
+        <DataStatus states={[first, second]} />
+      </>
+    )
   }
   return <p>both ready</p>
 }
@@ -33,7 +44,13 @@ describe('useDataFile', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ total: 'many' })))
     function Checked() {
       const file = useDataFile('stats.json', { schema: z.object({ total: z.int() }) })
-      if (file.status !== 'ready') return <DataStatus states={[file]} />
+      if (file.status !== 'ready')
+        return (
+          <>
+            <PageStatus states={[file]} />
+            <DataStatus states={[file]} />
+          </>
+        )
       return <p>total {file.data.total}</p>
     }
     render(<Checked />)
@@ -87,7 +104,13 @@ describe('useDataFile', () => {
   it('fetches a file again after reload', async () => {
     function Reloader() {
       const file = useDataFile<{ total: number }>('stats.json')
-      if (file.status !== 'ready') return <DataStatus states={[file]} />
+      if (file.status !== 'ready')
+        return (
+          <>
+            <PageStatus states={[file]} />
+            <DataStatus states={[file]} />
+          </>
+        )
       return <button onClick={file.reload}>reload {file.data.total}</button>
     }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ total: 3 })))
@@ -123,7 +146,12 @@ describe('useDataFile with two schemas for one file', () => {
     const first = useDataFile('stats.json', { schema: loose })
     const second = useDataFile('stats.json', { schema: strict })
     if (first.status === 'ready' && second.status === 'error') return <p>loose ok, strict failed</p>
-    return <DataStatus states={[first, second]} />
+    return (
+      <>
+        <PageStatus states={[first, second]} />
+        <DataStatus states={[first, second]} />
+      </>
+    )
   }
 
   it('applies each caller own schema instead of the first one that asked', async () => {

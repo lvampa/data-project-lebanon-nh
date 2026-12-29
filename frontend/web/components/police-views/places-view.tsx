@@ -35,7 +35,7 @@ export function PlacesView({ addresses, activity, kept, filters, range, onShow }
     <section aria-labelledby="places-heading">
       <div className="mb-3.5">
         <h2 id="places-heading" className="text-display-3">
-          Places with the most incidents and alarms
+          Places with the Most Incidents and Alarms
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Incidents at the place, whoever started them, and every alarm, false or not. Leaves out

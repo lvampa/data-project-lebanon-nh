@@ -1,8 +1,15 @@
 'use client'
-import Link from 'next/link'
+import { useIsPhone } from '@/components/use-is-phone'
+import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, EndLabels, TipBox, type DotProps } from '@/components/elections/chart-parts'
+import {
+  ChartCard,
+  EndLabels,
+  PhoneLegend,
+  TipBox,
+  type DotProps,
+} from '@/components/elections/chart-parts'
 import {
   KIND_COLOR,
   KIND_LABEL,
@@ -15,8 +22,6 @@ import type { CountedElection, ElectionKind } from '@/lib/elections/types'
 
 interface Props {
   elections: CountedElection[]
-  selectedId: string
-  onSelect: (id: string) => void
 }
 
 interface Row {
@@ -37,7 +42,8 @@ const YEAR_TICKS = [2015, 2017, 2019, 2021, 2023, 2025].map((yr) => Date.parse(`
 
 // Turnout in every election, one line for each kind of election, since a March city election
 // draws far fewer voters than a November one. A hollow point is a preliminary result.
-export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
+export function TurnoutChart({ elections }: Props) {
+  const isPhone = useIsPhone()
   const rows: Row[] = elections.map((election) => {
     const rate = cityTotals(election).rate
     return {
@@ -54,19 +60,16 @@ export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
     function TurnoutDot({ cx, cy, index, value, ...rest }: DotProps & { payload?: Row }) {
       const row = rest.payload
       if (cx == null || cy == null || value == null || !row) return <g key={`${kind}${index}`} />
-      const on = row.id === selectedId
       return (
         <circle
           key={row.id}
           cx={cx}
           cy={cy}
-          r={on ? 7 : 4.5}
+          r={4.5}
           fill={row.election.preliminary ? 'var(--card)' : KIND_COLOR[kind]}
-          stroke={on ? 'var(--foreground)' : KIND_COLOR[kind]}
-          strokeWidth={on ? 2.5 : 2}
-          className="cursor-pointer"
+          stroke={KIND_COLOR[kind]}
+          strokeWidth={2}
           data-election={row.id}
-          onClick={() => onSelect(row.id)}
         />
       )
     }
@@ -78,14 +81,15 @@ export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
 
   return (
     <ChartCard
-      title="Turnout over the years"
-      sub="Ballots cast as a share of voters on the checklist, citywide. Click a point to put it on the map."
+      level={3}
+      title="Citywide Turnout"
+      sub="Ballots cast as a share of registered voters."
       notes={
         <p>
           Hollow points are preliminary results. Source:{' '}
-          <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
+          <a href={CLERK_RESULTS.href} className="underline underline-offset-4 hover:no-underline">
             City of Lebanon, City Clerk
-          </Link>
+          </a>
           .
         </p>
       }
@@ -95,7 +99,7 @@ export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
         className="aspect-auto h-72 w-full"
         aria-label="Turnout by election, 2015 to 2026"
       >
-        <LineChart data={rows} margin={{ top: 12, right: 120, bottom: 0, left: 0 }}>
+        <LineChart data={rows} margin={{ top: 12, right: isPhone ? 12 : 120, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="ts"
@@ -140,9 +144,10 @@ export function TurnoutChart({ elections, selectedId, onSelect }: Props) {
               isAnimationActive={false}
             />
           ))}
-          <EndLabels labels={labels} gap={14} />
+          {!isPhone && <EndLabels labels={labels} gap={14} />}
         </LineChart>
       </ChartContainer>
+      {isPhone && <PhoneLegend labels={labels} />}
     </ChartCard>
   )
 }

@@ -54,20 +54,28 @@ function Tiles({ parcel, summary }: { parcel: ParcelDetail; summary: PropertiesS
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <ParcelTile label={`Assessed ${year}`} value={money(total)} note={split} />
       {rate && (
-        <ParcelTile label={`Est. tax ${rate.year}`} value={money(taxEstimate(total, rate.total))} />
+        <ParcelTile label={`Est. Tax ${rate.year}`} value={money(taxEstimate(total, rate.total))} />
       )}
       {sale && (
-        <ParcelTile label="Last sale" value={money(sale.price!)} note={monthYear(sale.date)} />
+        <ParcelTile label="Last Sale" value={money(sale.price!)} note={monthYear(sale.date)} />
       )}
       {parcel.year_built !== null && <ParcelTile label="Built" value={String(parcel.year_built)} />}
     </div>
   )
 }
 
+// Where the owner's mail goes, as far as the ZIP code says: no street and no town.
+function mailingText({ in_town, state }: NonNullable<ParcelDetail['mailing']>): string {
+  if (in_town) return 'in Lebanon'
+  if (state === null) return 'outside Lebanon'
+  if (state === 'NH') return 'elsewhere in NH'
+  return `out of state (${state})`
+}
+
 function Owner({ parcel }: { parcel: ParcelDetail }) {
   const company = parcel.owner_company
   if (!parcel.owner && !company) return null
-  const mailing = parcel.mailing ? `${parcel.mailing.town}, ${parcel.mailing.state}` : null
+  const mailing = parcel.mailing ? mailingText(parcel.mailing) : null
   return (
     <ParcelSection title="Owner" stub={company?.stub === true}>
       {parcel.owner && (
@@ -128,6 +136,20 @@ function Sales({ sales }: { sales: Sale[] }) {
 }
 
 // One parcel, from its file. A figure the parcel does not have is left out, not shown as a dash.
+// The link back and the parcel's ID, shared with the waiting page. The ID is in the query, so
+// it shows before the file arrives.
+export function ParcelTop({ id }: { id?: string }) {
+  return (
+    <>
+      <Link href="/properties" className={LINK}>
+        ← All properties
+      </Link>
+      {/* The built page has no ID yet, and holds the line so nothing below it moves. */}
+      <p className="eyebrow mt-4 font-mono">{id ? `Parcel ${id}` : '\u00a0'}</p>
+    </>
+  )
+}
+
 export function ParcelPage({
   parcel,
   summary,
@@ -148,17 +170,14 @@ export function ParcelPage({
   return (
     <div className="flex flex-col gap-8">
       <header>
-        <Link href="/properties" className={LINK}>
-          ← All properties
-        </Link>
-        <p className="eyebrow mt-4 font-mono">Parcel {parcel.mblu}</p>
+        <ParcelTop id={parcel.mblu} />
         <h1 className="mt-1.5 text-display-2">{parcel.location}</h1>
         {subline.length > 0 && <p className="mt-2 text-muted-foreground">{subline.join(' · ')}</p>}
       </header>
       <Tiles parcel={parcel} summary={summary} />
       <Owner parcel={parcel} />
       {parcel.value_history.length > 0 && (
-        <ParcelSection title="Assessment history">
+        <ParcelSection title="Assessment History">
           <ValueHistory history={parcel.value_history} />
           {revalued && (
             <p className="text-sm text-muted-foreground">
@@ -169,7 +188,7 @@ export function ParcelPage({
       )}
       <Sales sales={parcel.sales} />
       {(details.length > 0 || parcel.features.length > 0) && (
-        <ParcelSection title="Land and building">
+        <ParcelSection title="Land and Building">
           {details.length > 0 && <p>{details.join(' · ')}</p>}
           {parcel.features.length > 0 && (
             <p className="text-sm text-muted-foreground">{parcel.features.join(', ')}</p>

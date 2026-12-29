@@ -30,12 +30,16 @@ export interface WardCount {
   ballots: number
 }
 
+// One of the clerk's results sheets.
+export type ElectionSheet = NonNullable<z.infer<typeof electionSchema>['sources']>[number]
+
 export interface CountedElection {
   date: string
   kind: ElectionKind
   // Results the clerk has not yet marked final.
   preliminary?: boolean
   note?: string
+  sources?: ElectionSheet[]
   // Ward 1, 2 and 3, in that order.
   wards: [WardCount, WardCount, WardCount]
   missing?: undefined
@@ -52,6 +56,7 @@ export interface MissingElection {
   wards?: undefined
   note?: string
   preliminary?: boolean
+  sources?: ElectionSheet[]
   races?: Race[]
   questions?: Question[]
 }

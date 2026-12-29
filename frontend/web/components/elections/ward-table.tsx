@@ -1,5 +1,4 @@
 'use client'
-import Link from 'next/link'
 import { Badge } from '@project/ui/components/ui/badge'
 import {
   Table,
@@ -10,6 +9,7 @@ import {
   TableRow,
 } from '@project/ui/components/ui/table'
 import { cn } from '@project/ui/lib/utils'
+import { ElectionSource } from '@/components/elections/election-source'
 import {
   RAMP,
   cityTotals,
@@ -33,8 +33,8 @@ export function WardTable({ election, hovered }: Props) {
   return (
     <div className="p-4.5">
       <p className="mb-3.5 text-base">
-        <b className="block text-display-3">{percent(city.rate)}</b>
-        turnout in the {electionName(election)}
+        <b className="mr-1.5 text-display-3">{percent(city.rate)}</b> turnout of registered voters
+        in the {electionName(election)}
         {election.preliminary && (
           <Badge variant="secondary" className="ml-1.5 align-middle">
             Preliminary
@@ -45,7 +45,7 @@ export function WardTable({ election, hovered }: Props) {
         <TableHeader>
           <TableRow>
             <TableHead>Ward</TableHead>
-            <TableHead className="text-right">Checklist</TableHead>
+            <TableHead className="text-right">Registered</TableHead>
             <TableHead className="text-right">Ballots</TableHead>
             <TableHead className="text-right">Turnout</TableHead>
           </TableRow>
@@ -83,14 +83,12 @@ export function WardTable({ election, hovered }: Props) {
         />
         <span>{percent(Math.min(1, hi)).replace('.0', '')}</span>
       </div>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Source:{' '}
-        <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
-          City of Lebanon, City Clerk
-        </Link>
-        , {election.date.slice(0, 4)} election results. The denominator is the names on each
-        ward&apos;s checklist.
-      </p>
+      <div className="mt-3">
+        <ElectionSource
+          election={election}
+          method="The denominator is the names on each ward's checklist."
+        />
+      </div>
     </div>
   )
 }

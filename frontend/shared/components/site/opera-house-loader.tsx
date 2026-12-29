@@ -176,14 +176,28 @@ const SEGMENTS: [string, number][] = [
   ],
 ]
 
-type Props = { size?: number; strokeWidth?: number; label?: string; className?: string }
+// `decorative` hides the drawing from screen readers, for a page that announces loading itself.
+type Props = {
+  size?: number
+  strokeWidth?: number
+  label?: string
+  className?: string
+  decorative?: boolean
+}
 
-export function OperaHouseLoader({ size = 160, strokeWidth, label = 'Loading', className }: Props) {
+export function OperaHouseLoader({
+  size = 160,
+  strokeWidth,
+  label = 'Loading',
+  className,
+  decorative = false,
+}: Props) {
   const sw = strokeWidth ?? (size >= 160 ? 1.8 : size >= 56 ? 3.2 : 6)
   return (
     <svg
-      role="status"
-      aria-label={label}
+      role={decorative ? undefined : 'status'}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative || undefined}
       width={size}
       height={size}
       viewBox="0 0 200 200"

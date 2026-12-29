@@ -1,15 +1,14 @@
 'use client'
-import Link from 'next/link'
-import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from 'recharts'
+import { useIsPhone } from '@/components/use-is-phone'
+import { CLERK_RESULTS } from '@/lib/elections/clerk'
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, EndLabels, TipBox } from '@/components/elections/chart-parts'
+import { ChartCard, EndLabels, PhoneLegend, TipBox } from '@/components/elections/chart-parts'
 import { RAMP, count, electionId, electionName } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
 
 interface Props {
   elections: CountedElection[]
-  selectedId: string
-  onSelect: (id: string) => void
 }
 
 // Ward 1 at the bottom, in the brand's sequential blues.
@@ -20,8 +19,9 @@ const config: ChartConfig = {
   w3: { label: 'Ward 3', color: WARD_COLOR[2] },
 }
 
-// Names on each ward's checklist at every election, stacked. Click a column to select it.
-export function RegisteredChart({ elections, selectedId, onSelect }: Props) {
+// Names on each ward's checklist at every election, stacked.
+export function RegisteredChart({ elections }: Props) {
+  const isPhone = useIsPhone()
   const rows = elections.map((election, k) => ({
     k,
     id: electionId(election),
@@ -48,15 +48,16 @@ export function RegisteredChart({ elections, selectedId, onSelect }: Props) {
 
   return (
     <ChartCard
-      title="Registered voters over the years"
-      sub="Voters on each ward's checklist at each election. Click a column to put it on the map."
+      level={3}
+      title="Registered Voters by Ward"
+      sub="Registered voters in each ward at each election."
       notes={
         <p>
-          March sheets give &ldquo;registered voters&rdquo; and state sheets give &ldquo;names on
-          checklist&rdquo;, so the counts can step between elections in the same year. Source:{' '}
-          <Link href="/about#elections" className="underline underline-offset-4 hover:no-underline">
+          Counts can step between elections in the same year, because March and state sheets count
+          the checklist differently. Source:{' '}
+          <a href={CLERK_RESULTS.href} className="underline underline-offset-4 hover:no-underline">
             City of Lebanon, City Clerk
-          </Link>
+          </a>
           .
         </p>
       }
@@ -69,7 +70,7 @@ export function RegisteredChart({ elections, selectedId, onSelect }: Props) {
         <BarChart
           data={rows}
           barCategoryGap={1}
-          margin={{ top: 12, right: 70, bottom: 0, left: 0 }}
+          margin={{ top: 12, right: isPhone ? 12 : 70, bottom: 0, left: 0 }}
         >
           <CartesianGrid vertical={false} />
           <XAxis
@@ -110,25 +111,12 @@ export function RegisteredChart({ elections, selectedId, onSelect }: Props) {
               stackId="checklist"
               fill={WARD_COLOR[w]}
               isAnimationActive={false}
-              className="cursor-pointer"
-              onClick={(bar) =>
-                onSelect((bar as unknown as { payload: { id: string } }).payload.id)
-              }
-            >
-              {rows.map((row) => (
-                <Cell
-                  key={row.id}
-                  fill={WARD_COLOR[w]}
-                  fillOpacity={row.id === selectedId ? 1 : 0.8}
-                  stroke={row.id === selectedId ? 'var(--foreground)' : 'none'}
-                  strokeWidth={row.id === selectedId ? 2 : 0}
-                />
-              ))}
-            </Bar>
+            />
           ))}
-          <EndLabels labels={labels} />
+          {!isPhone && <EndLabels labels={labels} />}
         </BarChart>
       </ChartContainer>
+      {isPhone && <PhoneLegend labels={labels} />}
     </ChartCard>
   )
 }

@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "name": "Staff Member A",
+    "title": "City Clerk",
+    "department": "Clerk",
+    "division": null,
+    "email": "clerk-a@example.org",
+    "phone": "603-555-0100",
+    "source_url": "https://example.org/directory/clerk"
+  },
+  {
+    "id": 2,
+    "name": "Staff Member B",
+    "title": "Deputy Clerk",
+    "department": "Clerk",
+    "division": null,
+    "email": "clerk-b@example.org",
+    "phone": null,
+    "source_url": "https://example.org/directory/clerk"
+  },
+  {
+    "id": 3,
+    "name": "Staff Member C",
+    "title": "Chief",
+    "department": "Police",
+    "division": "Administration",
+    "email": "police-c@example.org",
+    "phone": "603-555-0101",
+    "source_url": "https://example.org/roster/police"
+  },
+  {
+    "id": 4,
+    "name": "Staff Member D",
+    "title": "Lieutenant",
+    "department": "Police",
+    "division": "Patrol",
+    "email": null,
+    "phone": null,
+    "source_url": "https://example.org/roster/police"
+  },
+  {
+    "id": 5,
+    "name": "Staff Member E",
+    "title": null,
+    "department": "Police",
+    "division": null,
+    "email": null,
+    "phone": null,
+    "source_url": "https://example.org/roster/police"
+  },
+  {
+    "id": 6,
+    "name": "Staff Member F",
+    "title": "Fire Chief",
+    "department": "Fire",
+    "division": "Administration",
+    "email": "fire-f@example.org",
+    "phone": "603-555-0102",
+    "source_url": "https://example.org/roster/fire"
+  },
+  {
+    "id": 7,
+    "name": "Staff Member G",
+    "title": "Captain",
+    "department": "Fire",
+    "division": "Operations",
+    "email": null,
+    "phone": "603-555-0103",
+    "source_url": "https://example.org/roster/fire"
+  },
+  {
+    "id": 8,
+    "name": "Staff Member H",
+    "title": "Airport Manager",
+    "department": "Airport",
+    "division": null,
+    "email": "airport-h@example.org",
+    "phone": "603-555-0104",
+    "source_url": "https://example.org/directory/airport"
+  },
+  {
+    "id": 9,
+    "name": "Staff Member I",
+    "title": null,
+    "department": "Airport",
+    "division": "Operations",
+    "email": null,
+    "phone": null,
+    "source_url": "https://example.org/directory/airport"
+  }
+]

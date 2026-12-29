@@ -6,30 +6,36 @@ import { type HeroSlide, type FeaturedItem } from '@/components/home'
 export const HERO_SLIDES: HeroSlide[] = [
   {
     eyebrow: 'Elections',
-    title: 'How many Lebanon voters turn out, ward by ward',
+    title: 'How Many Lebanon Voters Turn Out, Ward by Ward',
     body: 'Turnout in every election since 2015 on a map of the three wards.',
     cta: { label: 'See turnout', href: '/elections' },
   },
   {
     eyebrow: 'Public safety',
-    title: 'Lebanon police daily activity, mapped',
-    body: 'Entries from logs are compiled, categorized, and placed on a map of the city.',
-    cta: { label: 'View the logs', href: '/public-safety' },
+    title: 'A Year of Lebanon Police Calls, on One Map',
+    body: 'Every entry in the police log, by type, on a map of the city.',
+    cta: { label: 'See the map', href: '/public-safety' },
+  },
+  {
+    eyebrow: 'Government',
+    title: 'When the Boards Meet, and Where the Money Goes',
+    body: 'Board meetings, the city budget and the staff directory.',
+    cta: { label: 'See city government', href: '/government' },
   },
   {
     eyebrow: 'Properties',
-    title: 'Sunt in culpa qui officia deserunt mollit anim',
-    body: 'Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores.',
-    cta: { label: 'Amet elit', href: '/properties' },
+    title: 'Every Parcel in Lebanon, by Address',
+    body: 'Assessed values, sales, owners and the tax rate, from the city assessor.',
+    cta: { label: 'Find a property', href: '/properties' },
   },
 ]
 
 export const FEATURED_ITEMS: FeaturedItem[] = [
   {
     eyebrow: 'Elections',
-    title: 'Turnout by ward, since 2015',
-    description: 'Ballots cast in every Lebanon election.',
-    href: '/elections',
+    title: 'Full Election Data',
+    description: 'Every race and ballot question since 2015, and how each one went.',
+    href: '/elections#decided-heading',
     icon: Vote,
   },
   {
@@ -42,9 +48,8 @@ export const FEATURED_ITEMS: FeaturedItem[] = [
   },
   {
     eyebrow: 'Properties',
-    title: 'Excepteur sint occaecat cupidatat non proident',
-    description:
-      'Sunt in culpa qui officia deserunt mollit anim id est laborum sed ut perspiciatis.',
+    title: 'What Your Tax Rate Means',
+    description: 'The rate, who it pays for, and an estimate for any assessed value.',
     href: '/properties',
     icon: House,
   },

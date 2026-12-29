@@ -9,7 +9,10 @@ const DATA_URL = (process.env.NEXT_PUBLIC_DATA_URL || '/data').replace(/\/+$/, '
 export const DATA_FILES = {
   activity: 'activity.json',
   addresses: 'addresses.json',
+  budgets: 'budgets.json',
+  elections: 'elections.json',
   incidents: 'incidents.json',
+  meetings: 'meetings.json',
   propertiesIndex: 'properties/index.json',
   propertiesSummary: 'properties/summary.json',
   propertiesZones: 'properties/zones.json',

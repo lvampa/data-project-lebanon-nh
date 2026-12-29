@@ -91,7 +91,7 @@ export function ZoningSection({ code, zones }: { code: string; zones: ZonesFile 
 
 export function FloodSection({ block }: { block: NonNullable<ParcelDetail['flood']> }) {
   return (
-    <ParcelSection title="Flood zone" stub={block.stub}>
+    <ParcelSection title="Flood Zone" stub={block.stub}>
       <p>
         {block.in_sfha
           ? `Part of this lot is in a mapped flood hazard area (Zone ${block.zones.join(', ')}).`
@@ -105,7 +105,7 @@ export function FloodSection({ block }: { block: NonNullable<ParcelDetail['flood
 export function BoardSection({ block }: { block: NonNullable<ParcelDetail['board_mentions']> }) {
   if (block.rows.length === 0) return null
   return (
-    <ParcelSection title="Before the boards" stub={block.stub}>
+    <ParcelSection title="Before the Boards" stub={block.stub}>
       <ul className="flex flex-col gap-1 text-sm">
         {block.rows.map((mention) => (
           <li key={mention.url}>

@@ -32,9 +32,20 @@ This file holds the rules the CSS can't enforce.
 - Headings use `text-display-1` (hero), `text-display-2` (section) or `text-display-3` (card) instead of pixel sizes.
 - Small labels above a heading use `eyebrow`.
 
+## Capitalization
+
+- Titles use Title Case: headings, card, tile and chart titles, header nav labels, footer column titles and links, and browser tab titles.
+- Keep a, an, and, as, at, by, for, in, of, on, or, the, to, with and vs lowercase unless it is the first or last word.
+- Capitalize every other word, including short verbs such as "Is".
+- Capitalize both parts of a hyphenated word, and keep proper nouns and abbreviations as they are.
+- Everything else uses sentence case, including sentences, subtitles, messages, table column headers, buttons, tabs, chips and select options.
+- Data values keep the casing they arrive with.
+
 ## Header
 
-- Nav order: Elections, Public safety, Population, Properties. No dropdowns.
+- Nav order: Elections, Public Safety, Population, Properties, Government. No dropdowns.
+- Government is the section for city boards, the budget, staff and elected officials.
+- Below `xl` the header tightens to fit five topics: the mark alone at `md`, and the name without its second line at `lg`.
 - No search in the header; search lives on each data page.
   About the data lives in the footer, not the header.
 - The header is sticky and hides after scrolling about 150px down. Any upward scroll shows it.
@@ -45,7 +56,7 @@ This file holds the rules the CSS can't enforce.
 ## Footer
 
 - Opens with a call-out: the mark, a statement in `text-display-2`, and a highlight pill.
-- Then the brand column, Explore, About, and the independence disclaimer.
+- Then the brand column, Topics, About, and the independence disclaimer.
 
 ## Logo
 
@@ -59,4 +70,4 @@ This file holds the rules the CSS can't enforce.
 - `SUPPORT_HREF` in `nav-items.ts` is a placeholder.
 - `/contact` needs a page or a `mailto:`.
 - Confirm the footer disclaimer is accurate before launch.
-- Routes under Public safety and Government still need settling.
+- Routes under Public safety still need settling.

@@ -1,9 +1,9 @@
 'use client'
 import { useSearchParams } from 'next/navigation'
-import { DataStatus } from '@/components/data-status'
-import { ParcelPage } from '@/components/properties/parcel-page'
+import { DataStatus, PageStatus } from '@/components/data-status'
+import { ParcelPage, ParcelTop } from '@/components/properties/parcel-page'
 import { PropertySearch } from '@/components/properties/property-search'
-import { useDataFile } from '@/components/use-data-file'
+import { useDataFile, type DataState } from '@/components/use-data-file'
 import { DATA_FILES } from '@/lib/data'
 import { parcelFile } from '@/lib/properties/format'
 import {
@@ -23,7 +23,7 @@ export function ParcelNotFound({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-display-2">We don&apos;t have a parcel with that ID</h1>
+      <h1 className="text-display-2">No parcel with that ID</h1>
       <p className="max-w-prose text-muted-foreground">Search for the address instead.</p>
       {rows && <PropertySearch rows={rows} />}
       {onRetry && (
@@ -35,6 +35,20 @@ export function ParcelNotFound({
           Try loading it again
         </button>
       )}
+    </div>
+  )
+}
+
+// The title is the address, so it waits with the page. The link back and the ID are where the
+// loaded page has them.
+export function ParcelLoading({ id, states }: { id?: string; states: DataState<unknown>[] }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <PageStatus states={states} />
+      <header>
+        <ParcelTop id={id} />
+      </header>
+      <DataStatus states={states} className="min-h-150" />
     </div>
   )
 }
@@ -57,7 +71,7 @@ export function ParcelView() {
 
   if (!id) return <ParcelNotFound rows={rows} />
   if (parcel.status === 'error') return <ParcelNotFound rows={rows} onRetry={parcel.retry} />
-  if (parcel.status !== 'ready') return <DataStatus states={[parcel]} />
+  if (parcel.status !== 'ready') return <ParcelLoading id={id} states={[parcel]} />
   return (
     <ParcelPage
       parcel={parcel.data}

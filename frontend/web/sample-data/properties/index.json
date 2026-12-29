@@ -1,0 +1,50 @@
+[
+  {
+    "mblu": "00/00/000//",
+    "location": "12 Example St",
+    "land_use": "ONE FAM",
+    "assessed": 469700
+  },
+  {
+    "mblu": "00/01/000//",
+    "location": "14 Example St",
+    "land_use": "ONE FAM",
+    "assessed": 350000
+  },
+  {
+    "mblu": "00/02/000//",
+    "location": "3 Sample Ave",
+    "land_use": "CONDO",
+    "assessed": 255000
+  },
+  {
+    "mblu": "00/03/000//",
+    "location": "8 Test Rd",
+    "land_use": "ONE FAM",
+    "assessed": 512000
+  },
+  {
+    "mblu": "00/04/000//",
+    "location": "20 Sample St",
+    "land_use": "APTS-4",
+    "assessed": 780000
+  },
+  {
+    "mblu": "00/05/000//",
+    "location": "1 Example Plaza",
+    "land_use": "COMM BLDG",
+    "assessed": 1650000
+  },
+  {
+    "mblu": "00/06/000//",
+    "location": "5 Sample Ave",
+    "land_use": "ONE FAM",
+    "assessed": 398000
+  },
+  {
+    "mblu": "00/07/000//",
+    "location": "77 Test Rd",
+    "land_use": "VAC LAND",
+    "assessed": 88000
+  }
+]

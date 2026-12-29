@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 import { cloneElement, type ReactElement } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 // Recharts measures its container, and jsdom has no layout. This stand-in gives the chart a size.
 vi.mock('recharts', async (importOriginal) => ({
@@ -28,20 +28,18 @@ import { ElectionsView } from '@/components/elections/elections-view'
 import { RegisteredChart } from '@/components/elections/registered-chart'
 import { RegisteredVsResidents } from '@/components/elections/registered-vs-residents'
 import { TurnoutChart } from '@/components/elections/turnout-chart'
-import { getElectionsData } from '@/lib/elections'
-import { electionId, isCounted } from '@/lib/elections/turnout'
+import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
+import { isCounted } from '@/lib/elections/turnout'
+import { ready } from './ready'
 
-const data = getElectionsData()
+const data = ELECTIONS_DATA
 const counted = data.elections.filter(isCounted)
-const latest = electionId(counted.at(-1)!)
 
 const text = (container: HTMLElement) => container.textContent ?? ''
 
 describe('the turnout chart', () => {
   it('draws one point per election, hollow for the three preliminary ones, with a label for each kind', () => {
-    const { container } = render(
-      <TurnoutChart elections={counted} selectedId={latest} onSelect={() => {}} />,
-    )
+    const { container } = render(<TurnoutChart elections={counted} />)
 
     expect(container.querySelectorAll('circle[data-election]')).toHaveLength(24)
     expect(
@@ -57,49 +55,18 @@ describe('the turnout chart', () => {
     ]) {
       expect(text(container)).toContain(label)
     }
-    expect(screen.getByRole('heading', { name: 'Turnout over the years' })).toBeInTheDocument()
-  })
-
-  it('selects the election whose point is clicked, and rings the selected one', () => {
-    const onSelect = vi.fn()
-    const { container } = render(
-      <TurnoutChart elections={counted} selectedId={latest} onSelect={onSelect} />,
-    )
-
-    fireEvent.click(container.querySelector('circle[data-election="2020-11-03-general"]')!)
-
-    expect(onSelect).toHaveBeenCalledWith('2020-11-03-general')
-    expect(container.querySelector(`circle[data-election="${latest}"]`)).toHaveAttribute(
-      'stroke-width',
-      '2.5',
-    )
+    expect(screen.getByRole('heading', { name: 'Citywide Turnout' })).toBeInTheDocument()
   })
 })
 
 describe('the registered voters chart', () => {
   it('stacks the three wards for every election, and labels the wards and every other year', () => {
-    const { container } = render(
-      <RegisteredChart elections={counted} selectedId={latest} onSelect={() => {}} />,
-    )
+    const { container } = render(<RegisteredChart elections={counted} />)
 
     for (const label of ['Ward 1', 'Ward 2', 'Ward 3', '2015', '2017', '2025'])
       expect(text(container)).toContain(label)
     expect(text(container)).not.toContain('2016')
     expect(container.querySelectorAll('.recharts-bar')).toHaveLength(3)
-  })
-
-  it('selects an election from its column', () => {
-    const onSelect = vi.fn()
-    const { container } = render(
-      <RegisteredChart elections={counted} selectedId={latest} onSelect={onSelect} />,
-    )
-
-    fireEvent.click(
-      container.querySelector('.recharts-bar-rectangle path, .recharts-bar-rectangle')!,
-    )
-
-    expect(onSelect).toHaveBeenCalledTimes(1)
-    expect(onSelect.mock.calls[0][0]).toBe('2015-03-10-city')
   })
 })
 
@@ -120,26 +87,25 @@ describe('registered voters and residents', () => {
   })
 })
 
-describe('the selection', () => {
-  it('moves the map picker and the headline when a chart point is clicked', () => {
-    const { container } = render(<ElectionsView data={data} />)
-    expect(
-      screen.getByText(/turnout in the November 3, 2026 state general election/),
-    ).toBeInTheDocument()
+describe('the charts beside the picker', () => {
+  it('show every election whichever one is picked', () => {
+    const { container } = render(<ElectionsView file={ready(data)} />)
+    const points = container.querySelectorAll('circle[data-election]').length
+    const picker = within(screen.getByRole('complementary', { name: 'Election' }))
 
-    fireEvent.click(container.querySelector('circle[data-election="2018-03-13-city"]')!)
+    fireEvent.click(picker.getByRole('tab', { name: '2018' }))
 
-    expect(screen.getByText(/turnout in the March 13, 2018 city election/)).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '2018', selected: true })).toBeInTheDocument()
+    expect(picker.getByRole('tab', { selected: true })).toHaveTextContent('2018')
+    expect(container.querySelectorAll('circle[data-election]')).toHaveLength(points)
   })
 })
 
 describe('the elections page', () => {
   it('keeps registered voters beside residents, and leaves growth to the population page', () => {
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
     expect(
-      screen.getByRole('heading', { name: 'Registered voters and residents' }),
+      screen.getByRole('heading', { name: 'Registered Voters vs. Residents' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('slider', { hidden: true })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /^Growth since/ })).not.toBeInTheDocument()

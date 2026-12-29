@@ -2,6 +2,8 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Tabs } from '@project/ui/components/ui/tabs'
+import { Await, Figure, PageStatus } from '@/components/data-status'
+import type { DataState } from '@/components/use-data-file'
 import type { FilteredCard, PinSummary } from '@/components/police-map/filtered-section'
 import type { Activity } from '@/lib/police-views/activity'
 import {
@@ -57,11 +59,16 @@ interface State {
 }
 
 interface Props {
-  addresses: Address[]
-  stats: StatsData
+  addresses: DataState<Address[]>
+  stats: DataState<StatsData>
 }
 
-export function PoliceViews({ addresses, stats }: Props) {
+const NO_ADDRESSES: Address[] = []
+
+// The title, tabs and filters show at once. Only the map or the view waits on the files.
+export function PoliceViews({ addresses: addressFile, stats: statsFile }: Props) {
+  const addresses = addressFile.status === 'ready' ? addressFile.data : NO_ADDRESSES
+  const stats = statsFile.status === 'ready' ? statsFile.data : null
   const [{ view, filters: asRead }, setState] = useState<State>({
     view: 'map',
     filters: DEFAULT_FILTERS,
@@ -86,7 +93,8 @@ export function PoliceViews({ addresses, stats }: Props) {
   }, [])
   const setFilters = (next: Filters) => go({ view, filters: next })
 
-  const wanted = view !== 'map' || !isDefault(filters)
+  // The activity is read against the addresses, so it is not asked for before they are in.
+  const wanted = addressFile.status === 'ready' && (view !== 'map' || !isDefault(filters))
   const state = useActivity(addresses, wanted)
   const activity = state.status === 'ready' ? state.activity : null
 
@@ -112,9 +120,18 @@ export function PoliceViews({ addresses, stats }: Props) {
   // body clips the scrollbar overflow of w-screen.
   return (
     <div className={onMap ? 'police-map-page' : undefined}>
+      <PageStatus states={[addressFile, statsFile]} />
       <div className="shrink-0">
-        <div className="eyebrow">Public safety · Updated {updatedOf(stats)}</div>
-        <h1 className="mb-3 mt-1.5 text-display-2">Police activity in Lebanon</h1>
+        <div className="eyebrow">
+          Public safety
+          {statsFile.status !== 'error' && (
+            <>
+              {' · Updated '}
+              <Figure value={stats && updatedOf(stats)} className="min-w-16" />
+            </>
+          )}
+        </div>
+        <h1 className="mb-3 mt-1.5 text-display-2">Police Activity in Lebanon</h1>
         <Tabs
           // Four tabs are wider than a small phone, so the row scrolls sideways. The 1px of
           // padding holds the active underline, which sits 1px low, so it never scrolls down.
@@ -133,62 +150,70 @@ export function PoliceViews({ addresses, stats }: Props) {
         />
       </div>
 
-      {onMap ? (
-        <div className="relative left-1/2 min-h-0 w-screen flex-1 -translate-x-1/2 px-5 md:px-8">
-          <PoliceMap
-            addresses={addresses}
-            shown={derived && !isDefault(filters) ? derived.mapAddresses : undefined}
-            stats={derived && !isDefault(filters) ? derived.mapStats : stats}
-            filtered={
-              derived && !isDefault(filters)
-                ? derived.card(() => setFilters(DEFAULT_FILTERS))
-                : null
-            }
-          />
-        </div>
-      ) : (
-        <div>
-          {state.status === 'error' ? (
-            <LoadError onRetry={state.retry} />
-          ) : !activity || !derived ? (
-            <p className="py-10 text-muted-foreground">Loading the activity…</p>
-          ) : view === 'places' ? (
-            <PlacesView
-              addresses={addresses}
-              activity={activity}
-              kept={derived.placeKept}
-              filters={filters}
-              range={derived.weeks}
-              onShow={showPlace}
-            />
-          ) : view === 'roads' ? (
-            <RoadsView
-              addresses={derived.roadAddresses ?? derived.mapAddresses}
-              activity={activity}
-              kept={derived.roadKept}
-              range={derived.weeks}
-              onShow={showRoad}
-            />
-          ) : view === 'busy' ? (
-            <BusyTimesView
-              activity={activity}
-              kept={derived.kept}
-              range={derived.weeks}
-              noun={nounFor(filters.kind)}
-              coverage={coverageOf(activity, stats)}
-            />
+      <Await
+        states={[addressFile, statsFile]}
+        // The map takes what is left of the window, as it does once it has loaded.
+        reserve={onMap ? 'min-h-105 flex-1' : 'min-h-150'}
+      >
+        {([addresses, stats]) =>
+          onMap ? (
+            <div className="relative left-1/2 min-h-0 w-screen flex-1 -translate-x-1/2 px-5 md:px-8">
+              <PoliceMap
+                addresses={addresses}
+                shown={derived && !isDefault(filters) ? derived.mapAddresses : undefined}
+                stats={derived && !isDefault(filters) ? derived.mapStats : stats}
+                filtered={
+                  derived && !isDefault(filters)
+                    ? derived.card(() => setFilters(DEFAULT_FILTERS))
+                    : null
+                }
+              />
+            </div>
           ) : (
-            <OfficersView
-              activity={activity}
-              kept={derived.everyOfficerKept}
-              noun={nounFor(filters.kind)}
-              rangeLabel={derived.rangeText}
-              coverage={coverageOf(activity, stats)}
-              onShow={showOfficer}
-            />
-          )}
-        </div>
-      )}
+            <div>
+              {state.status === 'error' ? (
+                <LoadError onRetry={state.retry} />
+              ) : !activity || !derived ? (
+                <p className="min-h-150 py-10 text-muted-foreground">Loading the activity…</p>
+              ) : view === 'places' ? (
+                <PlacesView
+                  addresses={addresses}
+                  activity={activity}
+                  kept={derived.placeKept}
+                  filters={filters}
+                  range={derived.weeks}
+                  onShow={showPlace}
+                />
+              ) : view === 'roads' ? (
+                <RoadsView
+                  addresses={derived.roadAddresses ?? derived.mapAddresses}
+                  activity={activity}
+                  kept={derived.roadKept}
+                  range={derived.weeks}
+                  onShow={showRoad}
+                />
+              ) : view === 'busy' ? (
+                <BusyTimesView
+                  activity={activity}
+                  kept={derived.kept}
+                  range={derived.weeks}
+                  noun={nounFor(filters.kind)}
+                  coverage={coverageOf(activity, stats)}
+                />
+              ) : (
+                <OfficersView
+                  activity={activity}
+                  kept={derived.everyOfficerKept}
+                  noun={nounFor(filters.kind)}
+                  rangeLabel={derived.rangeText}
+                  coverage={coverageOf(activity, stats)}
+                  onShow={showOfficer}
+                />
+              )}
+            </div>
+          )
+        }
+      </Await>
       {onMap && state.status === 'error' && <LoadError onRetry={state.retry} />}
       <ChartTooltip />
     </div>
@@ -199,11 +224,11 @@ export function PoliceViews({ addresses, stats }: Props) {
 function useDerived(
   activity: Activity | null,
   addresses: Address[],
-  stats: StatsData,
+  stats: StatsData | null,
   filters: Filters,
 ) {
   return useMemo(() => {
-    if (!activity) return null
+    if (!activity || !stats) return null
     const lastDay = lastDayOf(activity)
     const firstDay = lastDay - rangeDays(filters.range) + 1
     const kept = selectEntries(activity, filters, 'all')

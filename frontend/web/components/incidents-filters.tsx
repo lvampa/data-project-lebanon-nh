@@ -4,6 +4,21 @@ import { useCallback } from 'react'
 import { Input } from '@project/ui/components/ui/input'
 import { Button } from '@project/ui/components/ui/button'
 
+const ROW = 'flex gap-2 mb-4 flex-wrap'
+const TYPE = { placeholder: 'Incident type…', className: 'w-48' }
+const OFFICER = { placeholder: 'Officer…', className: 'w-36' }
+
+// What stands in the built page until the query can be read. It is the filters' own row,
+// so it wraps where they do.
+export function IncidentsFiltersFallback() {
+  return (
+    <div className={ROW}>
+      <Input {...TYPE} disabled />
+      <Input {...OFFICER} disabled />
+    </div>
+  )
+}
+
 export function IncidentsFilters() {
   const router = useRouter()
   const pathname = usePathname()
@@ -25,20 +40,18 @@ export function IncidentsFilters() {
   const hasFilters = searchParams.has('incident_type') || searchParams.has('officer')
 
   return (
-    <div className="flex gap-2 mb-4 flex-wrap">
+    <div className={ROW}>
       <Input
-        placeholder="Incident type…"
+        {...TYPE}
         defaultValue={searchParams.get('incident_type') ?? ''}
-        className="w-48"
         onBlur={(e) => updateFilter('incident_type', e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') updateFilter('incident_type', (e.target as HTMLInputElement).value)
         }}
       />
       <Input
-        placeholder="Officer…"
+        {...OFFICER}
         defaultValue={searchParams.get('officer') ?? ''}
-        className="w-36"
         onBlur={(e) => updateFilter('officer', e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') updateFilter('officer', (e.target as HTMLInputElement).value)

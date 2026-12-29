@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { ParcelView } from '@/components/properties/parcel-view'
+import { ParcelLoading, ParcelView } from '@/components/properties/parcel-view'
 
 // One page for every parcel, so it is not worth a search result.
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function ParcelRoute() {
   return (
-    <Suspense>
+    <Suspense fallback={<ParcelLoading states={[]} />}>
       <ParcelView />
     </Suspense>
   )

@@ -1,7 +1,14 @@
 'use client'
+import { useIsPhone } from '@/components/use-is-phone'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, EndLabels, TipBox, type DotProps } from '@/components/elections/chart-parts'
+import {
+  ChartCard,
+  EndLabels,
+  PhoneLegend,
+  TipBox,
+  type DotProps,
+} from '@/components/elections/chart-parts'
 import { popFor, type Population } from '@/lib/population/population'
 import { cityTotals, count, percent } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
@@ -31,6 +38,7 @@ export function RegisteredVsResidents({
   population: Population
   elections: CountedElection[]
 }) {
+  const isPhone = useIsPhone()
   const residents = popFor(population, 'Lebanon')
   const registered = new Map(
     elections
@@ -92,12 +100,13 @@ export function RegisteredVsResidents({
 
   return (
     <ChartCard
-      title="Registered voters and residents"
+      level={3}
+      title="Registered Voters vs. Residents"
       notes={
         <p>
           Registered voters are the March city election&apos;s count. The checklist rises and falls
-          as new voters register and inactive names are removed, so year-to-year changes are not
-          population changes. Residents are U.S. Census Bureau estimates.
+          as voters register and inactive names are removed, so a change is not a population change.
+          Residents are U.S. Census Bureau estimates.
         </p>
       }
     >
@@ -106,7 +115,7 @@ export function RegisteredVsResidents({
         className="aspect-auto h-80 w-full"
         aria-label="Registered voters and residents in Lebanon"
       >
-        <LineChart data={rows} margin={{ top: 12, right: 160, bottom: 0, left: 0 }}>
+        <LineChart data={rows} margin={{ top: 12, right: isPhone ? 12 : 160, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="year"
@@ -164,9 +173,10 @@ export function RegisteredVsResidents({
             activeDot={{ r: 5 }}
             isAnimationActive={false}
           />
-          <EndLabels labels={labels} />
+          {!isPhone && <EndLabels labels={labels} />}
         </LineChart>
       </ChartContainer>
+      {isPhone && <PhoneLegend labels={labels} />}
     </ChartCard>
   )
 }

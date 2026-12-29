@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:sample": "bun scripts/dev-sample.ts",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",

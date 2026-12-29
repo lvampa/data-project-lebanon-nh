@@ -1,0 +1,48 @@
+{
+  "mblu": "00/01/000//",
+  "location": "14 Example St",
+  "land_use": "ONE FAM",
+  "zone": "R2",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 105000,
+    "building": 245000,
+    "total": 350000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 255500
+    },
+    {
+      "year": 2024,
+      "total": 255500
+    },
+    {
+      "year": 2025,
+      "total": 350000
+    }
+  ],
+  "owner": "Owner B",
+  "co_owner": null,
+  "mailing": {
+    "in_town": true,
+    "state": "NH"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 280000,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

@@ -51,17 +51,20 @@ vi.mock('maplibre-gl', () => {
 })
 
 import { ElectionsView } from '@/components/elections/elections-view'
-import { getElectionsData } from '@/lib/elections'
+import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
+import { ready } from './ready'
 
-const data = getElectionsData()
+const data = ELECTIONS_DATA
 
 describe('the elections page', () => {
-  it('opens on the latest election with counts, with its headline and ward rows', () => {
-    render(<ElectionsView data={data} />)
+  it('opens on the latest election with results, with its headline and ward rows', () => {
+    render(<ElectionsView file={ready(data)} />)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'How Lebanon votes' })).toBeInTheDocument()
     expect(
-      screen.getByText(/turnout in the November 3, 2026 state general election/),
+      screen.getByRole('heading', { level: 1, name: 'Lebanon Election Data' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/turnout of registered voters in the March 10, 2026 city election/),
     ).toBeInTheDocument()
     const rows = within(screen.getAllByRole('table')[0]).getAllByRole('row')
     expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
@@ -73,24 +76,28 @@ describe('the elections page', () => {
     ])
   })
 
+  const picker = () => within(screen.getByRole('complementary', { name: 'Election' }))
+
   it('picks a year, which opens on that year’s latest election', async () => {
     const user = userEvent.setup()
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
-    await user.click(screen.getByRole('tab', { name: '2020' }))
+    await user.click(picker().getByRole('tab', { name: '2020' }))
 
     expect(
-      screen.getByText(/turnout in the November 3, 2020 state general election/),
+      screen.getByText(
+        /turnout of registered voters in the November 3, 2020 state general election/,
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Presidential primary · Feb 11/ }),
+      picker().getByRole('button', { name: /Presidential primary · Feb 11/ }),
     ).toBeInTheDocument()
   })
 
   it('selects another election in the year and shades the map for it', async () => {
     const user = userEvent.setup()
-    render(<ElectionsView data={data} />)
-    await user.click(screen.getByRole('tab', { name: '2020' }))
+    render(<ElectionsView file={ready(data)} />)
+    await user.click(picker().getByRole('tab', { name: '2020' }))
     const map = maps.at(-1)!
     act(() => map.handlers.load())
     const shadeOf = () =>
@@ -99,10 +106,12 @@ describe('the elections page', () => {
         .features.map((f: { properties: { t: number } }) => f.properties.t)
     const before = shadeOf()
 
-    await user.click(screen.getByRole('button', { name: /City \(March\) · Mar 10/ }))
+    await user.click(picker().getByRole('button', { name: /City \(March\) · Mar 10/ }))
 
-    expect(screen.getByText(/turnout in the March 10, 2020 city election/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /City \(March\) · Mar 10/ })).toHaveAttribute(
+    expect(
+      screen.getByText(/turnout of registered voters in the March 10, 2020 city election/),
+    ).toBeInTheDocument()
+    expect(picker().getByRole('button', { name: /City \(March\) · Mar 10/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -111,11 +120,11 @@ describe('the elections page', () => {
 
   it('lists an election with no counts as disabled, with its reason', async () => {
     const user = userEvent.setup()
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
-    await user.click(screen.getByRole('tab', { name: '2024' }))
+    await user.click(picker().getByRole('tab', { name: '2024' }))
 
-    const sheetless = screen.getByRole('button', { name: /State primary · Sep 10/ })
+    const sheetless = picker().getByRole('button', { name: /State primary · Sep 10/ })
     expect(sheetless).toBeDisabled()
     expect(sheetless).toHaveTextContent('no data')
     expect(sheetless).toHaveAttribute('title', expect.stringContaining('zero registered voters'))
@@ -126,19 +135,19 @@ describe('the elections page', () => {
 
   it('marks a preliminary election in the picker and the headline', async () => {
     const user = userEvent.setup()
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
-    await user.click(screen.getByRole('tab', { name: '2024' }))
-    await user.click(screen.getByRole('button', { name: /State general · Nov 5/ }))
+    await user.click(picker().getByRole('tab', { name: '2024' }))
+    await user.click(picker().getByRole('button', { name: /State general · Nov 5/ }))
 
-    expect(screen.getByRole('button', { name: /State general · Nov 5/ })).toHaveTextContent(
+    expect(picker().getByRole('button', { name: /State general · Nov 5/ })).toHaveTextContent(
       'prelim.',
     )
     expect(screen.getByText('Preliminary')).toBeInTheDocument()
   })
 
   it('shows the map error state when the map does not load, with a way to retry', () => {
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
     const map = maps.at(-1)!
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})

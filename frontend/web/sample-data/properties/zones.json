@@ -1,0 +1,35 @@
+{
+  "stub": true,
+  "zones": [
+    {
+      "code": "R1",
+      "name": "Zone R1",
+      "summary": "Placeholder summary for zone R1.",
+      "ordinance_url": "https://example.org/zoning#r1"
+    },
+    {
+      "code": "R2",
+      "name": "Zone R2",
+      "summary": "Placeholder summary for zone R2.",
+      "ordinance_url": "https://example.org/zoning#r2"
+    },
+    {
+      "code": "R3",
+      "name": "Zone R3",
+      "summary": "Placeholder summary for zone R3.",
+      "ordinance_url": "https://example.org/zoning#r3"
+    },
+    {
+      "code": "R4",
+      "name": "Zone R4",
+      "summary": "Placeholder summary for zone R4.",
+      "ordinance_url": "https://example.org/zoning#r4"
+    },
+    {
+      "code": "C1",
+      "name": "Zone C1",
+      "summary": "Placeholder summary for zone C1.",
+      "ordinance_url": "https://example.org/zoning#c1"
+    }
+  ]
+}

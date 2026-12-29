@@ -10,6 +10,8 @@ export interface QuestionEntry {
   // The result, or null while the share needed to pass is not on record.
   passed: boolean | null
   sample: boolean
+  // The names on the election's checklist, or null when the sheet gives no ward counts.
+  checklist: number | null
 }
 
 const slug = (text: string): string =>
@@ -52,10 +54,12 @@ function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
         // A state question is on the state's ballot.
         kind: (s.question.body === 'state' ? 'general' : 'city') as ElectionKind,
         questions: [s.question],
+        wards: undefined,
       }))
     : data.elections
-  return elections.flatMap(({ date, kind, questions = [] }) => {
+  return elections.flatMap(({ date, kind, questions = [], wards = [] }) => {
     const ids = questionIds(date, questions)
+    const checklist = wards.length > 0 ? wards.reduce((sum, ward) => sum + ward.checklist, 0) : null
     return questions.map((question, i) => ({
       id: ids[i],
       date,
@@ -63,8 +67,36 @@ function entries(data: ElectionsFile, sample: boolean): QuestionEntry[] {
       question,
       passed: summarizeQuestion(question).passed,
       sample,
+      checklist,
     }))
   })
+}
+
+export interface YesReach {
+  yes: number
+  ofVotes: number | null
+  ofRegistered: number | null
+  ofResidents: number | null
+  // The year of the population estimate used, which is the latest one before a newer election.
+  residentsYear: number | null
+}
+
+// Yes votes as a share of the votes cast, the names on the checklist and Lebanon's residents.
+// Residents count everyone, children too, from the estimate for the election's year or the
+// latest before it.
+export function yesReach(entry: QuestionEntry, population: ElectionsFile['population']): YesReach {
+  const { yes, share } = summarizeQuestion(entry.question)
+  const year = Number(entry.date.slice(0, 4))
+  const lebanon = population.places.find((place) => place.name === 'Lebanon')?.values ?? []
+  const index = population.years.findLastIndex((y, i) => y <= year && lebanon[i] != null)
+  const residents = index >= 0 ? lebanon[index] : null
+  return {
+    yes,
+    ofVotes: share,
+    ofRegistered: entry.checklist ? yes / entry.checklist : null,
+    ofResidents: residents ? yes / residents : null,
+    residentsYear: index >= 0 ? population.years[index] : null,
+  }
 }
 
 // Every ballot question the clerk's sheets hold, newest first.
@@ -76,10 +108,16 @@ export const allQuestions = (data: ElectionsFile): QuestionEntry[] =>
 export const findQuestion = (data: ElectionsFile, id: string | null): QuestionEntry | undefined =>
   [...entries(data, false), ...entries(data, true)].find((e) => e.id === id)
 
+// The sheets print a heading in capitals, such as "ARTICLE 3". Any other name is kept.
+export const questionTitle = ({ name }: Question): string =>
+  name === name.toUpperCase()
+    ? name.toLowerCase().replace(/(^|\s)\S/g, (start) => start.toUpperCase())
+    : name
+
 export const BODY_LABEL: Record<QuestionBody, string> = {
   city: 'City',
   school: 'School district',
-  state: 'State constitution',
+  state: 'State',
 }
 
 // The anchor of the nth race of an election with this office name, as its card has it. Without

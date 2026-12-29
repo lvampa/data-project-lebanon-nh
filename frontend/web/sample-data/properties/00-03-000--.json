@@ -1,0 +1,48 @@
+{
+  "mblu": "00/03/000//",
+  "location": "8 Test Rd",
+  "land_use": "ONE FAM",
+  "zone": "R4",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 153600,
+    "building": 358400,
+    "total": 512000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 373760
+    },
+    {
+      "year": 2024,
+      "total": 373760
+    },
+    {
+      "year": 2025,
+      "total": 512000
+    }
+  ],
+  "owner": "Owner D",
+  "co_owner": null,
+  "mailing": {
+    "in_town": false,
+    "state": "MA"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 409600,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

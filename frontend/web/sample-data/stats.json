@@ -1,0 +1,188 @@
+{
+  "total": 320,
+  "generated_at": "2026-12-01T06:00:00Z",
+  "since": "2026-08-01",
+  "mapped_total": 320,
+  "by_type": [
+    {
+      "incident_type": "Motor Vehicle Crash",
+      "count": 42
+    },
+    {
+      "incident_type": "Parking Problem",
+      "count": 42
+    },
+    {
+      "incident_type": "Directed Patrol",
+      "count": 41
+    },
+    {
+      "incident_type": "Traffic Stop",
+      "count": 35
+    },
+    {
+      "incident_type": "Property Check",
+      "count": 30
+    },
+    {
+      "incident_type": "Paperwork",
+      "count": 22
+    },
+    {
+      "incident_type": "Welfare Check",
+      "count": 19
+    },
+    {
+      "incident_type": "Burglar Alarm",
+      "count": 19
+    },
+    {
+      "incident_type": "Fire Alarm",
+      "count": 18
+    },
+    {
+      "incident_type": "Disturbance",
+      "count": 15
+    },
+    {
+      "incident_type": "Theft",
+      "count": 14
+    },
+    {
+      "incident_type": "Records Request",
+      "count": 13
+    },
+    {
+      "incident_type": "Noise Complaint",
+      "count": 10
+    }
+  ],
+  "by_weekday": [
+    {
+      "day": "Sunday",
+      "count": 45
+    },
+    {
+      "day": "Monday",
+      "count": 51
+    },
+    {
+      "day": "Tuesday",
+      "count": 54
+    },
+    {
+      "day": "Wednesday",
+      "count": 53
+    },
+    {
+      "day": "Thursday",
+      "count": 40
+    },
+    {
+      "day": "Friday",
+      "count": 36
+    },
+    {
+      "day": "Saturday",
+      "count": 41
+    }
+  ],
+  "by_hour": [
+    {
+      "hour": 0,
+      "count": 10
+    },
+    {
+      "hour": 1,
+      "count": 9
+    },
+    {
+      "hour": 2,
+      "count": 9
+    },
+    {
+      "hour": 3,
+      "count": 15
+    },
+    {
+      "hour": 4,
+      "count": 17
+    },
+    {
+      "hour": 5,
+      "count": 19
+    },
+    {
+      "hour": 6,
+      "count": 10
+    },
+    {
+      "hour": 7,
+      "count": 14
+    },
+    {
+      "hour": 8,
+      "count": 14
+    },
+    {
+      "hour": 9,
+      "count": 16
+    },
+    {
+      "hour": 10,
+      "count": 12
+    },
+    {
+      "hour": 11,
+      "count": 15
+    },
+    {
+      "hour": 12,
+      "count": 14
+    },
+    {
+      "hour": 13,
+      "count": 12
+    },
+    {
+      "hour": 14,
+      "count": 16
+    },
+    {
+      "hour": 15,
+      "count": 8
+    },
+    {
+      "hour": 16,
+      "count": 22
+    },
+    {
+      "hour": 17,
+      "count": 22
+    },
+    {
+      "hour": 18,
+      "count": 10
+    },
+    {
+      "hour": 19,
+      "count": 11
+    },
+    {
+      "hour": 20,
+      "count": 13
+    },
+    {
+      "hour": 21,
+      "count": 11
+    },
+    {
+      "hour": 22,
+      "count": 15
+    },
+    {
+      "hour": 23,
+      "count": 6
+    }
+  ]
+}

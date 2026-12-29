@@ -1,16 +1,18 @@
 'use client'
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, EndLabels, TipBox } from '@/components/elections/chart-parts'
+import { TipBox } from '@/components/elections/chart-parts'
 import {
   growthSince,
   niceStep,
+  sharpChanges,
   signed,
   yearTicks,
+  type Jump,
   type Population,
 } from '@/lib/population/population'
 
-const COLORS: Record<string, string> = {
+export const COLORS: Record<string, string> = {
   Lebanon: 'var(--chart-1)',
   'Grafton County': 'var(--chart-3)',
   'New Hampshire': 'var(--chart-2)',
@@ -22,9 +24,21 @@ const config: ChartConfig = Object.fromEntries(
   Object.entries(COLORS).map(([name, color]) => [name, { label: name, color }]),
 )
 
+// Names each sharp one-year change. The cause is not known, so none is given.
+function describeJumps(jumps: Jump[]): string {
+  const changes = jumps.map(
+    ({ place, year, percent }) =>
+      `${place} ${percent < 0 ? 'falls' : 'rises'} ${Math.round(Math.abs(percent))}% in ${year}`,
+  )
+  return `Sharp one-year changes in the Census Bureau's estimates: ${changes.join(', ')}. The cause is not confirmed.`
+}
+
 // Percent change from the chosen year for Lebanon and four places to compare it with. Every line
 // starts at 0, so the lines compare growth, not size.
+// It sits beside the count chart in one card with one legend, so it has no labels of its own.
 export function GrowthChart({ population, since }: { population: Population; since: number }) {
+  const allJumps = sharpChanges(population)
+  const jumps = allJumps.filter((jump) => jump.year > since)
   const first = population.years.indexOf(since)
   const years = population.years.slice(first)
   const series = population.places
@@ -42,74 +56,84 @@ export function GrowthChart({ population, since }: { population: Population; sin
     for (const s of series) row[s.name] = s.pct[k]
     return row
   })
-  const labels = series.map((s) => ({
-    value: s.pct.at(-1)!,
-    text: `${s.name} ${signed(s.pct.at(-1)!)}%`,
-    color: COLORS[s.name],
-  }))
+
+  const chart = (
+    <ChartContainer
+      config={config}
+      className="aspect-auto h-80 w-full"
+      aria-label="Percent population change for Lebanon, Grafton County, New Hampshire, Hanover and Claremont"
+    >
+      <LineChart data={rows} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="year"
+          type="number"
+          domain={[years[0], years.at(-1)!]}
+          ticks={xTicks}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          domain={[low, high]}
+          ticks={yTicks}
+          tickFormatter={(v: number) =>
+            `${Math.abs(v) < 1e-9 ? '0' : signed(v, step < 1 ? 1 : 0)}%`
+          }
+          axisLine={false}
+          tickLine={false}
+          width={44}
+        />
+        <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.6} />
+        <Tooltip
+          content={({ active, payload, label }) =>
+            active && payload?.length ? (
+              <TipBox
+                title={String(label)}
+                lines={[...payload]
+                  .sort((a, b) => Number(b.value) - Number(a.value))
+                  .map((p) => `${p.name}: ${signed(Number(p.value))}%`)}
+              />
+            ) : null
+          }
+        />
+        {series.map((s) => (
+          <Line
+            key={s.name}
+            type="linear"
+            dataKey={s.name}
+            stroke={COLORS[s.name]}
+            strokeWidth={s.name === 'Lebanon' ? 3.5 : 2}
+            strokeOpacity={s.name === 'Lebanon' ? 1 : 0.85}
+            dot={{
+              r: s.name === 'Lebanon' ? 3.5 : 2.5,
+              fill: COLORS[s.name],
+              stroke: COLORS[s.name],
+            }}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ChartContainer>
+  )
 
   return (
-    <ChartCard
-      title={`Growth since ${since}, compared`}
-      sub="Percent change from the chosen year. Every place starts at 0, so the lines compare growth, not size."
-    >
-      <ChartContainer
-        config={config}
-        className="aspect-auto h-80 w-full"
-        aria-label="Percent population change for Lebanon, Grafton County, New Hampshire, Hanover and Claremont"
-      >
-        <LineChart data={rows} margin={{ top: 12, right: 160, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} />
-          <XAxis
-            dataKey="year"
-            type="number"
-            domain={[years[0], years.at(-1)!]}
-            ticks={xTicks}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            domain={[low, high]}
-            ticks={yTicks}
-            tickFormatter={(v: number) =>
-              `${Math.abs(v) < 1e-9 ? '0' : signed(v, step < 1 ? 1 : 0)}%`
-            }
-            axisLine={false}
-            tickLine={false}
-            width={44}
-          />
-          <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.6} />
-          <Tooltip
-            content={({ active, payload, label }) =>
-              active && payload?.length ? (
-                <TipBox
-                  title={String(label)}
-                  lines={[...payload]
-                    .sort((a, b) => Number(b.value) - Number(a.value))
-                    .map((p) => `${p.name}: ${signed(Number(p.value))}%`)}
-                />
-              ) : null
-            }
-          />
-          {series.map((s) => (
-            <Line
-              key={s.name}
-              type="linear"
-              dataKey={s.name}
-              stroke={COLORS[s.name]}
-              strokeWidth={s.name === 'Lebanon' ? 3.5 : 2}
-              strokeOpacity={s.name === 'Lebanon' ? 1 : 0.85}
-              dot={{
-                r: s.name === 'Lebanon' ? 3.5 : 2.5,
-                fill: COLORS[s.name],
-                stroke: COLORS[s.name],
-              }}
-              isAnimationActive={false}
-            />
-          ))}
-          <EndLabels labels={labels} />
-        </LineChart>
-      </ChartContainer>
-    </ChartCard>
+    <div className="min-w-0">
+      <h3 className="text-xl font-semibold">Growth</h3>
+      {chart}
+      {allJumps.length > 0 && (
+        // The note comes and goes with the start year. The longest one, hidden in the same
+        // cell, holds its height, so the card does not jump while the slider moves.
+        <div className="mt-3.5 grid text-sm text-muted-foreground">
+          <p aria-hidden className="invisible col-start-1 row-start-1">
+            {describeJumps(allJumps)}
+          </p>
+          {jumps.length > 0 && (
+            <p data-testid="jumps-note" className="col-start-1 row-start-1">
+              {describeJumps(jumps)}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

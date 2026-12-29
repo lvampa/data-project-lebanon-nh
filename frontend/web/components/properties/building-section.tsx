@@ -34,16 +34,15 @@ export function BuildingSection() {
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 id="building-heading" className="text-display-3">
-            What&apos;s being built
+            What&apos;s Being Built
           </h2>
           <SampleBadge />
         </div>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          Every number in this section is made up to show the layout. Permit records will replace
-          them.
+          Sample numbers, until permit records are added.
         </p>
       </div>
-      <ChartCard title="Permits by year" sub="By type of permit.">
+      <ChartCard title="Permits by Year" sub="By type of permit.">
         <ChartContainer
           config={config}
           className="aspect-auto h-64 w-full"

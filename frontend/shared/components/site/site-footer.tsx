@@ -3,16 +3,22 @@ import { ComingSoon } from './coming-soon'
 import { LogoMark } from './logo-mark'
 import { buttonVariants } from '../ui/button'
 import { cn } from '../../lib/utils'
-import { ABOUT_ITEMS, NAV_ITEMS, REACH_ITEMS, type NavItem } from './nav-items'
+import {
+  ABOUT_ITEMS,
+  EXPLORE_ITEMS,
+  GOVERNMENT_ITEMS,
+  REACH_ITEMS,
+  type NavItem,
+} from './nav-items'
 
 function Column({ title, items }: { title: string; items: NavItem[] }) {
   return (
-    <div className="flex flex-col gap-2.5">
+    <nav aria-label={title} className="flex flex-col gap-2.5">
       <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-brand-foreground/70">
         {title}
       </h2>
       <Links items={items} />
-    </div>
+    </nav>
   )
 }
 
@@ -45,30 +51,25 @@ export function SiteFooter() {
         aria-labelledby="footer-callout-heading"
         className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 md:px-8 md:py-24"
       >
-        <LogoMark size={48} strokeWidth={5.2} />
+        <div className="flex items-center gap-3">
+          <LogoMark size={48} strokeWidth={5.2} />
+          <span className="text-xl font-semibold">Lebanon Data Project</span>
+        </div>
         <h2 id="footer-callout-heading" className="max-w-5xl text-pretty text-display-2">
-          Lebanon Data Project is an independent, nonpartisan project making Lebanon&apos;s public
-          records easy to read.
+          The Lebanon Data Project makes the public records of Lebanon, New Hampshire easy to read.
         </h2>
         <Link href="/about" className={cn(buttonVariants({ variant: 'highlight', size: 'pill' }))}>
-          Learn more about us
+          About the data
         </Link>
       </section>
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <div className="border-t border-brand-foreground/15" />
       </div>
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 pt-10 pb-8 md:px-8 md:pt-14 md:pb-10">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.4fr_1fr_1fr] md:gap-12">
-          <div className="col-span-2 flex flex-col gap-3.5 md:col-span-1">
-            <div className="flex items-center gap-3">
-              <LogoMark size={40} strokeWidth={5.6} />
-              <span className="text-[17px] font-semibold">Lebanon Data Project</span>
-            </div>
-            <nav aria-label="Reach the project" className="flex flex-col gap-2.5">
-              <Links items={REACH_ITEMS} />
-            </nav>
-          </div>
-          <Column title="Explore" items={NAV_ITEMS} />
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12">
+          <Column title="Explore" items={EXPLORE_ITEMS} />
+          <Column title="Government" items={GOVERNMENT_ITEMS} />
+          <Column title="Get Involved" items={REACH_ITEMS} />
           <Column title="About" items={ABOUT_ITEMS} />
         </div>
         <div className="flex flex-wrap justify-between gap-2 border-t border-brand-foreground/15 pt-6 text-[13px] leading-[18px] text-brand-foreground/70">

@@ -1,0 +1,185 @@
+{
+  "read_on": "2026-11-23",
+  "assessment_year": 2025,
+  "revaluation_year": 2025,
+  "median_home": {
+    "value": 469700,
+    "previous_value": 341800
+  },
+  "tax_rates": [
+    {
+      "year": 2023,
+      "county": 1.1,
+      "city": 8,
+      "local_school": 11,
+      "state_school": 1.1,
+      "total": 21.2,
+      "ratio": 97
+    },
+    {
+      "year": 2024,
+      "county": 1.12,
+      "city": 8.05,
+      "local_school": 11.2,
+      "state_school": 1.1,
+      "total": 21.48,
+      "ratio": 97.3
+    },
+    {
+      "year": 2025,
+      "county": 1.1400000000000001,
+      "city": 8.1,
+      "local_school": 11.4,
+      "state_school": 1.1,
+      "total": 21.76,
+      "ratio": 97.6
+    },
+    {
+      "year": 2026,
+      "county": 1.1600000000000001,
+      "city": 8.15,
+      "local_school": 11.6,
+      "state_school": 1.1,
+      "total": 22.04,
+      "ratio": null
+    }
+  ],
+  "fairness": {
+    "median_ratio": 97,
+    "sales": 128,
+    "period": "Oct 2024 to Sep 2025",
+    "bands": [
+      {
+        "low": 80,
+        "high": 90,
+        "count": 10
+      },
+      {
+        "low": 90,
+        "high": 100,
+        "count": 60
+      },
+      {
+        "low": 100,
+        "high": 110,
+        "count": 48
+      },
+      {
+        "low": 110,
+        "high": 120,
+        "count": 10
+      }
+    ]
+  },
+  "sales": {
+    "single_family": [
+      {
+        "year": 2022,
+        "median": 380000,
+        "count": 90
+      },
+      {
+        "year": 2023,
+        "median": 405000,
+        "count": 95
+      },
+      {
+        "year": 2024,
+        "median": 430000,
+        "count": 100
+      },
+      {
+        "year": 2025,
+        "median": 455000,
+        "count": 105
+      }
+    ],
+    "condo": [
+      {
+        "year": 2024,
+        "median": 280000,
+        "count": 20
+      },
+      {
+        "year": 2025,
+        "median": 295000,
+        "count": 20
+      }
+    ],
+    "all": [
+      {
+        "year": 2022,
+        "median": 360000,
+        "count": 130
+      },
+      {
+        "year": 2023,
+        "median": 382000,
+        "count": 134
+      },
+      {
+        "year": 2024,
+        "median": 404000,
+        "count": 138
+      },
+      {
+        "year": 2025,
+        "median": 426000,
+        "count": 142
+      }
+    ]
+  },
+  "owners": {
+    "company_share": 0.12,
+    "multi_family_company_share": 0.4,
+    "owners_with_5_plus": 33,
+    "mailing": {
+      "in_town": 700,
+      "elsewhere": 300
+    },
+    "largest": [
+      {
+        "name": "Example Holdings LLC",
+        "parcels": 14,
+        "kind": "company"
+      },
+      {
+        "name": "Sample College",
+        "parcels": 9,
+        "kind": "institution"
+      },
+      {
+        "name": "Example City",
+        "parcels": 21,
+        "kind": "government"
+      }
+    ]
+  },
+  "land_use": [
+    {
+      "group": "Single-family",
+      "parcels": 600,
+      "value": 55
+    },
+    {
+      "group": "Condo",
+      "parcels": 200,
+      "value": 15
+    },
+    {
+      "group": "Multi-family",
+      "parcels": 80,
+      "value": 12
+    },
+    {
+      "group": "Commercial",
+      "parcels": 100,
+      "value": 14
+    },
+    {
+      "group": "Other",
+      "parcels": 20,
+      "value": 4
+    }
+  ]
+}

@@ -1,13 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useCloseAtDesktop } from '@project/ui/lib/use-close-at-desktop'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@project/ui/components/ui/select'
+import { ColumnFilter } from '@project/ui/components/data/column-filter'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@project/ui/components/ui/sheet'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { categoryOf } from '@/lib/police-map/categories'
@@ -34,6 +28,19 @@ interface Props {
   showOfficer: boolean
 }
 
+// The bar's drop-downs stand at the height of the chips beside them. The sheet shows below md and
+// the row from md up, so the width picks the size.
+const BAR_DROPDOWN = {
+  className:
+    'w-full bg-card text-base font-normal data-[size=sm]:h-11 data-[size=sm]:rounded-lg md:w-fit md:text-sm md:data-[size=sm]:h-9',
+  contentClassName: 'w-auto min-w-(--anchor-width)',
+}
+
+const toOption = <Id extends string>({ id, label }: { id: Id; label: string }) => ({
+  value: id,
+  label,
+})
+
 const CHIP =
   'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-input bg-card px-3.5 text-sm font-medium hover:border-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground'
 export function FilterBar({ filters, onChange, count, lens, roadsKind, showOfficer }: Props) {
@@ -44,15 +51,17 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
 
   const selects = (
     <>
-      <FilterSelect
+      <ColumnFilter
         label="Time of day"
-        options={TIMES}
+        options={TIMES.map(toOption)}
+        {...BAR_DROPDOWN}
         value={filters.time}
         onChange={(time) => set({ time })}
       />
-      <FilterSelect
+      <ColumnFilter
         label="Dates"
-        options={RANGES}
+        options={RANGES.map(toOption)}
+        {...BAR_DROPDOWN}
         value={filters.range}
         onChange={(range) => set({ range })}
       />
@@ -138,43 +147,6 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
         )}
       </div>
     </div>
-  )
-}
-
-// One of the bar's drop-downs, at the height of the chips beside it.
-function FilterSelect<Id extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: readonly { id: Id; label: string }[]
-  value: Id
-  onChange: (value: Id) => void
-}) {
-  const items = options.map((option) => ({ value: option.id, label: option.label }))
-  return (
-    <Select items={items} value={value} onValueChange={(next) => next && onChange(next as Id)}>
-      {/* The sheet shows below md and the row from md up, so the width picks the size. */}
-      <SelectTrigger
-        aria-label={label}
-        className="w-full bg-card text-base data-[size=default]:h-11 md:w-fit md:text-sm md:data-[size=default]:h-9"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent
-        alignItemWithTrigger={false}
-        align="start"
-        className="w-auto min-w-(--anchor-width)"
-      >
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 

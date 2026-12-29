@@ -580,6 +580,16 @@ describe('the Elections page', () => {
 
     expect(document.getElementById(raceAnchor(general.date, 'Governor'))).toBeInTheDocument()
   })
+
+  it('scrolls to any other heading in the link, once the page has rendered', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    window.location.hash = '#decided-heading'
+
+    render(<ElectionsView file={ready(data)} />)
+
+    expect(scroll.mock.contexts).toEqual([document.getElementById('decided-heading')])
+  })
 })
 
 describe('the contract with the export', () => {

@@ -105,3 +105,24 @@ describe('the phone filter sheet when the window widens', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('the desktop filter row', () => {
+  it('takes a choice from a drop-down with the keyboard alone', async () => {
+    const user = userEvent.setup()
+    const onChange = bar()
+    const dates = screen.getByRole('combobox', { name: 'Dates' })
+    act(() => dates.focus())
+
+    await user.keyboard('{Enter}')
+    await screen.findByRole('listbox')
+    // One press at a time, since the highlight moves after a render.
+    for (const name of ['Last 90 days', 'Last 30 days']) {
+      await user.keyboard('{ArrowDown}')
+      await waitFor(() => expect(screen.getByRole('option', { name })).toHaveFocus())
+    }
+    await user.keyboard('{Enter}')
+
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_FILTERS, time: 'night', range: '30' })
+    await waitFor(() => expect(dates).toHaveFocus())
+  })
+})

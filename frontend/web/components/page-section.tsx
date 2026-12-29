@@ -6,6 +6,7 @@ export function PageSection({
   id,
   title,
   sub,
+  note,
   badge,
   actions,
   anchored,
@@ -17,6 +18,8 @@ export function PageSection({
   id: string
   title: string
   sub?: ReactNode
+  // A second paragraph under the first.
+  note?: ReactNode
   badge?: ReactNode
   // Controls at the end of the heading's row.
   actions?: ReactNode
@@ -32,8 +35,9 @@ export function PageSection({
       {title}
     </h2>
   )
+  const line = cn('mt-1 text-sm text-muted-foreground', prose && 'max-w-prose')
   const titled =
-    sub || badge || actions ? (
+    sub || note || badge || actions ? (
       <div>
         {badge ? (
           <div className="flex flex-wrap items-center gap-2.5">
@@ -43,9 +47,8 @@ export function PageSection({
         ) : (
           heading
         )}
-        {sub && (
-          <p className={cn('mt-1 text-sm text-muted-foreground', prose && 'max-w-prose')}>{sub}</p>
-        )}
+        {sub && <p className={line}>{sub}</p>}
+        {note && <p className={line}>{note}</p>}
       </div>
     ) : (
       heading

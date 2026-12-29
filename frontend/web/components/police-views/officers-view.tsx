@@ -50,9 +50,9 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
         <>
           {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}
           {rangeLabel}. {leftOutLine(leftOut)}
-          <span className="mt-1 block">{coverage}</span>
         </>
       }
+      note={coverage}
       actions={
         <Tabs
           variant="pill"

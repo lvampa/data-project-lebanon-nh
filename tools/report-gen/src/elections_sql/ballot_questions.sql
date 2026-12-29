@@ -1,5 +1,5 @@
 -- Questions read from the city's sample ballots, in ballot order. The wording is checked
--- against the ballot's text when it is stored, and the title and summary are AI-written.
+-- against the ballot's text when it is stored, and the summary is AI-written.
 -- recommendations is cast to text so the export reads it with serde_json.
 SELECT
     d.id AS document_id,
@@ -9,7 +9,6 @@ SELECT
     q.number,
     q.text,
     q.page,
-    q.ai_title,
     q.ai_summary,
     q.threshold,
     q.effective,

@@ -42,7 +42,6 @@ def item(text: str = OPERATING, **overrides: object) -> dict[str, object]:
     base: dict[str, object] = {
         "number": 2,
         "text": text,
-        "ai_title": "Set the operating budget",
         "ai_summary": "It sets the budget. It spends one million dollars.",
         "effective": None,
         "cost": None,
@@ -168,8 +167,8 @@ def test_a_number_the_heading_does_not_print_is_dropped():
     assert checked.accepted[0].number is None
 
 
-def test_a_title_that_runs_long_is_discarded():
-    checked = check_answer({"questions": [item(ai_title="x" * 200)]}, PAGES)
+def test_a_summary_that_runs_long_is_discarded():
+    checked = check_answer({"questions": [item(ai_summary="x" * 501)]}, PAGES)
 
     assert checked.accepted == []
 
@@ -364,12 +363,12 @@ def test_a_redo_that_finds_fewer_questions_keeps_the_stored_ones(
 def test_a_redo_that_finds_as_many_replaces_them(db_session, ai_calls_log):
     add_document(db_session)
     bq.run(FakeBackend(replies=[good_answer()]), ai_calls_log)
-    again = {"questions": [item(ai_title="A new title")]}
+    again = {"questions": [item(ai_summary="A new summary.")]}
 
     bq.run(FakeBackend(replies=[again]), ai_calls_log, redo=True)
 
     (question,) = db_session.scalars(select(BallotQuestion)).all()
-    assert question.ai_title == "A new title"
+    assert question.ai_summary == "A new summary."
 
 
 def test_wording_cut_before_the_threshold_is_discarded():

@@ -498,7 +498,6 @@ def test_a_question_with_wording_a_source_and_ai_text_passes(export):
         export,
         question(
             text="Article 02 ...",
-            ai_title="A title",
             ai_summary="A summary.",
             threshold=0.5,
             threshold_source="ballot",
@@ -514,7 +513,7 @@ def test_a_question_with_wording_a_source_and_ai_text_passes(export):
 
 
 def test_ai_text_without_the_ballot_wording_fails(export):
-    write_questions(export, question(ai_title="A title"))
+    write_questions(export, question(ai_summary="A summary."))
 
     assert check_elections(export) == [
         "1 questions have AI wording but no ballot wording"

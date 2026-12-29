@@ -154,7 +154,7 @@ It serves "Summarizing writes plain prose about a record, such as a ballot quest
 ```
 year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF in the archive)
                                         │
-                      ballot-questions (AI, by hand) ─► ballot_questions (text, ai_title, ai_summary, ...)
+                      ballot-questions (AI, by hand) ─► ballot_questions (text, ai_summary, ...)
                                                                  │
                          election_races (questions) ─────────────┴─► report-gen ─► question fields
 ```
@@ -170,22 +170,23 @@ year pages ─► sample_ballots ─► ballot_documents (text per page, raw PDF
   A document with no text on any page is not sent to the AI.
   There is no OCR tool in the repo, so those pages wait for a decision.
 - **Extraction.** `uv run ballot-questions` is built like `normalize`: a versioned prompt, answers stored with their provenance, reuse on the same text and prompt version, and a refusal to run when `ANTHROPIC_API_KEY` is set.
-  The AI splits one document into questions, and writes a plain title and two sentences for each.
+  The AI splits one document into questions, and writes two sentences for each.
+  It writes no title: the ballot's own heading is the only title a question has.
   Wording that stops before the question's printed threshold, recommendation or effective date is discarded.
   The prompt says what is data, and the backend has no tools.
 - **Verbatim guard.** A question's `text` must be a substring of the page text, compared with whitespace collapsed.
   An answer that fails is discarded, and its question is not stored.
-  The title and summary are the AI's, so only the wording is guarded.
+  The summary is the AI's, so only the wording is guarded.
 - **Evals.** `uv run ai-eval ballot-questions` scores the prompt on a small labeled set in `scripts/evals/cases/ballot_questions/`: the 2025 and 2026 school ballots and the 2026 city questions page, public text with the candidate names left out.
   Each label has the number, the wording, the threshold and the board's votes.
   A run passes when every labeled question is found with nearly all of its wording, none extra, and the fields agree.
   Each case runs three times and passes on two; see `docs/specs/ai-evals/design.md`.
   A prompt or model change runs it before it is used, as the vision asks.
-  The score covers the number, the wording, the threshold and the recommendation, not titles or summaries, which are prose.
+  The score covers the number, the wording, the threshold and the recommendation, not summaries, which are prose.
 - **Reads.** A ballot's read is recorded with the text and prompt it was read on, so a ballot with no questions is not asked again until its text or the prompt changes, or `--redo`.
   A read that finds fewer questions than are stored, or whose answers were all discarded, changes nothing and is not recorded, so a bad run cannot shrink what is published and is asked again.
   The text is taken once before the call, so text saved during it is read on the next run.
-- **No review gate.** Titles and summaries publish labeled as AI-written and unverified, and only beside the original wording.
+- **No review gate.** Summaries publish labeled as AI-written and unverified, and only beside the original wording.
   The export drops them when the question has no text.
 - **Fields.** Rules first, as the vision asks: code reads the threshold ("(Majority vote required)", "(3/5 vote required)") and the board's recommendation from the wording, and the AI does not.
   The AI gives `effective` and `cost` as phrases of the ballot, and a figure or phrase that is not a substring of the wording is dropped.

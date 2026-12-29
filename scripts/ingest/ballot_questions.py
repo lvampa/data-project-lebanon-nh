@@ -5,7 +5,7 @@ Run from the repo root, with Postgres and MongoDB up and `claude` logged in:
     uv run ballot-questions [--year 2026] [--redo]
 
 One AI call reads one ballot document and returns its questions, each with the ballot's
-own wording, a plain title and a two-sentence summary. Rules settle what they can: the
+own wording and a two-sentence summary. Rules settle what they can: the
 share needed to pass and the board's recommendation are read from the wording by code.
 Everything the AI returns is checked against the page text, and what does not match is
 dropped. The wording itself must be a substring of the ballot's text.
@@ -44,9 +44,8 @@ from scripts.normalize.backends import (
 
 # Bump when the wording of the prompt changes. It is stored on every question, and
 # `--redo` asks again for the questions on an older one.
-BALLOT_PROMPT_VERSION = "ballot-questions-1"
+BALLOT_PROMPT_VERSION = "ballot-questions-2"
 CALL_TIMEOUT_SECONDS = 600
-MAX_TITLE_CHARACTERS = 120
 MAX_SUMMARY_CHARACTERS = 500
 
 
@@ -61,7 +60,6 @@ class QuestionItem(BaseModel):
     # The article or question number as printed, or null when the ballot has none.
     number: int | None
     text: str = Field(min_length=1)
-    ai_title: str = Field(min_length=1)
     ai_summary: str = Field(min_length=1)
     # The words of the ballot that say when it takes effect, or null.
     effective: str | None
@@ -89,7 +87,6 @@ class ReadQuestion:
     number: int | None
     text: str
     page: int | None
-    ai_title: str
     ai_summary: str
     threshold: float | None
     effective: str | None
@@ -128,8 +125,6 @@ For each question return:
 from its heading to the last sentence about it, such as the board's recommendation. Leave out \
 the YES and NO boxes. Do not fix typos, join words, or shorten it. A later page may repeat the \
 question for another ward: return it once.
-- ai_title: a plain title of at most 12 words that a resident can read, such as "Add money to \
-the building reserve fund". Say what the question does, not how to vote.
 - ai_summary: exactly two plain sentences on what a YES vote does. Use only facts in the \
 text, and no opinion.
 - effective: the words copied exactly from the ballot that say when it takes effect, or null.
@@ -219,11 +214,8 @@ def check_answer(answer: dict[str, Any], pages: Sequence[str]) -> Checked:
             continue
         elif _stops_early(document, start + len(text)):
             discarded.append(f"wording stops before the end: {text[:40]!r}")
-        elif (
-            len(item.ai_title) > MAX_TITLE_CHARACTERS
-            or len(item.ai_summary) > MAX_SUMMARY_CHARACTERS
-        ):
-            discarded.append(f"title or summary too long: {text[:40]!r}")
+        elif len(item.ai_summary) > MAX_SUMMARY_CHARACTERS:
+            discarded.append(f"summary too long: {text[:40]!r}")
         else:
             seen.add(text)
             found.append((start, item, text))
@@ -268,7 +260,6 @@ def _read(
         number=item.number if _prints_number(text, item.number) else None,
         text=text,
         page=_page_of(text, collapsed_pages),
-        ai_title=collapse(item.ai_title),
         ai_summary=collapse(item.ai_summary),
         threshold=threshold_of(text),
         effective=_printed(item.effective, text),
@@ -373,7 +364,6 @@ def store(
                 number=question.number,
                 text=question.text,
                 page=question.page,
-                ai_title=question.ai_title,
                 ai_summary=question.ai_summary,
                 threshold=question.threshold,
                 effective=question.effective,

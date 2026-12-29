@@ -147,11 +147,7 @@ def _check_questions(elections: list[dict[str, Any]]) -> list[str]:
     """AI wording only beside the ballot's own, and a threshold or wording only with a source."""
     questions = [q for e in elections for q in e.get("questions", [])]
     problems: list[str] = []
-    no_wording = sum(
-        1
-        for q in questions
-        if (q.get("ai_title") or q.get("ai_summary")) and not q.get("text")
-    )
+    no_wording = sum(1 for q in questions if q.get("ai_summary") and not q.get("text"))
     if no_wording:
         problems.append(f"{no_wording} questions have AI wording but no ballot wording")
     no_source = sum(1 for q in questions if q.get("text") and not q.get("source"))

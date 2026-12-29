@@ -107,8 +107,6 @@ pub struct Question {
     pub body: &'static str,
     // Written by AI and not verified. Only written beside `text`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ai_title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub ai_summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effective: Option<String>,
@@ -400,7 +398,6 @@ fn questions_from(rows: &[&RaceRow]) -> Vec<Question> {
                 yes: side("yes")?,
                 no: side("no")?,
                 body: question_body(group[0]),
-                ai_title: None,
                 ai_summary: None,
                 effective: None,
                 cost: None,

@@ -19,7 +19,6 @@ def answer_for(labels, drop=None, add=None):
         {
             "number": label.number,
             "text": label.text,
-            "ai_title": "A plain title",
             "ai_summary": "One sentence. Two sentences.",
             "effective": None,
             "cost": None,

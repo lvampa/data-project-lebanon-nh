@@ -2,7 +2,7 @@
 
 The cases in `cases/ballot_questions/` are the 2025 and 2026 sample ballots with the
 questions a person found in each: the number, the wording, the threshold and the
-board's recommendation. Titles and summaries are prose and are not scored here.
+board's recommendation. Summaries are prose and are not scored here.
 `check_answer` already limits their length, and the wording they sit beside is checked
 word for word.
 

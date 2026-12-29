@@ -10,7 +10,7 @@ import pytest
 from mongo.ai_calls import AiCallLog
 from postgres.lock import NORMALIZE, advisory_lock
 from postgres.models.ballot import BallotDocument, BallotQuestion
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from scripts.ingest import ballot_questions as bq
 from scripts.ingest.ballot_questions import (
@@ -214,6 +214,18 @@ def test_a_run_stores_the_question_with_its_provenance(db_session, ai_calls_log)
     assert (question.ai_backend, question.model) == ("fake", "fake-model")
     assert question.ai_call_id is not None
     assert question.threshold == 0.5
+
+
+def test_a_question_with_no_recommendation_stores_sql_null(db_session, ai_calls_log):
+    add_document(db_session)
+    reserve = item(RESERVE, number=3)
+    bq.run(FakeBackend(replies=[{"questions": [reserve]}]), ai_calls_log)
+
+    stored = db_session.execute(
+        text("SELECT recommendations IS NULL FROM ballot_questions")
+    ).scalar_one()
+
+    assert stored is True
 
 
 def test_the_prompt_carries_the_text_as_data_with_a_warning(db_session, ai_calls_log):

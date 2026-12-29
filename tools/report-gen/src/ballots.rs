@@ -180,8 +180,11 @@ fn fill(question: &mut Question, ballot: &BallotRow) -> Result<()> {
         }),
         _ => None,
     };
+    // Rows stored before the model kept None as SQL NULL hold a JSON null instead.
     question.recommendations = match &ballot.recommendations {
-        Some(json) => serde_json::from_str::<Vec<Recommendation>>(json)?,
+        Some(json) => {
+            serde_json::from_str::<Option<Vec<Recommendation>>>(json)?.unwrap_or_default()
+        }
         None => Vec::new(),
     };
     question.source = Some(BallotSource {
@@ -277,6 +280,17 @@ mod tests {
         assert_eq!(q.recommendations[0].yes, 9);
         assert_eq!(q.source.as_ref().unwrap().page, Some(1));
         assert_eq!(q.ai_summary.as_deref(), Some("One. Two."));
+    }
+
+    #[test]
+    fn a_stored_json_null_means_no_recommendations() {
+        let mut elections = vec![city_election(vec![question("ARTICLE 2", "school")])];
+        let mut row = ballot(Some(2), "Article 02 Budget");
+        row.recommendations = Some("null".to_string());
+
+        attach(&mut elections, &[row]).unwrap();
+
+        assert_eq!(elections[0].questions[0].recommendations.len(), 0);
     }
 
     #[test]

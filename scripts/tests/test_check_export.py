@@ -126,6 +126,33 @@ def test_an_owner_with_no_kind_fails_without_printing_it(export, owner):
     assert problems == ["1 owners in properties/owners.json have no kind"]
 
 
+def test_owners_are_checked_when_the_index_is_empty(export):
+    write(export, "properties/index.json", [])
+    write(export, "properties/owners.json", [{"name": "Pat Example"}])
+
+    problems = check_properties(export)
+
+    assert problems == [
+        "1 owners in properties/owners.json have no kind",
+        "properties/index.json has no parcels",
+    ]
+
+
+@pytest.mark.parametrize("owners", [{}, {"kind": "company"}, "Pat Example", None])
+def test_an_owners_file_that_is_not_a_list_fails_without_printing_it(export, owners):
+    write(export, "properties/owners.json", owners)
+
+    assert check_properties(export) == ["properties/owners.json is not a list"]
+
+
+def test_an_owner_that_is_not_an_object_has_no_kind(export):
+    write(export, "properties/owners.json", ["Pat Example"])
+
+    problems = check_properties(export)
+
+    assert problems == ["1 owners in properties/owners.json have no kind"]
+
+
 def add_location(session, raw: str, **columns) -> None:
     """A spelling of `raw`, on a location when it has a normalized address."""
     if name := columns.pop("normalized_address", None):

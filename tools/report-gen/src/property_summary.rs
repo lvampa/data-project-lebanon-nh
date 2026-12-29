@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use crate::properties::{ParcelRow, PropertyData, SaleRow, TaxRateRow, ValueRow};
+use crate::properties::{self, ParcelRow, PropertyData, SaleRow, TaxRateRow, ValueRow};
 
 /// The year the assessor last revalued every property. It comes from the assessor, who does
 /// it about every five years, so it changes by hand when the next revaluation is done.
@@ -140,7 +140,7 @@ pub struct Summary {
 fn published(data: &PropertyData) -> Vec<&ParcelRow> {
     data.parcels
         .iter()
-        .filter(|p| p.assessed_total.is_some() && p.location.is_some())
+        .filter(|p| properties::has_file(p))
         .collect()
 }
 
@@ -414,10 +414,17 @@ static TRUST: LazyLock<Regex> =
 static COMPANY_CO: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\sCO\.?$").expect("owner pattern is valid"));
 
+/// "School St" and "Bank St" in a name say where, not what the owner is.
+static STREET_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\S+\s+(?:ST|STREET|RD|ROAD|AVE|AVENUE|LN|LANE|DR|DRIVE)\b")
+        .expect("owner pattern is valid")
+});
+
 /// What an owner's name says it is. A trust with no entity suffix may be a family holding a
 /// house, so unless it is government or an institution it has no kind, like a private person.
 pub fn owner_kind(name: &str) -> Option<OwnerKind> {
     let name = name.to_uppercase();
+    let name = STREET_NAME.replace_all(&name, "");
     if GOVERNMENT.is_match(&name) {
         Some(OwnerKind::Government)
     } else if INSTITUTION.is_match(&name) {
@@ -902,6 +909,16 @@ mod tests {
     }
 
     #[test]
+    fn a_street_name_does_not_give_an_owner_a_kind() {
+        assert_eq!(owner_kind("School St Realty Trust"), None);
+        assert_eq!(owner_kind("Bank St Realty Trust"), None);
+        assert_eq!(
+            owner_kind("School St Example LLC"),
+            Some(OwnerKind::Company)
+        );
+    }
+
+    #[test]
     fn a_surname_or_a_co_trustee_is_not_a_company_or_an_institution() {
         assert_eq!(owner_kind("EXAMPLE JANE CO-TRUSTEE"), None);
         assert_eq!(owner_kind("CHURCH, JANE R"), None);
@@ -978,6 +995,21 @@ mod tests {
                 average_assessed: 1,
             }]
         );
+    }
+
+    #[test]
+    fn a_parcel_with_no_file_is_in_no_parcel_list() {
+        let mut parcels: Vec<ParcelRow> = ["listed", "no-address", "no-year", "no-total"]
+            .iter()
+            .map(|mblu| parcel(mblu, "ONE FAM", "Example Holdings LLC", 1))
+            .collect();
+        parcels[1].location = Some(String::new());
+        parcels[2].assessment_year = None;
+        parcels[3].assessed_total = None;
+
+        let listed = owner_list(&data(parcels, vec![], vec![])).unwrap();
+
+        assert_eq!(listed[0].parcel_list, vec![owned("listed", 1)]);
     }
 
     #[test]

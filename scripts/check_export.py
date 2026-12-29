@@ -219,7 +219,13 @@ def check_owners(export: Path) -> list[str]:
     if not path.is_file():
         return []
     owners = json.loads(path.read_text())
-    unkinded = sum(1 for owner in owners if owner.get("kind") not in OWNER_KINDS)
+    if not isinstance(owners, list):
+        return ["properties/owners.json is not a list"]
+    unkinded = sum(
+        1
+        for owner in owners
+        if not isinstance(owner, dict) or owner.get("kind") not in OWNER_KINDS
+    )
     if unkinded:
         return [f"{unkinded} owners in properties/owners.json have no kind"]
     return []
@@ -228,13 +234,13 @@ def check_owners(export: Path) -> list[str]:
 def check_properties(export: Path) -> list[str]:
     """The index lists parcels, each has its file, and no parcel carries more of a mailing
     address than whether it is in town and its state. Only counts are reported."""
+    problems = check_owners(export)
     index_path = export / "properties" / "index.json"
     if not index_path.is_file():
-        return []
+        return problems
     index = json.loads(index_path.read_text())
     if not index:
-        return ["properties/index.json has no parcels"]
-    problems = check_owners(export)
+        return [*problems, "properties/index.json has no parcels"]
     missing = bad_mailing = 0
     for row in index:
         parcel_path = export / "properties" / f"{row['mblu'].replace('/', '-')}.json"

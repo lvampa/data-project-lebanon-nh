@@ -123,6 +123,7 @@ A test in `report-gen` writes the export for a made-up town and compares it with
 - **Owner kind** comes from the name: government, institution, then company.
   The words are chosen so a surname does not match: "CO" counts only as "& CO" or a last word, and a church needs a word like "CHURCH OF" or a denomination.
   A name that matches nothing has no kind, so a miss hides a company and never names a person.
+  A street in a name, such as "School St", is dropped first, so it gives no kind.
   A trust is a company only with an entity suffix, such as LLC, Inc, Corp, LP, Ltd, Bank or a final "Co".
   A trust without one may be a family holding a house, so unless it is government or an institution it has no kind.
   `owners.json` lists every owner with a kind, the most parcels first, each with its parcel count, total and average assessed value, and a `parcel_list` of MBLU, address and assessed value, largest first.

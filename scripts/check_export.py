@@ -412,27 +412,32 @@ def check_flagged_entries(export: Path, session: Session) -> list[str]:
         problems.append(f"{located} entries that name a person have a public location")
     if shown := len(cases & on_cards):
         problems.append(f"{shown} entries that name a person are shown at a location")
-    if pinned := _flagged_entries_in_activity(export, session):
+    pinned, unmatched = _check_activity_entries(export, session)
+    if pinned:
         problems.append(f"{pinned} entries that name a person are on a pin")
+    if unmatched:
+        problems.append(f"{unmatched} pin entries match no log entry")
     return problems
 
 
-def _flagged_entries_in_activity(export: Path, session: Session) -> int:
-    """How many entries that name a person are among the pins of activity.json.
+def _check_activity_entries(export: Path, session: Session) -> tuple[int, int]:
+    """The entries of activity.json that name a person, and those that match no log entry.
 
     The file has no case numbers, so entries are matched on what it does hold. Entries that
-    look the same cannot be told apart, so only those past the number of unflagged ones count.
+    look the same cannot be told apart, so one names a person only when it is past the number
+    of unflagged ones. An entry that matches nothing means the matching itself has drifted.
     """
     activity = json.loads((export / "activity.json").read_text())
     columns, lookups = activity["columns"], activity["lookups"]
-    start = datetime.combine(date.fromisoformat(activity["since"]), time())
-    names = ("category", "type", "disposition", "source", "officer")
+    since = date.fromisoformat(activity["since"])
+    start = datetime.combine(since, time())
+    fields = ("category", "type", "disposition", "source", "officer")
     published: Counter[tuple[object, ...]] = Counter(
-        (minute, *(lookups[name][columns[name][row]] for name in names))
+        (minute, *(lookups[field][columns[field][row]] for field in fields))
         for row, minute in enumerate(columns["minute"])
     )
 
-    def keys(names_person: bool) -> Counter[tuple[object, ...]]:
+    def entry_keys(names_person: bool) -> Counter[tuple[object, ...]]:
         rows = session.execute(
             text(
                 "SELECT p.reported_at, p.log_date, p.category, p.incident_type,"
@@ -441,8 +446,11 @@ def _flagged_entries_in_activity(export: Path, session: Session) -> int:
                 " JOIN log_entries le ON le.id = p.id"
                 " JOIN location_spellings s ON s.raw_address = le.location"
                 " WHERE s.names_person = :names_person AND NOT p.parse_error"
+                # An unflagged entry with no location is on no pin, so it explains none.
+                " AND (s.names_person OR (p.location_id IS NOT NULL"
+                " AND COALESCE(p.reported_at, p.log_date::timestamp)::date >= :since))"
             ),
-            {"names_person": names_person},
+            {"names_person": names_person, "since": since},
         )
         found: Counter[tuple[object, ...]] = Counter()
         for reported_at, log_date, *values in rows:
@@ -451,11 +459,13 @@ def _flagged_entries_in_activity(export: Path, session: Session) -> int:
             found[(minute, *values)] += 1
         return found
 
-    flagged, unflagged = keys(True), keys(False)
-    return sum(
+    flagged, unflagged = entry_keys(True), entry_keys(False)
+    pinned = sum(
         min(count, max(published[key] - unflagged[key], 0))
         for key, count in flagged.items()
     )
+    unmatched = (published - flagged - unflagged).total()
+    return pinned, unmatched
 
 
 def check_links(export: Path) -> list[str]:

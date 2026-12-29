@@ -95,6 +95,7 @@ The checks are in `scripts/check_export.py`, and they fail closed and print coun
   The raw text of a flagged spelling, or of any spelling of a flagged location, must not appear at all.
   No entry of a flagged spelling may have a public location, on a place card or on a pin in `activity.json`.
   `activity.json` has no case numbers, so its entries are matched on time, category, type, outcome, source and officer.
+  An entry on a pin that matches no log entry fails too, so a change in either side's format cannot pass silently.
   Its name may appear only when it is a plain address or street, or when its hold has been released.
   It reads the parsed string values, so a name written with a JSON escape is still found.
   A flagged row's own street is skipped, and so is any text under 8 characters, because a short street name would match half the export.

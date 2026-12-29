@@ -153,7 +153,7 @@ def test_a_flagged_person_location_in_the_export_fails_without_printing_it(
     export, db_session
 ):
     add_location(db_session, PLACE.upper(), normalized_address=PLACE, names_person=True)
-    write(export, "places/main-st.json", [{"location": PLACE.lower()}])
+    write(export, "places/main-st.json", {"calls": [{"location": PLACE.lower()}]})
 
     problems = check_person_text(export, db_session)
 
@@ -168,7 +168,9 @@ def test_a_plain_address_may_appear_even_when_a_flagged_row_has_it(export, db_se
         normalized_address="12 Placeholder Lane",
         names_person=True,
     )
-    write(export, "places/main-st.json", [{"location": "12 Placeholder Lane"}])
+    write(
+        export, "places/main-st.json", {"calls": [{"location": "12 Placeholder Lane"}]}
+    )
     assert check_person_text(export, db_session) == []
 
 
@@ -181,7 +183,7 @@ def test_a_text_whose_rows_were_all_handled_may_appear(export, db_session):
         privacy_hold=True,
         privacy_released_at=NOW,
     )
-    write(export, "places/main-st.json", [{"location": PLACE}])
+    write(export, "places/main-st.json", {"calls": [{"location": PLACE}]})
     assert check_person_text(export, db_session) == []
 
 
@@ -195,7 +197,7 @@ def test_every_spelling_of_a_flagged_location_is_scanned(export, db_session):
         privacy_released_at=NOW,
     )
     add_location(db_session, "ZZ OTHER SPELLING", normalized_address=PLACE)
-    write(export, "places/main-st.json", [{"location": "ZZ Other Spelling"}])
+    write(export, "places/main-st.json", {"calls": [{"location": "ZZ Other Spelling"}]})
 
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
@@ -209,7 +211,7 @@ def test_a_flagged_rows_raw_text_in_the_export_fails_even_when_the_text_is_plain
     add_location(
         db_session, raw, normalized_address="12 Placeholder Lane", names_person=True
     )
-    write(export, "places/main-st.json", [{"location": raw}])
+    write(export, "places/main-st.json", {"calls": [{"location": raw}]})
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
     ]
@@ -219,7 +221,7 @@ def test_text_written_with_a_json_escape_is_still_found(export, db_session):
     name = "ZZ Person \u00e9 Lane 99"
     add_location(db_session, name, normalized_address=PLACE, names_person=True)
     (export / "places/main-st.json").write_text(
-        '[{"location": "ZZ Person \\u00e9 Lane 99"}]'
+        '{"calls": [{"location": "ZZ Person \\u00e9 Lane 99"}]}'
     )
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
@@ -234,7 +236,7 @@ def test_a_held_rows_text_in_the_export_still_fails(export, db_session):
         names_person=True,
         privacy_hold=True,
     )
-    write(export, "places/main-st.json", [{"location": PLACE}])
+    write(export, "places/main-st.json", {"calls": [{"location": PLACE}]})
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
     ]
@@ -259,13 +261,13 @@ def test_the_street_of_a_flagged_location_may_appear(export, db_session):
         street="Person Lane 99",
         names_person=True,
     )
-    write(export, "places/main-st.json", [{"location": "Person Lane 99"}])
+    write(export, "places/main-st.json", {"calls": [{"location": "Person Lane 99"}]})
     assert check_person_text(export, db_session) == []
 
 
 def test_a_short_flagged_text_is_not_scanned(export, db_session):
     add_location(db_session, "Elm St", normalized_address="Elm St", names_person=True)
-    write(export, "places/main-st.json", [{"location": "Elm St"}])
+    write(export, "places/main-st.json", {"calls": [{"location": "Elm St"}]})
     assert check_person_text(export, db_session) == []
 
 
@@ -331,7 +333,7 @@ def test_current_ai_and_rule_locations_pass(db_session):
     ],
 )
 def test_a_link_to_an_expected_https_host_passes(export, field, url):
-    write(export, "places/main-st.json", [{field: url}])
+    write(export, "places/main-st.json", {"calls": [{field: url}]})
     assert check_links(export) == []
 
 
@@ -362,7 +364,7 @@ def test_a_parcel_link_to_another_host_fails(export):
 
 
 def test_a_missing_link_is_not_a_failure(export):
-    write(export, "places/main-st.json", [{"source_url": None}])
+    write(export, "places/main-st.json", {"calls": [{"source_url": None}]})
     assert check_links(export) == []
 
 
@@ -528,10 +530,30 @@ def test_a_view_that_gave_a_flagged_entry_a_location_fails(export, db_session):
 
 def test_a_flagged_spellings_raw_text_is_scanned(export, db_session):
     add_flagged_entry(db_session, "26-1")
-    write(export, "places/main-st.json", {"location": "zz person text"})
+    write(export, "places/main-st.json", {"calls": [{"location": "zz person text"}]})
 
     assert check_person_text(export, db_session) == [
         "1 flagged person locations appear in the export"
+    ]
+
+
+def test_an_unflagged_entry_with_no_location_explains_no_pin_entry(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    add_location(db_session, "NOWHERE")
+    add_entry(db_session, "26-2", "NOWHERE")
+    write(export, "activity.json", activity((JUNE_FIRST, None)))
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 entries that name a person are on a pin"
+    ]
+
+
+def test_a_pin_entry_that_matches_no_log_entry_fails(export, db_session):
+    add_flagged_entry(db_session, "26-1")
+    write(export, "activity.json", activity((JUNE_FIRST + 1, None)))
+
+    assert check_flagged_entries(export, db_session) == [
+        "1 pin entries match no log entry"
     ]
 
 

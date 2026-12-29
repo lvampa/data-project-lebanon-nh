@@ -3,8 +3,8 @@
 //! (on the UI branch until it merges).
 //!
 //! The database keeps everything the clerk's sheets offer. This file decides what is
-//! published: turnout for every election, races and questions for city elections, the
-//! questions of state elections, and no party anywhere.
+//! published: turnout, races and questions for every election, a primary race's ballot, and
+//! no candidate's party. A state election's figures are Lebanon's votes only.
 
 use anyhow::{Result, bail};
 use chrono::{NaiveDate, NaiveDateTime};
@@ -57,6 +57,7 @@ struct RaceRow {
     kind: String,
     seats: Option<i32>,
     term: Option<String>,
+    ballot: Option<String>,
     candidate: String,
     is_write_in: bool,
     ward_1: Option<i32>,
@@ -82,6 +83,9 @@ pub struct Race {
     pub office: String,
     pub seats: i32,
     pub term: String,
+    // The party ballot of a primary race, such as "Democratic". Other races have none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ballot: Option<String>,
     // Name and votes in Ward 1, 2 and 3. A ward the race was not on is null, not 0 votes.
     pub candidates: Vec<(String, [Option<i32>; 3])>,
 }
@@ -348,6 +352,11 @@ fn races_from(rows: &[&RaceRow]) -> Vec<Race> {
             office: group[0].office.clone(),
             seats: group[0].seats.unwrap_or(1),
             term: group[0].term.clone().unwrap_or_default(),
+            // A side-by-side city sheet names its ballots too, but only a primary's is a party.
+            ballot: group[0]
+                .ballot
+                .clone()
+                .filter(|_| matches!(group[0].election_kind.as_str(), "primary" | "presidential")),
             candidates: group
                 .iter()
                 .map(|row| (candidate_name(row), wards_of(row)))
@@ -513,6 +522,7 @@ mod tests {
             kind: kind.to_string(),
             seats: Some(2),
             term: Some("3 year term".to_string()),
+            ballot: None,
             candidate: candidate.to_string(),
             is_write_in: candidate.to_lowercase().starts_with("write"),
             ward_1: Some(wards[0]),
@@ -760,6 +770,48 @@ mod tests {
         assert_eq!(question.threshold, Some(0.5));
         assert_eq!(question.text, None);
         assert_eq!(elections[0].races, []);
+    }
+
+    #[test]
+    fn a_state_election_keeps_its_races_and_a_primary_keeps_its_ballot() {
+        let sheets = vec![
+            sheet(1, 1, "2026-09-08", "primary"),
+            sheet(2, 2, "2026-11-03", "general"),
+            sheet(3, 3, "2027-03-09", "city"),
+        ];
+        let primary = |race_id: i32, ballot: &str| RaceRow {
+            election_kind: "primary".to_string(),
+            ballot: Some(ballot.to_string()),
+            ..row(race_id, "Governor", "office", "Candidate A", [5, 6, 7])
+        };
+        let general = RaceRow {
+            election_kind: "general".to_string(),
+            sheet_id: 2,
+            ..row(3, "Governor", "office", "Candidate B", [8, 9, 10])
+        };
+        let city_ballot = RaceRow {
+            ballot: Some("City".to_string()),
+            sheet_id: 3,
+            ..row(4, "Ward 1 Councilor", "office", "Candidate C", [1, 1, 1])
+        };
+        let rows = vec![
+            primary(1, "Democratic"),
+            primary(2, "Republican"),
+            general,
+            city_ballot,
+        ];
+
+        let elections = elections_from(&sheets, &full(1), &rows);
+
+        let ballots: Vec<Option<&str>> = elections[0]
+            .races
+            .iter()
+            .map(|r| r.ballot.as_deref())
+            .collect();
+        assert_eq!(ballots, [Some("Democratic"), Some("Republican")]);
+        assert_eq!(elections[1].races.len(), 1);
+        assert_eq!(elections[1].races[0].ballot, None);
+        assert_eq!(elections[2].races[0].ballot, None);
     }
 
     #[test]

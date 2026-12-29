@@ -105,7 +105,7 @@ def add_race(session, sheet, position: int, office: str, *candidates: str) -> No
     session.flush()
 
 
-def test_races_are_city_only_in_sheet_order_and_carry_no_party(db_session):
+def test_every_race_comes_out_in_sheet_order_and_carries_no_party(db_session):
     (city,) = add_election(db_session, date(2024, 3, 12), "city", "M")
     (general,) = add_election(db_session, date(2024, 11, 5), "general", "G")
     add_race(db_session, city, 1, "Second", "C")
@@ -118,6 +118,7 @@ def test_races_are_city_only_in_sheet_order_and_carry_no_party(db_session):
         ("First", "A"),
         ("First", "B"),
         ("Second", "C"),
+        ("Governor", "D"),
     ]
     assert "party" not in result[0]
 
@@ -135,7 +136,7 @@ def add_question(session, sheet, position: int, office: str) -> None:
     session.flush()
 
 
-def test_a_state_election_gives_its_questions_and_no_races(db_session):
+def test_a_state_election_gives_its_races_and_questions(db_session):
     (general,) = add_election(db_session, date(2024, 11, 5), "general", "G")
     add_race(db_session, general, 0, "Governor", "D")
     add_question(db_session, general, 1, "Question 1")
@@ -143,7 +144,8 @@ def test_a_state_election_gives_its_questions_and_no_races(db_session):
     result = rows(db_session, "election_races.sql")
 
     assert {(r["office"], r["kind"], r["election_kind"]) for r in result} == {
-        ("Question 1", "question", "general")
+        ("Governor", "office", "general"),
+        ("Question 1", "question", "general"),
     }
 
 

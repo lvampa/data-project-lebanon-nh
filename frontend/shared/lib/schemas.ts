@@ -127,7 +127,6 @@ export const placeCardSchema = z.object({
   calls: z.array(placeCallSchema),
 })
 
-export const incidentsSchema = z.array(incidentSchema)
 export const addressesSchema = z.array(addressSchema)
 export const staffSchema = z.array(staffMemberSchema)
 

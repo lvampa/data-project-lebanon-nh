@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import IncidentsPage from '@/app/incidents/page'
 import PublicSafetyPage from '@/app/public-safety/page'
 import { OfficialsScreen } from '@/components/elections/officials-screen'
 import { ElectionsScreen } from '@/components/elections/elections-screen'
@@ -10,7 +9,6 @@ import { QuestionPage } from '@/components/elections/question-page'
 import { BudgetView, MeetingsView, StaffView } from '@/components/government'
 import { PopulationScreen } from '@/components/population/population-screen'
 import { ParcelLoading, ParcelView } from '@/components/properties/parcel-view'
-import { IncidentsFiltersFallback } from '@/components/incidents-filters'
 import { PropertiesView } from '@/components/properties/properties-view'
 import { Figure } from '@/components/data-status'
 import { clearDataFileCache } from '@/components/use-data-file'
@@ -88,7 +86,6 @@ const ELECTION_SECTIONS = [
 
 describe.each([
   ['public safety', PublicSafetyPage, 'Police Activity in Lebanon', []],
-  ['incidents', IncidentsPage, 'Incidents', []],
   [
     'properties',
     PropertiesView,
@@ -178,7 +175,6 @@ describe('a failed file', () => {
 
   it.each([
     ['public safety', PublicSafetyPage, 'stats.json', 'Police Activity in Lebanon', 1],
-    ['incidents', IncidentsPage, 'incidents.json', 'Incidents', 1],
     ['budget', BudgetView, 'budgets.json', 'City Budget', 2],
     ['staff', StaffView, 'staff.json', 'City Staff', 2],
     ['meetings', MeetingsView, 'meetings.json', 'Board Meetings', 2],
@@ -281,12 +277,5 @@ describe('the built page before the query is read', () => {
     const { container } = render(<ParcelLoading states={[]} />)
 
     expect(container.querySelector('.eyebrow')?.textContent).toBe('\u00a0')
-  })
-
-  it('shows the incident filters, disabled', () => {
-    render(<IncidentsFiltersFallback />)
-
-    expect(screen.getByPlaceholderText('Incident type…')).toBeDisabled()
-    expect(screen.getByPlaceholderText('Officer…')).toBeDisabled()
   })
 })

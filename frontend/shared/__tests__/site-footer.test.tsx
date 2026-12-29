@@ -17,7 +17,6 @@ describe('SiteFooter', () => {
     expect(linksOf('Explore')).toEqual([
       ['Elections', '/elections'],
       ['Public Safety', '/public-safety'],
-      ['Police Incidents', '/incidents'],
       ['Population', '/population'],
     ])
     expect(screen.queryByRole('heading', { name: 'Government' })).not.toBeInTheDocument()

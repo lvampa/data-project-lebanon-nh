@@ -11,7 +11,6 @@ export const DATA_FILES = {
   addresses: 'addresses.json',
   budgets: 'budgets.json',
   elections: 'elections.json',
-  incidents: 'incidents.json',
   meetings: 'meetings.json',
   propertiesIndex: 'properties/index.json',
   propertiesSummary: 'properties/summary.json',

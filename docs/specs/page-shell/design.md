@@ -61,7 +61,7 @@ The officials, population, question and parcel pages share a frame or a top with
 
 Pages in scope, each moved to the pattern:
 
-- Public Safety (`app/public-safety/page.tsx`) and Incidents (`app/incidents/page.tsx`).
+- Public Safety (`app/public-safety/page.tsx`).
 - Properties (`components/properties/properties-view.tsx`) and the parcel page (`parcel-view.tsx`).
   The parcel page's title is its address, which is data, so only its link back and parcel ID show while it waits.
   The question page's title is the question, so only its link back and eyebrow show.

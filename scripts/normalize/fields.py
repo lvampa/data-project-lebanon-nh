@@ -560,19 +560,34 @@ def _spellings(session: Session) -> dict[str, LocationSpelling]:
 
 
 def _place_codes(session: Session) -> dict[str, str | None]:
-    """Every raw location, with the place code its entries print, if any."""
+    """Every raw location, with the place code all of its entries print, if they do.
+
+    A spelling is stored by its text alone, so a code that only some entries print must not
+    decide where the rest of them are."""
     rows = session.execute(
-        select(LogEntry.location, func.max(LogEntry.place_code))
+        select(
+            LogEntry.location,
+            func.count(),
+            func.count(LogEntry.place_code),
+            func.min(LogEntry.place_code),
+            func.max(LogEntry.place_code),
+        )
         .where(LogEntry.location.is_not(None))
         .group_by(LogEntry.location)
     ).all()
-    return {location: code for location, code in rows if location is not None}
+    return {
+        location: first if coded == total and first == last else None
+        for location, total, coded, first, last in rows
+        if location is not None
+    }
 
 
 def _group_place_code(
     group: Group, place_codes: Mapping[str, str | None]
 ) -> str | None:
-    return next((place_codes[raw] for raw in group.raws if place_codes[raw]), None)
+    """The place code every raw value of the group agrees on."""
+    codes = {place_codes[raw] for raw in group.raws}
+    return codes.pop() if len(codes) == 1 else None
 
 
 def _known_places(

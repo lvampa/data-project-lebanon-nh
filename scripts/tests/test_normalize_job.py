@@ -678,6 +678,68 @@ def test_with_no_street_list_a_known_place_code_still_settles_a_location(
     assert backend.calls == []
 
 
+def add_example_store(session) -> None:
+    """A spelling that teaches that the code "L EXAMPLE" is the store."""
+    add_parcels(session, "7 Main St")
+    add_address_row(
+        session,
+        "EXAMPLE STORE - EXAMPLE RD",
+        normalized_address="Example Store, Example Rd",
+        kind="place",
+        place_code="L EXAMPLE",
+        source="ai",
+    )
+
+
+def road_answer(raw: str) -> dict[str, object]:
+    return location_answer(
+        raw,
+        kind="address",
+        normalized_address="Example Rd",
+        geocode_query="Example Rd, Lebanon, NH",
+        street="",
+    )
+
+
+@pytest.mark.parametrize("other_code", [None, "L A-OTHER"])
+def test_one_entrys_place_code_does_not_place_the_others_with_its_text(
+    db_session, call_log, other_code
+):
+    add_example_store(db_session)
+    add_entry(db_session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    add_entry(db_session, "other", location="EXAMPLE RD", place_code=other_code)
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+
+
+def test_a_code_does_not_place_spellings_of_one_text_that_lack_it(db_session, call_log):
+    add_example_store(db_session)
+    add_entry(db_session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    add_entry(db_session, "uncoded", location="EXAMPLE ROAD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Rd"
+
+
+def test_a_code_is_not_learned_from_a_text_only_some_entries_print_it_on(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_entry(db_session, "uncoded", location="EXAMPLE STORE - EXAMPLE RD")
+    add_locations(db_session, "EXAMPLE RD", place_code="L EXAMPLE")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+
+
 def test_a_place_code_with_a_review_mark_is_not_reused(db_session, call_log):
     add_parcels(db_session, "7 Main St")
     add_address_row(

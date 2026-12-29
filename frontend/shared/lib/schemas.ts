@@ -166,6 +166,12 @@ export const ownerRowSchema = z.object({
   name: z.string(),
   parcels: z.number(),
   kind: z.enum(['company', 'institution', 'government']),
+  total_assessed: z.number(),
+  average_assessed: z.number(),
+  // Largest assessed first.
+  parcel_list: z.array(
+    z.object({ mblu: z.string(), location: nullableString, assessed: nullableNumber }),
+  ),
 })
 
 export const propertiesSummarySchema = z.object({

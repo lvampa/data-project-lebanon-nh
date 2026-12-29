@@ -124,6 +124,7 @@ A test in `report-gen` writes the export for a made-up town and compares it with
   A name that matches nothing has no kind, so a miss hides a company and never names a person.
   A trust with no company word is a family trust and has no kind, so it never appears in the largest-owners table.
   The table lists the 10 owners with the most parcels among the three kinds.
+  Each of those rows has the total and average assessed value of its parcels, and a `parcel_list` of MBLU, address and assessed value, largest first.
 - **Tax rates come from a table, `tax_rates`, one row per tax year.**
   `uv run tax-rates` loads `scripts/ingest/tax_rates.csv` by hand, as an upsert on the year, and the export reads `public_tax_rates`.
   The seed is the City of Lebanon's tax rate history table, at the assessor's General Assessing Information page, which is the source on every row.
@@ -147,7 +148,8 @@ A test in `report-gen` writes the export for a made-up town and compares it with
   - The mailing address is an in-town flag and a state only.
   The vision lines this serves: "the places map shows what is on each parcel: owner, value, tax, sales, zoning and permits", "properties are found by address, not by owner", and the public views rule.
   The line it strains is "private people are not fair subjects": a parcel page names its owner, which the vision allows by address only.
-  The export does not put an owner beside police data, and the owner table lists companies, institutions and governments only.
+  The export does not put an owner beside police data.
+  The owner table and its parcel lists hold companies, institutions and governments only.
 - `check-export` expects `index.json`, `summary.json` and `zones.json`, a file for every parcel in the index, and a mailing of only an in-town flag and a state.
   Files under `properties/` are not scanned for police text, since a parcel's address may be the same text as a flagged location.
 

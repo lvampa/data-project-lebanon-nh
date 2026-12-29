@@ -74,10 +74,21 @@ pub enum OwnerKind {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
+pub struct OwnedParcel {
+    pub mblu: String,
+    pub location: Option<String>,
+    pub assessed: Option<i64>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
 pub struct OwnerRow {
     pub name: String,
     pub parcels: usize,
     pub kind: OwnerKind,
+    pub total_assessed: i64,
+    pub average_assessed: i64,
+    /// Largest assessed first.
+    pub parcel_list: Vec<OwnedParcel>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -411,6 +422,34 @@ fn share(part: usize, whole: usize) -> Option<f64> {
     Some(f64::from(thousandths) / 1000.0)
 }
 
+fn owner_row(name: String, kind: OwnerKind, owned: &[&ParcelRow]) -> OwnerRow {
+    let mut parcel_list: Vec<OwnedParcel> = owned
+        .iter()
+        .map(|p| OwnedParcel {
+            mblu: p.mblu.clone(),
+            location: p.location.clone(),
+            assessed: p.assessed_total.map(i64::from),
+        })
+        .collect();
+    parcel_list.sort_by(|a, b| {
+        b.assessed
+            .cmp(&a.assessed)
+            .then_with(|| a.mblu.cmp(&b.mblu))
+    });
+    let total: i64 = parcel_list.iter().filter_map(|p| p.assessed).sum();
+    let count = owned.len();
+    // Every owner here has at least one parcel, so this never divides by zero.
+    let divisor = i64::try_from(count).unwrap_or(i64::MAX);
+    OwnerRow {
+        name,
+        parcels: count,
+        kind,
+        total_assessed: total,
+        average_assessed: (total + divisor / 2) / divisor,
+        parcel_list,
+    }
+}
+
 fn owners(parcels: &[&ParcelRow]) -> Owners {
     let with_owner: Vec<(&ParcelRow, &str)> = parcels
         .iter()
@@ -430,26 +469,21 @@ fn owners(parcels: &[&ParcelRow]) -> Owners {
         .filter(|(_, owner)| company_owned(owner))
         .count();
 
-    let mut by_owner: HashMap<String, (String, usize)> = HashMap::new();
-    for (_, owner) in &with_owner {
+    let mut by_owner: HashMap<String, (&str, Vec<&ParcelRow>)> = HashMap::new();
+    for (parcel, owner) in &with_owner {
         by_owner
             .entry(owner_key(owner))
-            .or_insert_with(|| ((*owner).to_string(), 0))
-            .1 += 1;
+            .or_insert_with(|| (owner, Vec::new()))
+            .1
+            .push(parcel);
     }
     let with_5_plus = by_owner
         .values()
-        .filter(|(_, n)| *n >= MANY_PARCELS)
+        .filter(|(_, owned)| owned.len() >= MANY_PARCELS)
         .count();
     let mut largest: Vec<OwnerRow> = by_owner
         .into_values()
-        .filter_map(|(name, parcels)| {
-            Some(OwnerRow {
-                kind: owner_kind(&name)?,
-                name,
-                parcels,
-            })
-        })
+        .filter_map(|(name, owned)| Some(owner_row(name.to_string(), owner_kind(name)?, &owned)))
         .collect();
     largest.sort_by(|a, b| b.parcels.cmp(&a.parcels).then_with(|| a.name.cmp(&b.name)));
     largest.truncate(LARGEST_OWNERS);
@@ -853,9 +887,71 @@ mod tests {
             vec![OwnerRow {
                 name: "Example Holdings LLC".into(),
                 parcels: 5,
-                kind: OwnerKind::Company
+                kind: OwnerKind::Company,
+                total_assessed: 5,
+                average_assessed: 1,
+                parcel_list: (0..5).map(|i| owned(&format!("c{i}"), 1)).collect(),
             }]
         );
+    }
+
+    fn owned(mblu: &str, assessed: i64) -> OwnedParcel {
+        OwnedParcel {
+            mblu: mblu.into(),
+            location: Some("1 Example St".into()),
+            assessed: Some(assessed),
+        }
+    }
+
+    #[test]
+    fn a_large_owner_has_its_total_average_and_parcels_with_the_largest_assessed_first() {
+        let parcels = [
+            parcel("a", "ONE FAM", "Example Holdings LLC", 100),
+            parcel("b", "ONE FAM", "EXAMPLE  HOLDINGS LLC", 300),
+            parcel("c", "ONE FAM", "Example Holdings LLC", 101),
+        ];
+        let refs: Vec<&ParcelRow> = parcels.iter().collect();
+
+        let largest = owners(&refs).largest;
+
+        assert_eq!(largest.len(), 1);
+        assert_eq!(largest[0].parcels, 3);
+        assert_eq!(largest[0].total_assessed, 501);
+        assert_eq!(largest[0].average_assessed, 167);
+        assert_eq!(
+            largest[0].parcel_list,
+            vec![owned("b", 300), owned("c", 101), owned("a", 100)]
+        );
+    }
+
+    #[test]
+    fn an_average_of_half_a_dollar_rounds_up() {
+        let parcels = [
+            parcel("a", "ONE FAM", "Example Holdings LLC", 1),
+            parcel("b", "ONE FAM", "Example Holdings LLC", 2),
+        ];
+        let refs: Vec<&ParcelRow> = parcels.iter().collect();
+
+        assert_eq!(owners(&refs).largest[0].average_assessed, 2);
+    }
+
+    #[test]
+    fn no_parcel_list_holds_a_private_persons_parcel() {
+        let parcels = [
+            parcel("person-1", "ONE FAM", "Owner A", 900),
+            parcel("person-2", "ONE FAM", "EXAMPLE FAMILY TRUST", 900),
+            parcel("company-1", "ONE FAM", "Example Holdings LLC", 100),
+        ];
+        let refs: Vec<&ParcelRow> = parcels.iter().collect();
+
+        let listed: Vec<String> = owners(&refs)
+            .largest
+            .into_iter()
+            .flat_map(|owner| owner.parcel_list)
+            .map(|parcel| parcel.mblu)
+            .collect();
+
+        assert_eq!(listed, ["company-1"]);
     }
 
     #[test]

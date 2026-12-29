@@ -20,7 +20,9 @@ import { BodyChip } from '@/components/elections/body-chip'
 import { PartyChip } from '@/components/elections/party-chip'
 import { questionIds, questionTitle, raceAnchors } from '@/lib/elections/questions'
 import { neededToPass, summarizeQuestion, summarizeRace } from '@/lib/elections/results'
-import { cityTotals, count, isCounted, percent } from '@/lib/elections/turnout'
+import { cityTotals, isCounted } from '@/lib/elections/turnout'
+import { PageSection } from '@/components/page-section'
+import { Panel } from '@/components/panel'
 import type {
   CountedElection,
   Election,
@@ -29,8 +31,9 @@ import type {
   Race,
   WardVotes,
 } from '@/lib/elections/types'
+import { count, percent } from '@/lib/format'
 
-const CARD = 'flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-4.5 shadow-md'
+const CARD = 'flex min-w-0 flex-col gap-2.5 p-4.5'
 const GRID = 'grid gap-4 lg:grid-cols-2'
 
 interface Row {
@@ -70,7 +73,7 @@ function VotesTable({ heading, rows }: { heading: string; rows: Row[] }) {
   )
 }
 
-export function RaceCard({
+function RaceCard({
   race,
   anchor,
   election,
@@ -100,7 +103,7 @@ export function RaceCard({
     ),
   }))
   return (
-    <article id={anchor} className={`${CARD} scroll-mt-24`}>
+    <Panel as="article" id={anchor} className={`${CARD} scroll-mt-24`}>
       <header className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold">{race.office}</h3>
@@ -130,7 +133,7 @@ export function RaceCard({
       )}
       {children}
       <ElectionSource election={election} />
-    </article>
+    </Panel>
   )
 }
 
@@ -145,7 +148,7 @@ function QuestionCard({
 }) {
   const { yes, no, share, passed } = summarizeQuestion(question)
   return (
-    <article className={CARD}>
+    <Panel as="article" className={CARD}>
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold">{questionTitle(question)}</h3>
@@ -176,7 +179,7 @@ function QuestionCard({
         Details
       </Link>
       <ElectionSource election={election} />
-    </article>
+    </Panel>
   )
 }
 
@@ -259,10 +262,7 @@ function ResultsSection({
   children: (picked: Election) => ReactNode
 }) {
   return (
-    <section aria-labelledby={section.id} className="flex flex-col gap-4">
-      <h2 id={section.id} className="scroll-mt-24 text-display-3">
-        {section.title}
-      </h2>
+    <PageSection id={section.id} title={section.title} anchored>
       <Await states={[election]} reserve="min-h-80">
         {([picked]) =>
           has(picked) ? (
@@ -272,7 +272,7 @@ function ResultsSection({
           )
         }
       </Await>
-    </section>
+    </PageSection>
   )
 }
 

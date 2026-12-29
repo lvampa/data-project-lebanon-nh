@@ -14,9 +14,6 @@ export function growthSince(values: number[], index: number): number[] {
 export const niceStep = (span: number): number =>
   [0.5, 1, 2, 2.5, 5, 10].find((s) => span / s <= 6) ?? 10
 
-export const signed = (value: number, digits = 1): string =>
-  (value >= 0 ? '+' : '−') + Math.abs(value).toFixed(digits)
-
 // Which years to label on an x axis, so the labels never crowd. The last year is always one.
 export function yearTicks(years: number[]): number[] {
   const every = years.length > 10 ? 3 : years.length > 6 ? 2 : 1

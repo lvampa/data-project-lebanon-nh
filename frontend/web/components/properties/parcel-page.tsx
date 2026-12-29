@@ -16,11 +16,10 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { longDate } from '@/lib/elections/turnout'
-import { latestRate, money, taxEstimate, typeLabel } from '@/lib/properties/format'
+import { latestRate, taxEstimate, typeLabel } from '@/lib/properties/format'
 import type { ParcelDetail, PropertiesSummary, Sale, ZonesFile } from '@/lib/properties/types'
-
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
+import { LINK } from '@/components/link-class'
+import { dollars, longDate, count } from '@/lib/format'
 
 const monthYear = (date: string) =>
   new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
@@ -35,7 +34,7 @@ function lastSale(sales: Sale[]): Sale | undefined {
 function facts(parcel: ParcelDetail): string[] {
   const parts: (string | null)[] = [
     parcel.acres === null ? null : `${parcel.acres} acres`,
-    parcel.building_sqft === null ? null : `${parcel.building_sqft.toLocaleString('en-US')} sq ft`,
+    parcel.building_sqft === null ? null : `${count(parcel.building_sqft)} sq ft`,
     parcel.bedrooms === null ? null : `${parcel.bedrooms} bed`,
     parcel.bathrooms === null ? null : `${parcel.bathrooms} bath`,
   ]
@@ -48,16 +47,19 @@ function Tiles({ parcel, summary }: { parcel: ParcelDetail; summary: PropertiesS
   const { land, building, total, year } = parcel.assessed
   const split =
     land !== null && building !== null
-      ? `land ${money(land)} / building ${money(building)}`
+      ? `land ${dollars(land)} / building ${dollars(building)}`
       : undefined
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <ParcelTile label={`Assessed ${year}`} value={money(total)} note={split} />
+      <ParcelTile label={`Assessed ${year}`} value={dollars(total)} note={split} />
       {rate && (
-        <ParcelTile label={`Est. Tax ${rate.year}`} value={money(taxEstimate(total, rate.total))} />
+        <ParcelTile
+          label={`Est. Tax ${rate.year}`}
+          value={dollars(taxEstimate(total, rate.total))}
+        />
       )}
       {sale && (
-        <ParcelTile label="Last Sale" value={money(sale.price!)} note={monthYear(sale.date)} />
+        <ParcelTile label="Last Sale" value={dollars(sale.price!)} note={monthYear(sale.date)} />
       )}
       {parcel.year_built !== null && <ParcelTile label="Built" value={String(parcel.year_built)} />}
     </div>
@@ -120,7 +122,7 @@ function Sales({ sales }: { sales: Sale[] }) {
                   <TableCell>{sale.date}</TableCell>
                   <TableCell className="text-right">
                     {isSale(sale) ? (
-                      money(sale.price!)
+                      dollars(sale.price!)
                     ) : (
                       <span className="text-muted-foreground">Transfer, no sale price</span>
                     )}

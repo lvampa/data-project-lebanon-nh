@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useCloseAtDesktop } from '@project/ui/lib/use-close-at-desktop'
+import { ColumnFilter } from '@project/ui/components/data/column-filter'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@project/ui/components/ui/sheet'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { categoryOf } from '@/lib/police-map/categories'
@@ -27,11 +28,21 @@ interface Props {
   showOfficer: boolean
 }
 
+// The bar's drop-downs stand at the height of the chips beside them. The sheet shows below md and
+// the row from md up, so the width picks the size.
+const BAR_DROPDOWN = {
+  className:
+    'w-full bg-card text-base font-normal data-[size=sm]:h-11 data-[size=sm]:rounded-lg md:w-fit md:text-sm md:data-[size=sm]:h-9',
+  contentClassName: 'w-auto min-w-(--anchor-width)',
+}
+
+const toOption = <Id extends string>({ id, label }: { id: Id; label: string }) => ({
+  value: id,
+  label,
+})
+
 const CHIP =
   'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-input bg-card px-3.5 text-sm font-medium hover:border-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground'
-const SELECT =
-  'h-9 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-3 focus:ring-ring/25'
-
 export function FilterBar({ filters, onChange, count, lens, roadsKind, showOfficer }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
   useCloseAtDesktop(sheetOpen, () => setSheetOpen(false))
@@ -40,30 +51,20 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
 
   const selects = (
     <>
-      <select
-        aria-label="Time of day"
-        className={SELECT}
+      <ColumnFilter
+        label="Time of day"
+        options={TIMES.map(toOption)}
+        {...BAR_DROPDOWN}
         value={filters.time}
-        onChange={(event) => set({ time: event.target.value as Filters['time'] })}
-      >
-        {TIMES.map((time) => (
-          <option key={time.id} value={time.id}>
-            {time.label}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Dates"
-        className={SELECT}
+        onChange={(time) => set({ time })}
+      />
+      <ColumnFilter
+        label="Dates"
+        options={RANGES.map(toOption)}
+        {...BAR_DROPDOWN}
         value={filters.range}
-        onChange={(event) => set({ range: event.target.value as Filters['range'] })}
-      >
-        {RANGES.map((range) => (
-          <option key={range.id} value={range.id}>
-            {range.label}
-          </option>
-        ))}
-      </select>
+        onChange={(range) => set({ range })}
+      />
     </>
   )
 
@@ -169,7 +170,7 @@ function FilterSheet({
       <SheetTrigger className={`${CHIP} md:hidden`}>{trigger}</SheetTrigger>
       <SheetContent
         side="right"
-        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
+        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden"
       >
         <SheetTitle className="text-display-3">Filters</SheetTitle>
         {children}

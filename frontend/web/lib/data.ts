@@ -1,8 +1,8 @@
 import type * as z from 'zod/mini'
 
-// Where the exported JSON lives. Local dev and the built site serve it from /data; a separate
-// data host is set with NEXT_PUBLIC_DATA_URL when the build is deployed without data.
-// An empty value, as an unset CI variable gives, counts as unset.
+// Where the exported JSON lives. A build points NEXT_PUBLIC_DATA_URL at the data host. Without
+// it the pages ask /data, which nothing serves, so they show the error state. An empty value,
+// as an unset CI variable gives, counts as unset.
 const DATA_URL = (process.env.NEXT_PUBLIC_DATA_URL || '/data').replace(/\/+$/, '')
 
 // Every file the site fetches, so a name is spelled once.
@@ -11,7 +11,6 @@ export const DATA_FILES = {
   addresses: 'addresses.json',
   budgets: 'budgets.json',
   elections: 'elections.json',
-  incidents: 'incidents.json',
   meetings: 'meetings.json',
   propertiesIndex: 'properties/index.json',
   propertiesSummary: 'properties/summary.json',
@@ -24,7 +23,7 @@ export function placeFile(id: string): string {
   return `places/${encodeURIComponent(id)}.json`
 }
 
-export function dataUrl(filename: string): string {
+function dataUrl(filename: string): string {
   return `${DATA_URL}/${filename}`
 }
 

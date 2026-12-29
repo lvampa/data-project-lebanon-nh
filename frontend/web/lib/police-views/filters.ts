@@ -1,3 +1,5 @@
+import { addDays, shortMonth } from '@/lib/dates'
+
 // The views, the filters they share, and how both live in the URL query, so a filtered view
 // can be shared. Defaults are left out, so the plain page keeps its plain URL.
 
@@ -26,14 +28,14 @@ export const TIMES = [
   { id: 'day', label: 'Daytime, 7am to 7pm' },
   { id: 'night', label: 'Night, 7pm to 7am' },
 ] as const
-export type TimeOfDay = (typeof TIMES)[number]['id']
+type TimeOfDay = (typeof TIMES)[number]['id']
 
 export const RANGES = [
   { id: '365', label: 'Last 12 months', days: 365 },
   { id: '90', label: 'Last 90 days', days: 90 },
   { id: '30', label: 'Last 30 days', days: 30 },
 ] as const
-export type Range = (typeof RANGES)[number]['id']
+type Range = (typeof RANGES)[number]['id']
 
 export interface Filters {
   kind: Kind
@@ -114,17 +116,13 @@ export function writeQuery(view: View, filters: Filters): string {
   return text ? `?${text}` : ''
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
 // The months a range covers, such as "Jan to Nov 2026". It starts no earlier than `since`,
 // the first day published, and ends on `lastDay`, days after it.
 export function rangeLabel(since: string, lastDay: number, range: Range): string {
-  const start = new Date(`${since}T00:00:00Z`).getTime()
-  const dayAt = (day: number) => new Date(start + day * 86_400_000)
-  const from = dayAt(Math.max(0, lastDay - rangeDays(range) + 1))
-  const to = dayAt(lastDay)
-  const [fromMonth, toMonth] = [MONTHS[from.getUTCMonth()], MONTHS[to.getUTCMonth()]]
-  const [fromYear, toYear] = [from.getUTCFullYear(), to.getUTCFullYear()]
+  const from = addDays(since, Math.max(0, lastDay - rangeDays(range) + 1))
+  const to = addDays(since, lastDay)
+  const [fromMonth, toMonth] = [shortMonth(from), shortMonth(to)]
+  const [fromYear, toYear] = [from.slice(0, 4), to.slice(0, 4)]
   if (fromYear !== toYear) return `${fromMonth} ${fromYear} to ${toMonth} ${toYear}`
   return fromMonth === toMonth ? `${toMonth} ${toYear}` : `${fromMonth} to ${toMonth} ${toYear}`
 }

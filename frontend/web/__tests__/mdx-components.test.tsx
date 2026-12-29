@@ -12,11 +12,7 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-const {
-  a: Anchor,
-  h1: H1,
-  h2: H2,
-} = mdxComponents() as Record<
+const { a: Anchor, h2: H2 } = mdxComponents() as Record<
   'a' | 'h1' | 'h2',
   (props: { href?: string; children: React.ReactNode }) => React.ReactElement
 >
@@ -40,20 +36,6 @@ describe('mdx links', () => {
       expect(link).not.toHaveAttribute('data-next-link')
     },
   )
-})
-
-describe('mdx headings', () => {
-  it('use the type scale, not pixel sizes', () => {
-    render(
-      <>
-        <H1>One</H1>
-        <H2>Two</H2>
-      </>,
-    )
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-display-2')
-    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('text-display-3')
-  })
 })
 
 describe('mdx section headings', () => {

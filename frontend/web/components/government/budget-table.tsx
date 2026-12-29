@@ -10,12 +10,13 @@ import {
   changeBetween,
   describeChange,
   displayName,
-  dollars,
   figureOf,
   isNewIn,
   yearLabel,
   type BudgetDepartment,
 } from '@/lib/government/budget'
+import { Panel } from '@/components/panel'
+import { dollars } from '@/lib/format'
 
 const NOT_ADDED = 'Not added yet'
 
@@ -84,10 +85,7 @@ export function BudgetTable({ departments, years }: Props) {
       </div>
       <ul aria-label="Budget cards" className="m-0 flex list-none flex-col gap-3 p-0 sm:hidden">
         {sorted.map((department) => (
-          <li
-            key={department.printed_name}
-            className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 text-sm shadow-md"
-          >
+          <Panel as="li" key={department.printed_name} className="flex flex-col gap-1 p-4 text-sm">
             <p className="text-base font-medium">{displayName(department)}</p>
             {latest !== undefined && (
               <YearLine
@@ -116,7 +114,7 @@ export function BudgetTable({ departments, years }: Props) {
                 ))}
               </details>
             )}
-          </li>
+          </Panel>
         ))}
       </ul>
     </>

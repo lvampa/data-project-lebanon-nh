@@ -31,7 +31,7 @@ export function minutesBetween(from: string | null, to: string | null): number |
   return Number.isNaN(minutes) || minutes < 0 ? null : Math.round(minutes)
 }
 
-export interface CallTiming {
+interface CallTiming {
   arrivedAfter: number | null
   onScene: number | null
 }

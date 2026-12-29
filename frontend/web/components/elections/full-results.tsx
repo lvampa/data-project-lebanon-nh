@@ -19,8 +19,10 @@ import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
 import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import { allResults, LEVEL_LABEL, type ResultRow } from '@/lib/elections/full-results'
-import { longDate, percent } from '@/lib/elections/turnout'
 import type { ElectionsFile } from '@/lib/elections/types'
+import { usePagedRows } from '@/components/use-paged-rows'
+import { PageSection } from '@/components/page-section'
+import { percent, longDate, count } from '@/lib/format'
 
 const PAGE_SIZES = [20, 50]
 // Two lines of header keep a column of short percents narrow.
@@ -55,10 +57,7 @@ export function FullResults({ file }: { file: DataState<ElectionsFile> }) {
   const questions = file.status === 'ready' ? allResults(file.data).filter(isQuestion) : []
   const unknown = questions.filter((r) => resultOf(r) === 'unknown').length
   return (
-    <section aria-labelledby="decided-heading" className="flex flex-col gap-4">
-      <h2 id="decided-heading" className="scroll-mt-24 text-display-3">
-        Full Election Data
-      </h2>
+    <PageSection id="decided-heading" title="Full Election Data" anchored>
       <Await states={[file]} reserve="min-h-180">
         {([data]) => <ResultsTable rows={allResults(data)} />}
       </Await>
@@ -71,7 +70,7 @@ export function FullResults({ file }: { file: DataState<ElectionsFile> }) {
           {unknown > 0 && ` ${unknown} of ${questions.length} questions have no result shown.`}
         </p>
       </AboutTheseNumbers>
-    </section>
+    </PageSection>
   )
 }
 
@@ -79,11 +78,7 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
   const [year, setYear] = useState('all')
   const [level, setLevel] = useState('all')
   const [result, setResult] = useState('all')
-  // A change of filter goes back to the first page.
-  const filterKey = `${year}|${level}|${result}`
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
-  const [paged, setPaged] = useState({ filterKey, page: 1 })
-  const page = paged.filterKey === filterKey ? paged.page : 1
 
   // Each filter offers only what is on record.
   const years: FilterOption[] = [
@@ -106,8 +101,11 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
       (level === 'all' || r.level === level) &&
       (result === 'all' || resultOf(r) === result),
   )
-  const totalPages = Math.max(1, Math.ceil(shown.length / pageSize))
-  const visible = shown.slice((page - 1) * pageSize, page * pageSize)
+  const { page, totalPages, visible, setPage } = usePagedRows(
+    shown,
+    `${year}|${level}|${result}`,
+    pageSize,
+  )
 
   return (
     <>
@@ -151,7 +149,7 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 <OutcomeCell row={row} />
               </TableCell>
               <TableCell className="text-right">
-                {row.votes === null ? '–' : row.votes.toLocaleString('en-US')}
+                {row.votes === null ? '–' : count(row.votes)}
               </TableCell>
               <ShareCell value={row.ofVotes} />
               <ShareCell value={row.ofRegistered} />
@@ -171,12 +169,12 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
         noun={shown.length === 1 ? 'result' : 'results'}
         page={page}
         totalPages={totalPages}
-        onPageChange={(next) => setPaged({ filterKey, page: next })}
+        onPageChange={setPage}
         pageSize={pageSize}
         pageSizes={PAGE_SIZES}
         onPageSizeChange={(size) => {
           setPageSize(size)
-          setPaged({ filterKey, page: 1 })
+          setPage(1)
         }}
       />
     </>

@@ -8,10 +8,9 @@ import {
   TableRow,
 } from '@project/ui/components/ui/table'
 import { SampleBadge } from '@/components/sample-badge'
-import { money } from '@/lib/properties/format'
 import type { ParcelDetail, ZonesFile } from '@/lib/properties/types'
-
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
+import { LINK } from '@/components/link-class'
+import { dollars } from '@/lib/format'
 
 // A section whose data may still be a placeholder. It says so whenever the block is a stub.
 export function ParcelSection({
@@ -57,7 +56,7 @@ export function PermitsSection({ block }: { block: NonNullable<ParcelDetail['per
                   {permit.type}, {permit.description}
                 </TableCell>
                 <TableCell className="text-right">
-                  {permit.value === null ? null : money(permit.value)}
+                  {permit.value === null ? null : dollars(permit.value)}
                 </TableCell>
                 <TableCell>{permit.issued ? 'Issued' : 'Applied'}</TableCell>
               </TableRow>

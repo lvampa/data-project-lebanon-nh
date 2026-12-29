@@ -8,6 +8,7 @@ import {
 } from '@project/ui/components/ui/table'
 import type { StaffMember } from '@/lib/types'
 import { ContactLinks } from './contact-links'
+import { Panel } from '@/components/panel'
 
 // The directory as a table from the `sm` width up, and as one card for each person below it.
 export function StaffDirectory({ staff }: { staff: StaffMember[] }) {
@@ -41,10 +42,7 @@ export function StaffDirectory({ staff }: { staff: StaffMember[] }) {
       </div>
       <ul aria-label="Staff cards" className="m-0 flex list-none flex-col gap-3 p-0 sm:hidden">
         {staff.map((person) => (
-          <li
-            key={person.id}
-            className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-md"
-          >
+          <Panel as="li" key={person.id} className="flex flex-col gap-1 p-4">
             <p className="font-medium">{person.name}</p>
             {person.title && <p className="text-sm">{person.title}</p>}
             <p className="text-sm text-muted-foreground">
@@ -53,7 +51,7 @@ export function StaffDirectory({ staff }: { staff: StaffMember[] }) {
             <p className="mt-1 text-sm">
               <ContactLinks person={person} />
             </p>
-          </li>
+          </Panel>
         ))}
       </ul>
     </>

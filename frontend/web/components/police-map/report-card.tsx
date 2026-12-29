@@ -21,6 +21,7 @@ import { isTrafficOnly, pinName } from '@/lib/police-map/map-style'
 import { rankLine } from '@/lib/police-map/rank'
 import { PLACE_NOUN } from '@/lib/police-views/filters'
 import type { Address, PlaceCard } from '@/lib/types'
+import { count } from '@/lib/format'
 
 interface Props {
   address: Address
@@ -87,7 +88,7 @@ export function ReportCard({
       {/* 2. How many, and how that compares */}
       <div className="mt-4 flex items-baseline gap-2.5">
         <b className="text-display-2 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
-          {(placeTotal ?? (trafficOnly ? address.nearby_traffic : total)).toLocaleString('en-US')}
+          {count(placeTotal ?? (trafficOnly ? address.nearby_traffic : total))}
         </b>
         <span className="text-muted-foreground">
           {trafficOnly
@@ -180,7 +181,7 @@ function OnThisStreet({
         className="flex w-full justify-between gap-3 py-2 text-left text-sm hover:text-primary"
       >
         <span>{nameOf(pinName(place))}</span>
-        <span className={ROW_VALUE}>{place.count.toLocaleString('en-US')}</span>
+        <span className={ROW_VALUE}>{count(place.count)}</span>
       </button>
     </li>
   )
@@ -207,7 +208,7 @@ function OtherRow({ n }: { n: number }) {
   return (
     <div className={ROW}>
       <span>Other</span>
-      <span className={ROW_VALUE}>{n.toLocaleString('en-US')}</span>
+      <span className={ROW_VALUE}>{count(n)}</span>
     </div>
   )
 }

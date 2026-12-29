@@ -15,12 +15,13 @@ import {
 } from '@/lib/government/staff'
 import type { StaffMember } from '@/lib/types'
 import { DepartmentCards } from './department-cards'
-import { PageHeader } from './page-header'
 import { SourceNote } from '@/components/source-note'
 import { StaffDirectory } from './staff-directory'
+import { PageHeader } from '@/components/page-header'
+import { PageSection } from '@/components/page-section'
+import { LINK } from '@/components/link-class'
 
 const ALL = 'all'
-const linkClass = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
 
 export function StaffView() {
   const file = useDataFile(DATA_FILES.staff, { schema: staffSchema })
@@ -30,6 +31,8 @@ export function StaffView() {
     <div className="flex flex-col gap-8">
       <PageStatus states={[file]} />
       <PageHeader
+        eyebrow="Government"
+        eyebrowHref="/government"
         title="City Staff"
         lede={
           nobody
@@ -40,7 +43,7 @@ export function StaffView() {
       {nobody ? (
         <p>
           The staff directory isn&apos;t published yet. The city&apos;s own directory is at{' '}
-          <a href={CITY_DIRECTORY_URL} className={linkClass}>
+          <a href={CITY_DIRECTORY_URL} className={LINK}>
             lebanonnh.gov
           </a>
           .
@@ -55,14 +58,11 @@ export function StaffView() {
               {([staff]) => <Directory staff={staff} />}
             </Await>
           </section>
-          <section aria-labelledby="departments-heading" className="flex flex-col gap-4">
-            <h2 id="departments-heading" className="text-display-3">
-              Departments
-            </h2>
+          <PageSection id="departments-heading" title="Departments">
             <Await states={[file]} reserve="min-h-48">
               {([staff]) => <DepartmentCards departments={summarizeDepartments(staff)} />}
             </Await>
-          </section>
+          </PageSection>
           <SourceNote
             source={{ name: "City of Lebanon's department directories", href: CITY_DIRECTORY_URL }}
             method="The count is people listed on the city's site, not employees."

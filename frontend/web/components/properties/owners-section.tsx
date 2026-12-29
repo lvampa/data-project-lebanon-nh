@@ -8,10 +8,11 @@ import {
 } from '@project/ui/components/ui/table'
 import { Section } from '@/components/properties/section'
 import { ASSESSOR } from '@/components/properties/sources'
-import { percent } from '@/lib/elections/turnout'
 import type { OwnerRow, PropertiesSummary } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
+import { Panel } from '@/components/panel'
+import { percent, count } from '@/lib/format'
 
 const KIND: Record<OwnerRow['kind'], string> = {
   company: 'Company',
@@ -21,10 +22,10 @@ const KIND: Record<OwnerRow['kind'], string> = {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4.5 shadow-md">
+    <Panel className="p-4.5">
       <p className="text-display-3 tabular-nums">{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{label}</p>
-    </div>
+    </Panel>
   )
 }
 
@@ -58,10 +59,7 @@ function Figures({ summary }: { summary: PropertiesSummary }) {
             label="of multi-family parcels are owned by a company"
           />
         )}
-        <Stat
-          value={owners.owners_with_5_plus.toLocaleString('en-US')}
-          label="owners hold 5 or more parcels"
-        />
+        <Stat value={count(owners.owners_with_5_plus)} label="owners hold 5 or more parcels" />
       </div>
       {total > 0 && (
         <div>
@@ -92,7 +90,7 @@ function Figures({ summary }: { summary: PropertiesSummary }) {
             <TableRow key={owner.name}>
               <TableCell>{owner.name}</TableCell>
               <TableCell>{KIND[owner.kind]}</TableCell>
-              <TableCell className="text-right">{owner.parcels.toLocaleString('en-US')}</TableCell>
+              <TableCell className="text-right">{count(owner.parcels)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

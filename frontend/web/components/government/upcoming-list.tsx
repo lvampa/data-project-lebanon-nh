@@ -1,4 +1,4 @@
-import { dateOf, dayHeading, monthDay } from '@/lib/government/dates'
+import { dateOf, dayHeading, monthDay } from '@/lib/dates'
 import {
   GOVINITY_URL,
   boardNames,
@@ -9,6 +9,7 @@ import {
   type Meeting,
 } from '@/lib/government/meetings'
 import { MeetingRow } from './meeting-row'
+import { Panel } from '@/components/panel'
 
 // The next 14 days of meetings, a day at a time. With none, it says so and shows the next one.
 export function UpcomingList({
@@ -26,10 +27,11 @@ export function UpcomingList({
   return (
     <div className="flex flex-col gap-4">
       {days.map((day) => (
-        <section
+        <Panel
+          as="section"
           key={day.date}
           aria-labelledby={`day-${day.date}`}
-          className="rounded-xl border border-border bg-card px-4.5 pt-3.5 shadow-md"
+          className="px-4.5 pt-3.5"
         >
           <h3 id={`day-${day.date}`} className="border-b border-border pb-2 text-lg font-semibold">
             {dayHeading(day.date)}
@@ -43,7 +45,7 @@ export function UpcomingList({
               />
             ))}
           </ul>
-        </section>
+        </Panel>
       ))}
     </div>
   )
@@ -67,9 +69,9 @@ function NothingPosted({
       {next?.starts_at && (
         <>
           <p>Next posted meeting, {dayHeading(dateOf(next.starts_at))}:</p>
-          <ul className="m-0 list-none rounded-xl border border-border bg-card px-4.5 shadow-md">
+          <Panel as="ul" className="m-0 list-none px-4.5">
             <MeetingRow meeting={next} boardNames={boardNames(next, boards)} />
-          </ul>
+          </Panel>
         </>
       )}
       <p>

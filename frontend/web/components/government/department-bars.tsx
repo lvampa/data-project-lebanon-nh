@@ -1,5 +1,6 @@
-import { ChartCard } from '@/components/elections/chart-parts'
-import { dollars, type BarRow } from '@/lib/government/budget'
+import { ChartCard } from '@/components/charts/chart-parts'
+import { type BarRow } from '@/lib/government/budget'
+import { dollars } from '@/lib/format'
 
 // Horizontal bars, biggest first. The name sits above its bar so it reads the same on a phone.
 export function DepartmentBars({ rows, title }: { rows: BarRow[]; title: string }) {

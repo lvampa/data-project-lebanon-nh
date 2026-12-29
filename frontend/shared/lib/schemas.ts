@@ -127,7 +127,6 @@ export const placeCardSchema = z.object({
   calls: z.array(placeCallSchema),
 })
 
-export const incidentsSchema = z.array(incidentSchema)
 export const addressesSchema = z.array(addressSchema)
 export const staffSchema = z.array(staffMemberSchema)
 
@@ -391,21 +390,36 @@ export const officialsBlockSchema = z.object({
   officials: z.array(officialSchema),
 })
 
+// `checklist` is the names on the ward's checklist. March sheets call it "registered voters",
+// state sheets "names on checklist", and they are not quite the same count.
 const wardCountSchema = z.object({ checklist: z.number(), ballots: z.number() })
 
-export const electionSchema = z.object({
+const electionFields = {
   date: z.string(),
   kind: z.enum(['city', 'primary', 'general', 'presidential']),
   preliminary: z.optional(z.boolean()),
   note: z.optional(z.string()),
-  wards: z.optional(z.tuple([wardCountSchema, wardCountSchema, wardCountSchema])),
-  missing: z.optional(z.string()),
   races: z.optional(z.array(raceSchema)),
   questions: z.optional(z.array(questionSchema)),
   sources: z.optional(
     z.array(z.object({ label: z.string(), source_url: z.string(), fetched_at: z.string() })),
   ),
-})
+}
+
+// An election has ward counts or the reason it has none, never both.
+export const electionSchema = z.union([
+  z.object({
+    ...electionFields,
+    // Ward 1, 2 and 3, in that order.
+    wards: z.tuple([wardCountSchema, wardCountSchema, wardCountSchema]),
+    missing: z.optional(z.undefined()),
+  }),
+  z.object({
+    ...electionFields,
+    missing: z.string(),
+    wards: z.optional(z.undefined()),
+  }),
+])
 
 const ringSchema = z.array(z.tuple([z.number(), z.number()]))
 

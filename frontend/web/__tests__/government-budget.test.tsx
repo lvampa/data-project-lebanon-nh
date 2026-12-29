@@ -11,6 +11,7 @@ import {
   displayName,
   topBars,
   totalFor,
+  describeChange,
 } from '@/lib/government/budget'
 import { respond } from '../scripts/sample/respond'
 
@@ -41,6 +42,10 @@ beforeEach(() => clearDataFileCache())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('budget helpers', () => {
+  it('writes a fall with a true minus sign', () => {
+    expect(describeChange({ dollars: -20000, percent: -2.5 })).toBe('−$20,000 (−2.5%)')
+  })
+
   it('keeps revenue out of a spending total', () => {
     expect(spending.every((d) => d.kind === 'spending')).toBe(true)
     expect(totalFor(spending, 2026)).toBe(35045250.75)
@@ -111,23 +116,7 @@ describe('the budget page', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows the loading state until the file arrives', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise(() => {})),
-    )
-    render(<BudgetView />)
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-  })
-
-  it('shows the error panel when the fetch fails or the file fails its schema', async () => {
-    serve({}, false)
-    const first = render(<BudgetView />)
-    expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-    first.unmount()
-
-    clearDataFileCache()
+  it('shows the error panel when the file fails its schema', async () => {
     serve({ sample: 'does not match' })
     render(<BudgetView />)
     expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)

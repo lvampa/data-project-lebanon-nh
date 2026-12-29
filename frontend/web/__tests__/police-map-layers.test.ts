@@ -1,6 +1,6 @@
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { describe, expect, it } from 'vitest'
-import { NO_PIN, pinLayers, streetLayer } from '@/lib/police-map/layers'
+import { pinLayers, streetLayer } from '@/lib/police-map/layers'
 import { CLUSTER_MAX_ZOOM, CLUSTER_PROPERTIES, CLUSTER_RADIUS } from '@/lib/police-map/map-style'
 
 // The map refuses a layer the style spec rejects, and then nothing on it works. So every
@@ -41,14 +41,5 @@ describe('the police map layers', () => {
 
   it('all the layers together pass', () => {
     expect(errorsOf([streetLayer('openmaptiles'), ...pinLayers('pins')])).toEqual([])
-  })
-
-  it('starts with no pin selected', () => {
-    const selected = pinLayers('pins').find((layer) => layer.id === 'selected')
-    expect(selected && 'filter' in selected ? selected.filter : null).toEqual([
-      '==',
-      ['get', 'id'],
-      NO_PIN,
-    ])
   })
 })

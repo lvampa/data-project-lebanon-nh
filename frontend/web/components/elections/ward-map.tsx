@@ -6,8 +6,9 @@ import { MapControls } from '@project/ui/components/map/MapControls'
 import { MapErrorState } from '@project/ui/components/map/MapErrorState'
 import { MapLoadingState } from '@project/ui/components/map/MapLoadingState'
 import { LEBANON_CENTER, LEBANON_ZOOM } from '@project/ui/lib/constants'
-import { RAMP, centroid, percent, shading } from '@/lib/elections/turnout'
+import { RAMP, centroid, shading } from '@/lib/elections/turnout'
 import type { CountedElection, ElectionsFile, WardId } from '@/lib/elections/types'
+import { percent } from '@/lib/format'
 
 interface Props {
   wards: ElectionsFile['wards']

@@ -3,7 +3,7 @@ import { CATEGORY_KEYS, UNTIMED, type Activity } from './activity'
 import { isNight } from './filters'
 
 // Fewer timed entries than this make a typical time too shaky to show.
-export const MIN_TIMED = 10
+const MIN_TIMED = 10
 
 // The addresses with the counts of the kept entries, in the shape the map already reads:
 // a place's count leaves out road traffic, a road's keeps it, and traffic is counted apart.

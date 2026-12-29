@@ -161,3 +161,35 @@ describe('useDataFile with two schemas for one file', () => {
     expect(await screen.findByText('loose ok, strict failed')).toBeInTheDocument()
   })
 })
+
+describe('fetchDataFile', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  // The data URL is read when the module loads, so each case loads it again.
+  async function requested(filename: string): Promise<string> {
+    const fetchMock = vi.fn().mockResolvedValue(ok(null))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.resetModules()
+    const { fetchDataFile } = await import('@/lib/data')
+    await fetchDataFile(filename)
+    return fetchMock.mock.calls[0][0]
+  }
+
+  it('treats an empty NEXT_PUBLIC_DATA_URL as unset', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DATA_URL', '')
+    expect(await requested('stats.json')).toBe('/data/stats.json')
+  })
+
+  it('uses NEXT_PUBLIC_DATA_URL and drops a trailing slash', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DATA_URL', 'https://data.example.test/releases/')
+    expect(await requested('stats.json')).toBe('https://data.example.test/releases/stats.json')
+  })
+
+  it('escapes the id of a place card file', async () => {
+    const { placeFile } = await import('@/lib/data')
+    expect(placeFile('a b')).toBe('places/a%20b.json')
+  })
+})

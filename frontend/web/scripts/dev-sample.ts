@@ -105,7 +105,6 @@ server.listen(PORT, DIR ? 'localhost' : undefined, () => {
     env: {
       ...process.env,
       NEXT_PUBLIC_DATA_URL: `http://localhost:${PORT}`,
-      NEXT_PUBLIC_SAMPLE_MODE: DIR ? '0' : '1',
     },
   })
   next.on('exit', (code) => {

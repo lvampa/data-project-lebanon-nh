@@ -16,9 +16,11 @@ import { Figure } from '@/components/data-status'
 import { SampleBadge } from '@/components/sample-badge'
 import { raceAnchorFor } from '@/lib/elections/questions'
 import { howTheyGotTheSeat, longMonthYear, monthsLeft, wardOf } from '@/lib/elections/officials'
-import { longDate } from '@/lib/elections/turnout'
 import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import type { Election, Official, OfficialsBlock } from '@/lib/elections/types'
+import { PageHeader } from '@/components/page-header'
+import { LINK } from '@/components/link-class'
+import { longDate } from '@/lib/format'
 
 const WARDS = [
   { id: 'all', label: 'All wards' },
@@ -36,7 +38,6 @@ function groupBodies(bodies: string[]) {
     { title: 'School District', bodies: bodies.filter((b) => SCHOOL_DISTRICT.has(b)) },
   ].filter((group) => group.bodies.length > 0)
 }
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
 
 // What one seat's row and card both show.
 function seatDetails(official: Official, elections: Election[], ward: string, today: Date) {
@@ -157,21 +158,21 @@ function SeatTable({
 // `block` is null while the file is on its way, and when there is no date to give.
 function OfficialsHeader({ block, undated }: { block: OfficialsBlock | null; undated: boolean }) {
   return (
-    <header>
-      <p className="eyebrow">Government</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-        <h1 className="text-display-2">Who Represents Lebanon</h1>
-        {block?.stub && <SampleBadge />}
-      </div>
-      {!undated && (
-        <p className="mt-2 max-w-prose text-muted-foreground">
-          {block?.stub && 'Every name and date on this page is made up to show the layout. '}
-          Who holds each elected seat, as of{' '}
-          <Figure value={block && longDate(block.as_of)} className="min-w-36" />. Resignations and
-          appointments since then are not shown.
-        </p>
-      )}
-    </header>
+    <PageHeader
+      eyebrow="Government"
+      title="Who Represents Lebanon"
+      badge={block?.stub && <SampleBadge />}
+      lede={
+        !undated && (
+          <>
+            {block?.stub && 'Every name and date on this page is made up to show the layout. '}
+            Who holds each elected seat, as of{' '}
+            <Figure value={block && longDate(block.as_of)} className="min-w-36" />. Resignations and
+            appointments since then are not shown.
+          </>
+        )
+      }
+    />
   )
 }
 

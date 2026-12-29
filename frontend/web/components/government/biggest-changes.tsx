@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { ChartCard } from '@/components/elections/chart-parts'
+import { ChartCard } from '@/components/charts/chart-parts'
 import { describeChange, type Mover } from '@/lib/government/budget'
 
 // The departments whose budget moved most in dollars. Each row has an arrow and a sign, so the

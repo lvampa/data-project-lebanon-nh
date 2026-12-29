@@ -22,8 +22,9 @@ import { BiggestChanges } from './biggest-changes'
 import { BudgetHero } from './budget-hero'
 import { BudgetTable } from './budget-table'
 import { DepartmentBars } from './department-bars'
-import { PageHeader } from './page-header'
 import { SourceNote } from '@/components/source-note'
+import { PageHeader } from '@/components/page-header'
+import { PageSection } from '@/components/page-section'
 
 const KINDS = [
   { id: 'spending', label: 'Spending' },
@@ -47,6 +48,8 @@ export function BudgetView() {
     <div className="flex flex-col gap-8">
       <PageStatus states={[file]} />
       <PageHeader
+        eyebrow="Government"
+        eyebrowHref="/government"
         title="City Budget"
         lede="The city's budget by department, from its budget books."
       />
@@ -60,16 +63,13 @@ export function BudgetView() {
             )}
           </Await>
           {!(view.status === 'ready' && view.data.latest === undefined) && (
-            <section aria-labelledby="table-heading" className="flex flex-col gap-4">
-              <h2 id="table-heading" className="text-display-3">
-                By Department
-              </h2>
+            <PageSection id="table-heading" title="By Department">
               <Await states={[view]} reserve="min-h-96">
                 {([picked]) => (
                   <BudgetTable departments={picked.departments} years={picked.budgets.years} />
                 )}
               </Await>
-            </section>
+            </PageSection>
           )}
           {view.status === 'ready' && <Sources picked={view.data} />}
         </>

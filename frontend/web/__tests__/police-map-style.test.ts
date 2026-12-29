@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CALLS_CAP,
-  boundsOf,
-  isTrafficOnly,
-  pinCalls,
-  pinName,
-  pinsGeoJson,
-} from '@/lib/police-map/map-style'
+import { boundsOf, isTrafficOnly, pinCalls, pinName, pinsGeoJson } from '@/lib/police-map/map-style'
 import type { Address } from '@/lib/types'
 
 const FORD: Address = {
@@ -70,12 +63,6 @@ describe('pinsGeoJson', () => {
 describe('pinName', () => {
   it('falls back to the raw address when there is no normalized one', () => {
     expect(pinName({ ...FORD, normalized_address: null })).toBe('LEBANON FORD')
-  })
-})
-
-describe('CALLS_CAP', () => {
-  it('is 3000, so the busiest place does not hide the rest', () => {
-    expect(CALLS_CAP).toBe(3000)
   })
 })
 

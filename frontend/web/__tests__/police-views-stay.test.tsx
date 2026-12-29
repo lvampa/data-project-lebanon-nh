@@ -62,14 +62,6 @@ describe('StayChart', () => {
     )
   })
 
-  it('explains time on scene in the footnote', () => {
-    render(<StayChart rows={[row('Welfare check', 24)]} calls={CALLS} />)
-
-    expect(screen.getByText(/From when officers arrive to when they leave/)).toHaveTextContent(
-      "Paperwork isn't counted, and neither are paid details",
-    )
-  })
-
   it('asks for more timed calls when there are too few', () => {
     render(<StayChart rows={[]} calls={[]} />)
 

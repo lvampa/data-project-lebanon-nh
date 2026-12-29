@@ -1,16 +1,16 @@
 'use client'
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { TipBox } from '@/components/elections/chart-parts'
+import { TipBox } from '@/components/charts/chart-parts'
 import {
   growthSince,
   niceStep,
   sharpChanges,
-  signed,
   yearTicks,
   type Jump,
   type Population,
 } from '@/lib/population/population'
+import { signed } from '@/lib/format'
 
 export const COLORS: Record<string, string> = {
   Lebanon: 'var(--chart-1)',

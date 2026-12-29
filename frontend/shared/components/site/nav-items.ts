@@ -10,12 +10,10 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Population', href: '/population' },
 ]
 
-// The footer goes one level below the header. The topics, with the police incidents under
-// public safety. Properties and Government come back when their pages are done.
+// The footer's topics. Properties and Government come back when their pages are done.
 export const EXPLORE_ITEMS: NavItem[] = [
   { label: 'Elections', href: '/elections' },
   { label: 'Public Safety', href: '/public-safety' },
-  { label: 'Police Incidents', href: '/incidents' },
   { label: 'Population', href: '/population' },
 ]
 

@@ -9,16 +9,16 @@ import {
   PhoneLegend,
   TipBox,
   type DotProps,
-} from '@/components/elections/chart-parts'
+} from '@/components/charts/chart-parts'
 import {
   KIND_COLOR,
   KIND_LABEL,
   cityTotals,
   electionId,
   electionName,
-  percent,
 } from '@/lib/elections/turnout'
 import type { CountedElection, ElectionKind } from '@/lib/elections/types'
+import { percent } from '@/lib/format'
 
 interface Props {
   elections: CountedElection[]

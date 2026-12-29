@@ -8,10 +8,10 @@ import { SampleBadge } from '@/components/sample-badge'
 import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import { findQuestion, questionTitle } from '@/lib/elections/questions'
 import { neededToPass, summarizeQuestion } from '@/lib/elections/results'
-import { count, longDate, percent } from '@/lib/elections/turnout'
 import type { ElectionsFile, Question } from '@/lib/elections/types'
+import { LINK } from '@/components/link-class'
+import { count, percent, longDate } from '@/lib/format'
 
-const LINK = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
 const WARDS = ['Ward 1', 'Ward 2', 'Ward 3']
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
@@ -134,7 +134,7 @@ export function QuestionView({ id, data }: { id: string | null; data: ElectionsF
       {q.cost && (
         <Block title="What It Costs">
           <p>
-            ${q.cost.amount.toLocaleString('en-US')}. Funding: {q.cost.funding}.
+            ${count(q.cost.amount)}. Funding: {q.cost.funding}.
             {q.cost.from_taxes ? ' Paid from taxes.' : ''}
           </p>
         </Block>

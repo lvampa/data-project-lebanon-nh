@@ -3,13 +3,13 @@ import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
-import { ChartCard, TipBox } from '@/components/elections/chart-parts'
+import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { Section } from '@/components/properties/section'
 import { ASSESSOR } from '@/components/properties/sources'
-import { money } from '@/lib/properties/format'
 import type { PropertiesSummary, SaleFilter } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
+import { dollars } from '@/lib/format'
 
 const FILTERS: { id: SaleFilter; label: string }[] = [
   { id: 'single_family', label: 'Single-family' },
@@ -66,7 +66,7 @@ function MedianChart({ years }: { years: PropertiesSummary['sales'][SaleFilter] 
                 <TipBox
                   title={String(payload[0].payload.year)}
                   lines={[
-                    `Median ${money(Number(payload[0].value))}`,
+                    `Median ${dollars(Number(payload[0].value))}`,
                     `${payload[0].payload.count} sales`,
                   ]}
                 />

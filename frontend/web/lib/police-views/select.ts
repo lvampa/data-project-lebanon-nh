@@ -5,7 +5,7 @@ import { KINDS, inTimeOfDay, rangeDays, type Filters } from './filters'
 // What a view counts. `all` is every entry, for the map, busy times and officers.
 // `place` is a place's total, for Places and the place's card, which the export marks on each
 // entry.
-export type Lens = 'all' | 'place'
+type Lens = 'all' | 'place'
 
 // The last day the log covers, which the date ranges count back from.
 export function lastDayOf(activity: Activity): number {

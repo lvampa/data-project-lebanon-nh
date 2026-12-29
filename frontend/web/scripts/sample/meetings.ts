@@ -1,7 +1,8 @@
+import { addDays } from '../../lib/dates'
+
 // meetings.json for the sample mode, in the shape tools/report-gen/src/meetings.rs writes. The
 // dates are built from today, so "the next 14 days" is never empty in dev. `quiet` pushes every
 // upcoming meeting past that window, to show the empty state.
-const DAY_MS = 24 * 60 * 60 * 1000
 const PORTAL = 'https://public.govinity.com/portal/lebanonnh/meetings'
 
 type Has = 'agenda' | 'minutes' | 'recording' | 'transcript'
@@ -32,7 +33,7 @@ export interface MeetingsFile {
 
 // The offset is left off, as the export leaves it: the time is Lebanon local time.
 function localStamp(now: Date, daysFromNow: number, time: string): string {
-  const day = new Date(now.getTime() + daysFromNow * DAY_MS).toISOString().slice(0, 10)
+  const day = addDays(now.toISOString().slice(0, 10), daysFromNow)
   return `${day}T${time}`
 }
 
@@ -126,7 +127,7 @@ export function buildMeetings(
       .sort()
     return held.at(-1) ?? null
   }
-  const conservationYear = String(new Date(now.getTime() - 200 * DAY_MS).getUTCFullYear())
+  const conservationYear = addDays(now.toISOString().slice(0, 10), -200).slice(0, 4)
 
   const boards: BoardSummary[] = [
     {

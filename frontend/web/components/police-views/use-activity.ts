@@ -16,7 +16,7 @@ function decodeOrFail(data: ActivityFile | null, addresses: Address[]): Decoded 
   }
 }
 
-export type ActivityState =
+type ActivityState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; retry: () => void }

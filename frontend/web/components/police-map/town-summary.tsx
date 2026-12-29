@@ -1,7 +1,7 @@
 'use client'
 import { HowWeCount } from '@/components/police-map/how-we-count'
 import { TypeLabel } from '@/components/police-map/labels'
-import { nameOf, sinceLabel, windowLabel } from '@/lib/police-map/format'
+import { nameOf, windowLabel } from '@/lib/police-map/format'
 import { pinName } from '@/lib/police-map/map-style'
 import {
   busiestDay,
@@ -11,6 +11,7 @@ import {
   mappedTotal,
 } from '@/lib/police-map/summary'
 import type { Address, StatsData } from '@/lib/types'
+import { count, longDate } from '@/lib/format'
 
 interface Props {
   addresses: Address[]
@@ -48,15 +49,15 @@ export function TownSummary({
       <h2 className="text-display-3 mb-0.5 mt-1.5">The City at a Glance</h2>
       <div className="mt-4 flex items-baseline gap-2.5">
         <b className="text-display-2 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
-          {onMap.toLocaleString('en-US')}
+          {count(onMap)}
         </b>
         <span className="text-muted-foreground">
-          {noun} on the map since {sinceLabel(stats.since)}
+          {noun} on the map since {longDate(stats.since)}
         </span>
       </div>
       {unmapped > 0 && (
         <div className="mt-1 text-sm text-muted-foreground">
-          Another {unmapped.toLocaleString('en-US')} have no mapped location yet.
+          Another {count(unmapped)} have no mapped location yet.
         </div>
       )}
       {day && hour && (
@@ -81,9 +82,7 @@ export function TownSummary({
                 <span>
                   <TypeLabel type={row.incident_type} />
                 </span>
-                <span className="font-mono text-sm text-muted-foreground">
-                  {row.count.toLocaleString('en-US')}
-                </span>
+                <span className="font-mono text-sm text-muted-foreground">{count(row.count)}</span>
               </li>
             ))}
           </ol>
@@ -119,9 +118,7 @@ function BusiestList({
             className="flex w-full justify-between gap-3 py-2 text-left text-sm hover:text-primary"
           >
             <span>{nameOf(pinName(address))}</span>
-            <span className="font-mono text-sm text-muted-foreground">
-              {total.toLocaleString('en-US')}
-            </span>
+            <span className="font-mono text-sm text-muted-foreground">{count(total)}</span>
           </button>
         </li>
       ))}

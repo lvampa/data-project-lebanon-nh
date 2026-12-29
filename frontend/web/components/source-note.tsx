@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-
-const linkClass = 'font-medium text-primary underline underline-offset-4 hover:no-underline'
+import { LINK } from '@/components/link-class'
 
 type Source = { name: string; href: string }
 
@@ -13,7 +12,7 @@ export function SourceNote({ source, method }: { source: Source | Source[]; meth
       {sources.map((item, i) => (
         <span key={`${item.name} ${item.href}`}>
           {i > 0 && ', '}
-          <a href={item.href} className={linkClass}>
+          <a href={item.href} className={LINK}>
             {item.name}
           </a>
         </span>

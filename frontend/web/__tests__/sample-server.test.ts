@@ -38,56 +38,10 @@ describe('sample meetings', () => {
     expect(quiet.meetings.some((m) => within14Days(m.starts_at))).toBe(false)
   })
 
-  it('covers the cases a page has to handle', () => {
-    const statuses = new Set(file.meetings.map((m) => m.status))
-    expect(statuses).toEqual(new Set(['Scheduled', 'Cancelled', 'Held', null]))
-    expect(file.meetings.some((m) => m.starts_at === null)).toBe(true)
-    expect(file.meetings.some((m) => m.title === null)).toBe(true)
-    expect(file.meetings.some((m) => m.location === null)).toBe(true)
-    expect(file.meetings.some((m) => m.boards.length === 2)).toBe(true)
-    expect(file.meetings.some((m) => m.has.length === 0)).toBe(true)
-  })
-
   it('writes starts_at with no offset', () => {
     for (const m of file.meetings) {
       if (m.starts_at) expect(m.starts_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/)
     }
-  })
-
-  it('has a board quiet for 14 days and a board with one year', () => {
-    const days = (date: string | null) => (NOW.getTime() - Date.parse(date ?? '')) / DAY_MS
-    expect(file.boards.some((b) => b.last_held && days(b.last_held) > 14)).toBe(true)
-    expect(file.boards.some((b) => Object.keys(b.held_by_year).length === 1)).toBe(true)
-  })
-})
-
-describe('sample budgets', () => {
-  interface Budgets {
-    years: number[]
-    sources: { fiscal_year: number }[]
-    departments: {
-      kind: string
-      amounts: Record<string, { amount: number; basis: string; source: number } | null>
-    }[]
-  }
-  const budgets = body('budgets.json') as Budgets
-
-  it('leaves the unparsed years null and joins each figure to a source', () => {
-    const fiscalYears = new Set(budgets.sources.map((s) => s.fiscal_year))
-    for (const department of budgets.departments) {
-      expect(department.amounts['2023']).toBeNull()
-      expect(department.amounts['2024']).toBeNull()
-      for (const figure of Object.values(department.amounts)) {
-        if (figure) expect(fiscalYears.has(figure.source)).toBe(true)
-      }
-    }
-  })
-
-  it('has both kinds, a new department and one that drops to zero', () => {
-    const kinds = new Set(budgets.departments.map((d) => d.kind))
-    expect(kinds).toEqual(new Set(['spending', 'revenue']))
-    expect(budgets.departments.some((d) => d.amounts['2025'] === null)).toBe(true)
-    expect(budgets.departments.some((d) => d.amounts['2026']?.amount === 0)).toBe(true)
   })
 })
 

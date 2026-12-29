@@ -3,6 +3,7 @@ import { plainType } from '@/lib/police-map/labels'
 import { CATEGORY_KEYS, UNTIMED, type Activity } from './activity'
 import { lastDayOf } from './select'
 import { weekCount } from './counts'
+import { addDays } from '@/lib/dates'
 
 export type WeekFlag = 'thin' | 'partial' | null
 
@@ -52,7 +53,7 @@ function bestStart(grid: number[][], days: number[], better: (a: number, b: numb
   return best
 }
 
-export interface BusyStretch {
+interface BusyStretch {
   weekdays: boolean
   start: number
   quietStart: number
@@ -88,7 +89,7 @@ export function clock(hour: number): string {
   return h < 12 ? `${h}am` : `${h - 12}pm`
 }
 
-export interface TypicalWeek {
+interface TypicalWeek {
   // Rounded to the nearest ten from 100 up, so it reads as "about".
   perWeek: number
   steady: boolean
@@ -130,13 +131,12 @@ export function typicalWeek(
   const mean = full.reduce((a, b) => a + b, 0) / full.length
   const spread = Math.sqrt(full.reduce((a, v) => a + (v - mean) ** 2, 0) / full.length) / mean
 
-  const start = new Date(`${since}T00:00:00Z`).getTime()
   const byMonth = new Array(12).fill(0)
   const weeksIn = new Array(12).fill(0)
   totals.forEach((total, week) => {
     if (flags[week]) return
     // A week belongs to the month of its middle day.
-    const month = new Date(start + ((firstWeek + week) * 7 + 3) * 86_400_000).getUTCMonth()
+    const month = Number(addDays(since, (firstWeek + week) * 7 + 3).slice(5, 7)) - 1
     byMonth[month] += total
     weeksIn[month]++
   })
@@ -214,7 +214,7 @@ export function stayRows(activity: Activity, kept: Uint8Array): StayRow[] {
 // Labels closer than this many pixels would overlap.
 const LABEL_GAP = 15
 
-export interface Label {
+interface Label {
   key: string
   label: string
   color: string
@@ -266,7 +266,7 @@ export function heatStep(value: number, max: number, steps: number): number {
   return Math.min(steps, Math.floor(value / (max / steps)) + 1)
 }
 
-export interface HeatKeyRow {
+interface HeatKeyRow {
   step: number
   low: number
   high: number

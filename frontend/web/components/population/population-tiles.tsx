@@ -1,7 +1,7 @@
-import { count } from '@/lib/elections/turnout'
 import { GROWTH_FROM, changeFor, popFor, type Population } from '@/lib/population/population'
 import { CENSUS_ESTIMATES } from '@/lib/population/source'
 import { PopulationTile } from './population-tile'
+import { count } from '@/lib/format'
 
 // The color of a sign. Only the sign is colored, and it is real text, so the direction never
 // rests on color.

@@ -7,16 +7,17 @@ import { COLORS, GrowthChart } from '@/components/population/growth-chart'
 import { PopulationTiles } from '@/components/population/population-tiles'
 import type { Population } from '@/lib/population/population'
 import { CENSUS_ESTIMATES } from '@/lib/population/source'
+import { PageHeader } from '@/components/page-header'
+import { PageSection } from '@/components/page-section'
+import { Panel } from '@/components/panel'
 
 function PopulationHeader() {
   return (
-    <header>
-      <p className="eyebrow">Population</p>
-      <h1 className="mt-1.5 text-display-2">Lebanon&apos;s Population</h1>
-      <p className="mt-2 max-w-prose text-muted-foreground">
-        Census Bureau estimates for each year since 2010.
-      </p>
-    </header>
+    <PageHeader
+      eyebrow="Population"
+      title="Lebanon's Population"
+      lede="Census Bureau estimates for each year since 2010."
+    />
   )
 }
 
@@ -43,11 +44,8 @@ export function PopulationView({ population }: { population: Population }) {
     <PopulationFrame>
       <PopulationTiles population={population} />
 
-      <section aria-labelledby="since-heading" className="flex flex-col gap-4">
-        <h2 id="since-heading" className="text-display-3">
-          Population Change by Year
-        </h2>
-        <div className="flex flex-col gap-6 rounded-xl border border-border bg-card p-4.5 shadow-md">
+      <PageSection id="since-heading" title="Population Change by Year">
+        <Panel className="flex flex-col gap-6 p-4.5">
           <div className="flex flex-col gap-6">
             <CountChart population={population} since={since} />
             <GrowthChart population={population} since={since} />
@@ -87,7 +85,7 @@ export function PopulationView({ population }: { population: Population }) {
               ))}
             </div>
           </div>
-        </div>
+        </Panel>
 
         <AboutTheseNumbers source={CENSUS_ESTIMATES} aboutHref="/about#population">
           <p className="mt-2">
@@ -96,7 +94,7 @@ export function PopulationView({ population }: { population: Population }) {
             one series, so growth can be measured from any year.
           </p>
         </AboutTheseNumbers>
-      </section>
+      </PageSection>
     </PopulationFrame>
   )
 }

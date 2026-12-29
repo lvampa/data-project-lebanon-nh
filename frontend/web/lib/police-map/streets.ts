@@ -1,4 +1,5 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
+import { streetOf } from '@/lib/police-map/format'
 
 // Road names in the map tiles are spelled out: "N Main St" here is "North Main Street" there.
 export const SUFFIX: Record<string, string> = {
@@ -22,7 +23,7 @@ export const DIRECTION: Record<string, string> = { N: 'North', S: 'South', E: 'E
 // Lebanon's, so the west edge follows the city boundary down the Connecticut River, traced
 // from OpenStreetMap. The other edges are a plain box, so a road is not cut off where it
 // leaves town.
-export const CITY_AREA = {
+const CITY_AREA = {
   type: 'Polygon' as const,
   coordinates: [
     [
@@ -63,7 +64,7 @@ export const CITY_AREA = {
 // The street or streets of a pin, as the tiles spell them. A place has its street after the
 // name, a road is its own street, and an intersection lights both of its streets.
 export function osmStreetNames(name: string): string[] {
-  const street = (name.includes(', ') ? name.split(', ').slice(1).join(', ') : name)
+  const street = (streetOf(name) ?? name)
     .replace(/\s*\(.*?\)\s*/g, '')
     .replace(/^\d+[A-Z]?(-\d+)?\s+/, '')
     .trim()

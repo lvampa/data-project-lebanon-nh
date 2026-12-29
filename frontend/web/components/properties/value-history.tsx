@@ -9,8 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { TipBox } from '@/components/elections/chart-parts'
-import { money } from '@/lib/properties/format'
+import { TipBox } from '@/components/charts/chart-parts'
+import { dollars } from '@/lib/format'
 
 const config: ChartConfig = { total: { label: 'Assessed value', color: 'var(--chart-1)' } }
 
@@ -45,7 +45,7 @@ export function ValueHistory({ history }: { history: { year: number; total: numb
             <Tooltip
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
-                  <TipBox title={String(label)} lines={[money(Number(payload[0].value))]} />
+                  <TipBox title={String(label)} lines={[dollars(Number(payload[0].value))]} />
                 ) : null
               }
             />
@@ -71,7 +71,7 @@ export function ValueHistory({ history }: { history: { year: number; total: numb
           {[...byYear].reverse().map((row) => (
             <TableRow key={row.year}>
               <TableCell>{row.year}</TableCell>
-              <TableCell className="text-right">{money(row.total)}</TableCell>
+              <TableCell className="text-right">{dollars(row.total)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

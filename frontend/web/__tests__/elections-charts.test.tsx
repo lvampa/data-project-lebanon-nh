@@ -99,15 +99,3 @@ describe('the charts beside the picker', () => {
     expect(container.querySelectorAll('circle[data-election]')).toHaveLength(points)
   })
 })
-
-describe('the elections page', () => {
-  it('keeps registered voters beside residents, and leaves growth to the population page', () => {
-    render(<ElectionsView file={ready(data)} />)
-
-    expect(
-      screen.getByRole('heading', { name: 'Registered Voters vs. Residents' }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('slider', { hidden: true })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /^Growth since/ })).not.toBeInTheDocument()
-  })
-})

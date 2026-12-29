@@ -1,4 +1,5 @@
 import type { CountedElection, Election, ElectionKind } from './types'
+import { longDate } from '@/lib/format'
 
 export const KIND_LABEL: Record<ElectionKind, string> = {
   city: 'City (March)',
@@ -29,15 +30,7 @@ export const electionId = (election: Election): string => `${election.date}-${el
 
 export const yearOf = (election: Election): string => election.date.slice(0, 4)
 
-export function longDate(date: string): string {
-  return new Date(date + 'T12:00:00').toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
-export function shortDate(date: string): string {
+function shortDate(date: string): string {
   return new Date(date + 'T12:00:00').toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -55,9 +48,6 @@ export const currentLabel = (election: Election): string => {
   const kind = KIND_LABEL[election.kind].replace(' (March)', '')
   return `${kind} · ${shortDate(election.date)}, ${yearOf(election)}`
 }
-
-export const percent = (share: number): string => (share * 100).toFixed(1) + '%'
-export const count = (n: number): string => n.toLocaleString('en-US')
 
 // Turnout is ballots cast over names on the checklist.
 export function wardRates(election: CountedElection): number[] {

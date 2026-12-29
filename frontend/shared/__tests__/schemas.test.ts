@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   addressesSchema,
-  incidentsSchema,
+  electionSchema,
   placeCardSchema,
   staffSchema,
   statsSchema,
@@ -12,18 +12,6 @@ function firstIssuePath(result: {
   error?: { issues: { path: PropertyKey[] }[] }
 }) {
   return result.error?.issues[0]?.path
-}
-
-const incident = {
-  case_number: '26-00001',
-  reported_at: '2026-01-01T00:00:00',
-  call_source: null,
-  incident_type: 'THEFT',
-  disposition: null,
-  location: '1 Main St',
-  officer: null,
-  reference_number: null,
-  source_url: 'https://example.com/log.pdf',
 }
 
 const address = {
@@ -90,21 +78,6 @@ const placeCard = {
   calls: [call],
 }
 
-describe('incidentsSchema', () => {
-  it('accepts a row from the exporter', () => {
-    expect(incidentsSchema.parse([incident])).toEqual([incident])
-  })
-
-  it('rejects a row without a source_url', () => {
-    const result = incidentsSchema.safeParse([incident, { ...incident, source_url: null }])
-    expect(firstIssuePath(result)).toEqual([1, 'source_url'])
-  })
-
-  it('rejects a file that is not a list', () => {
-    expect(incidentsSchema.safeParse({ rows: [] }).success).toBe(false)
-  })
-})
-
 describe('addressesSchema', () => {
   it('accepts a row from the exporter', () => {
     expect(addressesSchema.parse([address])).toEqual([address])
@@ -153,5 +126,20 @@ describe('placeCardSchema', () => {
       calls: [{ ...call, case_number: null }],
     })
     expect(firstIssuePath(result)).toEqual(['calls', 0, 'case_number'])
+  })
+})
+
+describe('electionSchema', () => {
+  const ward = { checklist: 3000, ballots: 300 }
+  const election = { date: '2026-03-10', kind: 'city' }
+
+  it('takes ward counts or the reason there are none, never both or neither', () => {
+    const wards = [ward, ward, ward]
+    const missing = 'No ward counts.'
+
+    expect(electionSchema.safeParse({ ...election, wards }).success).toBe(true)
+    expect(electionSchema.safeParse({ ...election, missing }).success).toBe(true)
+    expect(electionSchema.safeParse({ ...election, wards, missing }).success).toBe(false)
+    expect(electionSchema.safeParse(election).success).toBe(false)
   })
 })

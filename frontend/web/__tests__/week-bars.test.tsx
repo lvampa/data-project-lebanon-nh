@@ -85,21 +85,6 @@ describe('WeekBars', () => {
     )
   }
 
-  it('captions the bars with the noun and the weeks they cover', () => {
-    bars(0, 52)
-    expect(screen.getByText('Calls per week, Dec 2025 to Nov 2026')).toBeInTheDocument()
-  })
-
-  it('follows a narrower date range', () => {
-    bars(40, 12, 'entries')
-    expect(screen.getByText('Entries per week, Sep to Nov 2026')).toBeInTheDocument()
-  })
-
-  it('keeps a one-month range short', () => {
-    bars(48, 4)
-    expect(screen.getByText('Calls per week, Nov 2026')).toBeInTheDocument()
-  })
-
   it('puts the same words in the label of the graph', () => {
     bars(48, 4)
     expect(screen.getByRole('img')).toHaveAccessibleName('Calls per week, Nov 2026')

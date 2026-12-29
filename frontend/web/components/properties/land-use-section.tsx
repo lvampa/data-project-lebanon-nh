@@ -1,9 +1,9 @@
 import { Section } from '@/components/properties/section'
 import { ASSESSOR } from '@/components/properties/sources'
-import { percent } from '@/lib/elections/turnout'
 import type { PropertiesSummary } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
+import { percent } from '@/lib/format'
 
 const SERIES = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5']
 

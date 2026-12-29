@@ -112,6 +112,27 @@ def test_a_file_without_one_of_its_series_is_an_error():
         parse_xlsx(without_vermont, STATES, SCRAPED_AT)
 
 
+def test_the_areas_code_under_another_name_is_an_error():
+    renamed = workbook(
+        ["CBSA", "Name", "Year", "HPI"],
+        ["30150", "Lewiston, ID-WA", "2025", "340"],
+    )
+
+    with pytest.raises(RuntimeError, match="no Lebanon area series"):
+        parse_xlsx(renamed, AREAS, SCRAPED_AT)
+
+
+def test_a_year_listed_twice_in_a_series_is_an_error():
+    with_divisions = workbook(
+        ["Year", "HPI"],
+        ["2025", "210"],
+        ["2025", "190"],
+    )
+
+    with pytest.raises(RuntimeError, match="hpi_at_national.xlsx repeats a year"):
+        parse_xlsx(with_divisions, NATIONAL, SCRAPED_AT)
+
+
 def test_a_run_replaces_the_stored_series(db_session):
     assert run(server(FILES)) == 2 + 3 + 1
     revised = workbook(["Year", "HPI"], ["2025", "215"], released="April 1, 2027")

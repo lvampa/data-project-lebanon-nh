@@ -150,7 +150,7 @@ pub fn build(data: &PropertyData) -> Result<Summary> {
     let Some(median_home) = median_home(&parcels, &data.values, assessment_year) else {
         bail!("no single-family parcel is assessed in {assessment_year}");
     };
-    let Some(sales_through) = data.sales.iter().map(|s| s.sale_date).max() else {
+    let Some(sales_through) = sales_through(&data.sales, read_on) else {
         bail!("no recorded sales");
     };
     let sales = one_parcel_sales(&data.sales);
@@ -170,6 +170,15 @@ pub fn build(data: &PropertyData) -> Result<Summary> {
         price_index: price_series(&data.price_index),
         sales_through,
     })
+}
+
+/// The latest sale date. One after the day the records were read is a typing mistake.
+fn sales_through(sales: &[SaleRow], read_on: NaiveDate) -> Option<NaiveDate> {
+    sales
+        .iter()
+        .map(|s| s.sale_date)
+        .filter(|date| *date <= read_on)
+        .max()
 }
 
 /// The sales that are not part of a deed shared with another parcel. One deed that sells
@@ -650,6 +659,19 @@ mod tests {
                 index: 110.0
             }
         );
+    }
+
+    #[test]
+    fn a_sale_dated_after_the_records_were_read_does_not_say_how_far_sales_go() {
+        let read_on = day(2026, 11, 23);
+        let sales = [
+            sale("1", day(2026, 11, 2), 400_000),
+            sale("2", read_on, 1),
+            sale("3", day(2062, 3, 1), 500_000),
+        ];
+
+        assert_eq!(sales_through(&sales, read_on), Some(read_on));
+        assert_eq!(sales_through(&sales[2..], read_on), None);
     }
 
     #[test]

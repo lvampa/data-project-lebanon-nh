@@ -159,6 +159,8 @@ The vision line this serves: "Every figure names its source, links to it and say
 
 - **The index, not other medians**, since it is public domain, covers every start year from 2000, and measures the area, the states and the country the same way.
   Census home values are owner estimates that start too late, and Zillow and Redfin limit reuse.
+- **Rollout:** run `uv run python -m scripts.scrape.fhfa_hpi` once after migrating, before the next publish.
+  `check-export` fails on an empty table, and the DAG runs only on the 10th.
 - **A fetch replaces every row**, and only when all five series were found, since FHFA revises past years.
 - **XLSX is read with the standard library.** FHFA has no annual CSV, and three files do not earn a spreadsheet dependency.
 - **The credit line** FHFA's terms require is in `frontend/web/lib/properties/source.ts`.

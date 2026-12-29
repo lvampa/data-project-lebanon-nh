@@ -43,6 +43,8 @@ class Series:
     # The column and value that pick this series' rows out of its file. None takes every row.
     column: str | None = None
     value: str | None = None
+    # A word the row's Name must also hold, so a reused code cannot pass as this area.
+    name_holds: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,9 +68,9 @@ SOURCES = (
     ),
     XlsxSource(
         f"{DOWNLOAD_ROOT}/hpi_at_cbsa.xlsx",
-        # 30150 is "Lebanon-Claremont, NH-VT". A newer delineation numbers it 17200, and a
-        # file that moves to it fails the run for a person to look.
-        (Series("lebanon_area", "Lebanon area", "CBSA", "30150"),),
+        # 30150 is "Lebanon-Claremont, NH-VT", the current code, from the 2023 delineation.
+        # 17200, "Claremont-Lebanon", is the older 2013 one.
+        (Series("lebanon_area", "Lebanon area", "CBSA", "30150", "Lebanon"),),
     ),
 )
 
@@ -138,10 +140,15 @@ def parse_xlsx(
             )
             for row in table
             if (series.column is None or row.get(series.column) == series.value)
+            and series.name_holds in row.get("Name", "")
             and row.get("HPI", MISSING_VALUE) != MISSING_VALUE
         ]
         if not found:
             raise RuntimeError(f"{source.url} has no {series.name} series")
+        if len({record.year for record in found}) < len(found):
+            raise RuntimeError(
+                f"{source.url} repeats a year in the {series.name} series"
+            )
         records += found
     return records
 

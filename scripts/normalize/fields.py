@@ -21,7 +21,7 @@ from postgres.location_store import PERSON, disagrees, join_location, location_k
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -247,6 +247,8 @@ class Locations:
     def __init__(self, streets: Sequence[str]) -> None:
         self._streets = list(streets)
         self._crossings: dict[str, str] | None = None
+        # Code-placed raw values this run reopened.
+        self._reopened: set[str] = set()
         # The session the run was planned with. The job commits after every batch, so
         # each request reads the names the earlier batches stored.
         self._session: Session | None = None
@@ -262,6 +264,9 @@ class Locations:
         rows = _spellings(session)
         raws = sorted(place_codes)
         redoing = {raw for raw in raws if redo and _is_redo_location(rows.get(raw))}
+        self._reopened = {
+            raw for raw in raws if _lost_its_code(rows.get(raw), place_codes[raw])
+        }
         # A code-placed row is not copied: a new spelling needs its own code.
         valued = {
             canonical_address(raw): row
@@ -443,6 +448,9 @@ class Locations:
 
     def fail(self, session: Session, group: Group) -> int:
         for raw in group.raws:
+            if raw in self._reopened:
+                # Off the place its code gave it, so the attempt limit applies.
+                _clear_location(session, raw)
             _charge_attempt(
                 session, LocationSpelling, "raw_address", "location_id", raw
             )
@@ -708,11 +716,26 @@ def _is_code_placed(row: LocationSpelling) -> bool:
     )
 
 
+def _lost_its_code(row: LocationSpelling | None, place_code: str | None) -> bool:
+    """Placed by a code that its entries no longer all print."""
+    return row is not None and place_code is None and _is_code_placed(row)
+
+
 def _waits_for_location(row: LocationSpelling | None, place_code: str | None) -> bool:
-    """Waiting, or placed by a code that its entries no longer all print."""
-    if row is not None and _is_code_placed(row) and place_code is None:
+    if _lost_its_code(row, place_code):
         return True
     return _needs_value(row, row.location_id if row else None)
+
+
+def _clear_location(session: Session, raw: str) -> None:
+    session.execute(
+        update(LocationSpelling)
+        .where(
+            LocationSpelling.raw_address == raw,
+            LocationSpelling.source != "human",
+        )
+        .values(location_id=None, updated_at=utc_now())
+    )
 
 
 def _needs_value(row: Any, value: object | None) -> bool:

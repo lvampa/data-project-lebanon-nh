@@ -21,6 +21,7 @@ from scripts.normalize.backends import (
     AiCallFailed,
     FakeBackend,
 )
+from scripts.normalize.fields import MAX_ATTEMPTS
 from scripts.normalize.prompts import (
     INCIDENT_TYPE_PROMPT_VERSION,
     location_prompt_version,
@@ -776,6 +777,51 @@ def test_a_reopened_text_is_not_copied_back_from_its_code_placed_sibling(
     assert sent_values(backend) == ["EXAMPLE RD"]
     assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
     assert the_row(db_session, "EXAMPLE ROAD").name == "Example Store, Example Rd"
+
+
+def test_a_reopened_text_the_ai_never_answers_is_given_up_on(db_session, call_log):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    wrong = road_answer("ANOTHER RD")
+    backend = FakeBackend(replies=[wrong] * MAX_ATTEMPTS)
+
+    for _ in range(MAX_ATTEMPTS + 1):
+        run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.failed_attempts, row.needs_review) == (
+        None,
+        MAX_ATTEMPTS,
+        True,
+    )
+    assert len(backend.calls) == MAX_ATTEMPTS
+
+
+def test_a_copy_keeps_the_person_flag_of_the_spelling_it_overwrites(
+    db_session, call_log
+):
+    add_address_row(
+        db_session,
+        "EXAMPLE ROAD",
+        normalized_address="Example Rd",
+        kind="address",
+        source="ai",
+    )
+    add_address_row(
+        db_session,
+        "EXAMPLE RD",
+        normalized_address="Example Store, Example Rd",
+        kind="place",
+        source="rule",
+        prompt_version=rules_prompt_version(),
+        spelling_names_person=True,
+    )
+    add_entry(db_session, "uncoded", location="EXAMPLE RD")
+
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.spelling_names_person) == ("Example Rd", True)
 
 
 def test_a_new_spelling_does_not_copy_a_place_that_came_from_a_code(

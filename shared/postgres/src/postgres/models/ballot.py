@@ -59,7 +59,6 @@ class BallotQuestion(Base):
     # The ballot's wording, a substring of the page text.
     text: Mapped[str] = mapped_column(Text, nullable=False)
     page: Mapped[int | None] = mapped_column(Integer)
-    ai_title: Mapped[str] = mapped_column(Text, nullable=False)
     ai_summary: Mapped[str] = mapped_column(Text, nullable=False)
     threshold: Mapped[float | None] = mapped_column(Float)
     effective: Mapped[str | None] = mapped_column(Text)

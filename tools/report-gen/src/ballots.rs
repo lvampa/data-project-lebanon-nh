@@ -26,7 +26,6 @@ pub struct BallotRow {
     pub number: Option<i32>,
     pub text: String,
     pub page: Option<i32>,
-    pub ai_title: String,
     pub ai_summary: String,
     pub threshold: Option<f64>,
     pub effective: Option<String>,
@@ -163,7 +162,6 @@ fn heading_words_match(name: &str, text: &str) -> bool {
 
 fn fill(question: &mut Question, ballot: &BallotRow) -> Result<()> {
     question.text = Some(ballot.text.clone());
-    question.ai_title = Some(ballot.ai_title.clone());
     question.ai_summary = Some(ballot.ai_summary.clone());
     question.effective.clone_from(&ballot.effective);
     if let Some(threshold) = ballot.threshold {
@@ -206,7 +204,6 @@ mod tests {
             number,
             text: text.to_string(),
             page: Some(1),
-            ai_title: "A plain title".to_string(),
             ai_summary: "One. Two.".to_string(),
             threshold: Some(0.5),
             effective: None,
@@ -226,7 +223,6 @@ mod tests {
             yes: [Some(1), Some(1), Some(1)],
             no: [Some(0), Some(0), Some(0)],
             body,
-            ai_title: None,
             ai_summary: None,
             effective: None,
             cost: None,
@@ -280,7 +276,7 @@ mod tests {
         assert_eq!(q.cost.as_ref().unwrap().amount, 400_000);
         assert_eq!(q.recommendations[0].yes, 9);
         assert_eq!(q.source.as_ref().unwrap().page, Some(1));
-        assert_eq!(q.ai_title.as_deref(), Some("A plain title"));
+        assert_eq!(q.ai_summary.as_deref(), Some("One. Two."));
     }
 
     #[test]

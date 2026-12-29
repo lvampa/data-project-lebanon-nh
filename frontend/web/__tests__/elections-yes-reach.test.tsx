@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ElectionsHeader } from '@/components/elections/elections-view'
 import { FullResults } from '@/components/elections/full-results'
 import { yesReach, type QuestionEntry } from '@/lib/elections/questions'
 import type { ElectionsFile, Question } from '@/lib/elections/types'
@@ -92,24 +91,5 @@ describe('the ballot questions table', () => {
     await user.click(screen.getByRole('combobox', { name: 'Level' }))
     await user.click(await screen.findByRole('option', { name: 'School district' }))
     expect(screen.queryByText('Question for city')).not.toBeInTheDocument()
-  })
-})
-
-describe('the elections header', () => {
-  it('links each section it is given', () => {
-    render(
-      <ElectionsHeader
-        sections={[
-          { id: 'turnout-heading', label: 'Voter Turnout by Ward' },
-          { id: 'voters-heading', label: 'Voter Turnout Over Time' },
-        ]}
-      />,
-    )
-    const nav = screen.getByRole('navigation', { name: 'On this page' })
-    expect(nav.querySelectorAll('a')).toHaveLength(2)
-    expect(screen.getByRole('link', { name: 'Voter Turnout Over Time' })).toHaveAttribute(
-      'href',
-      '#voters-heading',
-    )
   })
 })

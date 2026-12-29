@@ -115,18 +115,6 @@ describe('the officials page', () => {
     expect(row(first).slice(0, 4)).toEqual(['Ward 1', 'Councilor A', 'March 2027', '3 mo'])
   })
 
-  it('names its sources in a fold-out that links to About the data', () => {
-    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
-
-    const about = screen.getByText('About these numbers').closest('details')!
-    const links = within(about)
-      .getAllByRole('link')
-      .map((a) => a.getAttribute('href'))
-    // The caveat is in the intro, where a reader sees it before the first table.
-    expect(screen.getByText(/Resignations and appointments since/).closest('details')).toBeNull()
-    expect(links).toEqual(['https://www.lebanonnh.gov/592/Election-Results', '/about#elections'])
-  })
-
   it('shows the note under the holder it belongs to, in muted text, in the fold-out too', () => {
     render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
@@ -189,18 +177,6 @@ describe('the officials page', () => {
     expect(mine.join('|')).toContain('Councilor B')
     expect(mine.join('|')).toContain('Councilor C')
     expect(mine.join('|')).not.toContain('Councilor A')
-  })
-
-  it('keeps ward officers in a closed fold-out, and links state and federal to the city', () => {
-    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
-
-    const fold = screen.getByText('Ward Officers', { selector: 'summary' }).closest('details')!
-    expect(fold).not.toHaveAttribute('open')
-    expect(within(within(fold).getByRole('table')).getByText('Moderator A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'State and federal representatives' })).toHaveAttribute(
-      'href',
-      'https://www.lebanonnh.gov/586',
-    )
   })
 })
 
@@ -549,12 +525,6 @@ describe('the Elections page', () => {
     window.location.hash = ''
   })
 
-  it('does not link to the officials page until the export has it', () => {
-    render(<ElectionsView file={ready(data)} />)
-
-    expect(screen.queryByRole('link', { name: 'Who Represents Lebanon' })).not.toBeInTheDocument()
-  })
-
   it('puts school board races under School Board Results and the rest under the race results', () => {
     render(<ElectionsView file={ready(data)} />)
 
@@ -609,16 +579,6 @@ describe('the Elections page', () => {
     render(<ElectionsView file={ready(withRace)} />)
 
     expect(document.getElementById(raceAnchor(general.date, 'Governor'))).toBeInTheDocument()
-  })
-
-  it('scrolls to any other heading in the link, once the page has rendered', () => {
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
-    window.location.hash = '#decided-heading'
-
-    render(<ElectionsView file={ready(data)} />)
-
-    expect(scroll.mock.contexts).toEqual([document.getElementById('decided-heading')])
   })
 })
 

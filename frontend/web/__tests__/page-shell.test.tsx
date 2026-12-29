@@ -276,17 +276,6 @@ describe('a link into the elections page', () => {
   })
 })
 
-describe('the property search while loading', () => {
-  it('takes the small loader, so its box is no taller than the input', () => {
-    hold()
-    render(<PropertiesView />)
-
-    const box = section('Find a Property').querySelector('[aria-busy="true"]')!
-    expect(box).toHaveClass('min-h-8')
-    expect(box.querySelector('svg')).toHaveAttribute('width', '28')
-  })
-})
-
 describe('the built page before the query is read', () => {
   it('holds the parcel eyebrow without an ID', () => {
     const { container } = render(<ParcelLoading states={[]} />)

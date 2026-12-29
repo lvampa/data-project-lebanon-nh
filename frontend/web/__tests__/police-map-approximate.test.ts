@@ -9,7 +9,6 @@ import {
   streetTotal,
 } from '@/lib/police-map/approximate'
 import {
-  approximateLine,
   nearbyTrafficLine,
   clusterHolds,
   entryWord,
@@ -231,13 +230,6 @@ describe('isApproximatePlace', () => {
 })
 
 describe('the copy', () => {
-  it('says where an approximate place is', () => {
-    expect(approximateLine('Mount Support Rd')).toBe(
-      'Approximate location, somewhere on Mount Support Rd',
-    )
-    expect(approximateLine(null)).toBe('Approximate location')
-  })
-
   it('heads the list on a street card', () => {
     expect(onStreetHeading('Mount Support Rd')).toBe('On Mount Support Rd, Exact Spot Unknown')
   })

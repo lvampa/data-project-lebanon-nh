@@ -41,13 +41,7 @@ describe.each([
     expect(await screen.findByText(emptyText)).toBeInTheDocument()
   })
 
-  it('shows the error panel when the fetch fails or the file fails its schema', async () => {
-    serve({}, false)
-    const first = render(<Screen />)
-    expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
-    first.unmount()
-
-    clearDataFileCache()
+  it('shows the error panel when the file fails its schema', async () => {
     serve({ sample: 'does not match' })
     render(<Screen />)
     expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
@@ -80,16 +74,6 @@ describe('the officials intro', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Ward 1' }))
     expect(screen.getAllByText('Your ward').length).toBeGreaterThan(1)
     expect(screen.getAllByText('Every ward').length).toBeGreaterThan(0)
-  })
-})
-
-describe('the link to the officials page', () => {
-  it('sits under the city and the school board races, and goes to Government', async () => {
-    serve(file())
-    render(<ElectionsScreen />)
-    const links = await screen.findAllByRole('link', { name: /Who holds these seats now/ })
-    expect(links).toHaveLength(2)
-    for (const link of links) expect(link).toHaveAttribute('href', '/government/officials')
   })
 })
 

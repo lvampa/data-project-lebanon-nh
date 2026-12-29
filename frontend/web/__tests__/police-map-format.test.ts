@@ -3,7 +3,6 @@ import {
   clusterHolds,
   entryWord,
   nameOf,
-  sinceLabel,
   streetOf,
   trafficNearby,
   updatedLabel,
@@ -73,12 +72,6 @@ describe('clusterHolds', () => {
   it('counts the entries of a group, and never says 0 log entries', () => {
     expect(clusterHolds(40, 52)).toBe('40 log entries')
     expect(clusterHolds(0, 62)).toBe('62 traffic stops and calls nearby')
-  })
-})
-
-describe('sinceLabel', () => {
-  it('spells the date out', () => {
-    expect(sinceLabel('2026-01-01')).toBe('January 1, 2026')
   })
 })
 

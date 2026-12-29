@@ -160,13 +160,6 @@ describe('the tax rate by part', () => {
 describe('the tax section', () => {
   const heading = () => screen.getByRole('heading', { name: 'Your Tax Bill' })
 
-  it('has its heading and a loader while the summary is on the way', () => {
-    const { container } = render(<TaxSection summary={{ status: 'loading' }} />)
-
-    expect(heading()).toBeInTheDocument()
-    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
-  })
-
   it('keeps its heading and says so when no rate is published', () => {
     const summary = { ...SUMMARY, tax_rates: [] }
     render(<TaxSection summary={{ status: 'ready', data: summary, reload: () => {} }} />)

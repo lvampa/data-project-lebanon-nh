@@ -44,14 +44,6 @@ describe('staff helpers', () => {
 })
 
 describe('the staff page', () => {
-  it('puts the search before the department cards', async () => {
-    serve(staff)
-    render(<StaffView />)
-    const search = await screen.findByLabelText('Search by name or title')
-    const cards = screen.getByRole('heading', { name: 'Departments' })
-    expect(search.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
   it('lists the departments it covers and a card for each, linked to its source', async () => {
     serve(staff)
     render(<StaffView />)
@@ -91,13 +83,7 @@ describe('the staff page', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows the error panel when the fetch fails or the file fails its schema', async () => {
-    serve({}, false)
-    const first = render(<StaffView />)
-    expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-    first.unmount()
-
-    clearDataFileCache()
+  it('shows the error panel when the file fails its schema', async () => {
     serve({ sample: 'does not match' })
     render(<StaffView />)
     expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)

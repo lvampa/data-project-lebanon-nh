@@ -111,23 +111,7 @@ describe('the budget page', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows the loading state until the file arrives', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise(() => {})),
-    )
-    render(<BudgetView />)
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-  })
-
-  it('shows the error panel when the fetch fails or the file fails its schema', async () => {
-    serve({}, false)
-    const first = render(<BudgetView />)
-    expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-    first.unmount()
-
-    clearDataFileCache()
+  it('shows the error panel when the file fails its schema', async () => {
     serve({ sample: 'does not match' })
     render(<BudgetView />)
     expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)

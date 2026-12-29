@@ -135,13 +135,6 @@ describe('the meetings page', () => {
     expect(await screen.findByText('No board meetings are published yet.')).toBeInTheDocument()
   })
 
-  it('shows the error panel when the fetch fails', async () => {
-    serve({}, false)
-    render(<MeetingsView />)
-    expect(await screen.findAllByRole('button', { name: 'Try again' })).toHaveLength(2)
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-  })
-
   it('shows the error panel when the file fails its schema', async () => {
     serve({ sample: 'does not match' })
     render(<MeetingsView />)

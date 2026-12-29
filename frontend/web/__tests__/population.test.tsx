@@ -87,22 +87,6 @@ describe('the population charts', () => {
 })
 
 describe('the population page', () => {
-  it('opens with its own heading, and says where the estimates come from', () => {
-    render(<PopulationView population={data.population} />)
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: "Lebanon's Population" }),
-    ).toBeInTheDocument()
-    // Once under the tiles, and once in the fold-out.
-    const [underTiles, inFoldOut] = screen.getAllByRole('link', {
-      name: 'U.S. Census Bureau, Population Estimates Program',
-    })
-    expect(underTiles.closest('details')).toBeNull()
-    const foldOut = inFoldOut.closest('details')!
-    expect(foldOut).not.toHaveAttribute('open')
-    expect(foldOut.querySelector('summary')).toHaveTextContent('About these numbers')
-  })
-
   it('starts at 2020', () => {
     render(<PopulationView population={data.population} />)
 

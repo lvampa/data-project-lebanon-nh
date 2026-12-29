@@ -18,6 +18,8 @@ const MEETING_TABLES: [&str; 6] = [
     "meeting_summaries",
     "meeting_applications",
 ];
+/// The property tables keep the owner of each sale, the full mailing address and more.
+const PROPERTY_TABLES: [&str; 3] = ["properties", "property_sales", "tax_rates"];
 const MEETING_VIEWS: [&str; 2] = ["public_meetings", "public_meeting_documents"];
 
 fn sql_files() -> Vec<(String, String)> {
@@ -224,5 +226,27 @@ fn no_rust_source_reads_a_meetings_table_inline() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn no_properties_query_reads_a_property_table() {
+    let files = sql_files_in("src/properties_sql");
+    assert_ne!(files.len(), 0);
+    for (name, sql) in files {
+        let code = code_of(&sql);
+        for table in PROPERTY_TABLES {
+            assert!(
+                !names(&code, table),
+                "{name} reads {table}. Read the public view instead."
+            );
+        }
+        assert!(
+            names(&code, "public_properties")
+                || names(&code, "public_property_values")
+                || names(&code, "public_property_sales")
+                || names(&code, "public_tax_rates"),
+            "{name} reads no public view."
+        );
     }
 }

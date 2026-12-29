@@ -25,6 +25,7 @@ from .planning_meeting import PlanningMeeting
 from .population_estimate import PopulationEstimate
 from .property import Property
 from .property_sale import PropertySale
+from .tax_rate import TaxRate
 
 __all__ = [
     "BallotDocument",
@@ -58,4 +59,5 @@ __all__ = [
     "PopulationEstimate",
     "Property",
     "PropertySale",
+    "TaxRate",
 ]

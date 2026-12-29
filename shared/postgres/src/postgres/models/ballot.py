@@ -65,7 +65,10 @@ class BallotQuestion(Base):
     cost_amount: Mapped[int | None] = mapped_column(Integer)
     cost_funding: Mapped[str | None] = mapped_column(Text)
     cost_from_taxes: Mapped[bool | None] = mapped_column()
-    recommendations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # none_as_null stores None as SQL NULL; by default SQLAlchemy writes a JSON null.
+    recommendations: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     # Where the answer came from: the hash of the text it read, and the call that made it.
     text_hash: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[str] = mapped_column(Text, nullable=False)

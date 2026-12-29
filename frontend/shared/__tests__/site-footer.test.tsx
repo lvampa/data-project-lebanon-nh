@@ -10,7 +10,7 @@ function column(title: string) {
 }
 
 describe('SiteFooter', () => {
-  it('lists the topics in Explore, and the city pages under Government', () => {
+  it('lists the topics in Explore, and leaves out the pages that are not done', () => {
     render(<SiteFooter />)
     const linksOf = (title: string) =>
       column(title).map((link) => [link.textContent, link.getAttribute('href')])
@@ -19,14 +19,8 @@ describe('SiteFooter', () => {
       ['Public Safety', '/public-safety'],
       ['Police Incidents', '/incidents'],
       ['Population', '/population'],
-      ['Properties', '/properties'],
     ])
-    expect(linksOf('Government')).toEqual([
-      ['Elected Officials', '/government/officials'],
-      ['City Budget', '/government/budget'],
-      ['Board Meetings', '/government/meetings'],
-      ['City Staff', '/government/staff'],
-    ])
+    expect(screen.queryByRole('heading', { name: 'Government' })).not.toBeInTheDocument()
   })
 
   // No topic is coming soon right now, so this adds one to keep the chip covered.

@@ -2,23 +2,21 @@
 // chip, not a link, so nobody lands on a page that is not there.
 export type NavItem = { label: string; href: string; soon?: boolean }
 
-// Five topics, no dropdowns.
+// The topics, no dropdowns. Properties and Government stay out of the header until their
+// pages are done.
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Elections', href: '/elections' },
   { label: 'Public Safety', href: '/public-safety' },
   { label: 'Population', href: '/population' },
-  { label: 'Properties', href: '/properties' },
-  { label: 'Government', href: '/government' },
 ]
 
 // The footer goes one level below the header. The topics, with the police incidents under
-// public safety, and then the pages about how the city is run.
+// public safety. Properties and Government come back when their pages are done.
 export const EXPLORE_ITEMS: NavItem[] = [
   { label: 'Elections', href: '/elections' },
   { label: 'Public Safety', href: '/public-safety' },
   { label: 'Police Incidents', href: '/incidents' },
   { label: 'Population', href: '/population' },
-  { label: 'Properties', href: '/properties' },
 ]
 
 export const GOVERNMENT_ITEMS: NavItem[] = [

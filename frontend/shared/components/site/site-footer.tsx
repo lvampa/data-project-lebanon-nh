@@ -3,13 +3,7 @@ import { ComingSoon } from './coming-soon'
 import { LogoMark } from './logo-mark'
 import { buttonVariants } from '../ui/button'
 import { cn } from '../../lib/utils'
-import {
-  ABOUT_ITEMS,
-  EXPLORE_ITEMS,
-  GOVERNMENT_ITEMS,
-  REACH_ITEMS,
-  type NavItem,
-} from './nav-items'
+import { ABOUT_ITEMS, EXPLORE_ITEMS, REACH_ITEMS, type NavItem } from './nav-items'
 
 function Column({ title, items }: { title: string; items: NavItem[] }) {
   return (
@@ -66,9 +60,9 @@ export function SiteFooter() {
         <div className="border-t border-brand-foreground/15" />
       </div>
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 pt-10 pb-8 md:px-8 md:pt-14 md:pb-10">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-3 md:gap-12">
           <Column title="Explore" items={EXPLORE_ITEMS} />
-          <Column title="Government" items={GOVERNMENT_ITEMS} />
+          {/* Government comes back as a column when its pages are done. */}
           <Column title="Get Involved" items={REACH_ITEMS} />
           <Column title="About" items={ABOUT_ITEMS} />
         </div>

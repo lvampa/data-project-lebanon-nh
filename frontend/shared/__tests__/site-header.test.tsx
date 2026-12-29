@@ -38,12 +38,10 @@ describe('SiteHeader', () => {
     }
   })
 
-  it('lists the five topics in order', () => {
+  it('lists the topics in order', () => {
     render(<SiteHeader />)
     const text = desktopNav().textContent ?? ''
-    const order = ['Elections', 'Public Safety', 'Population', 'Properties', 'Government'].map(
-      (label) => text.indexOf(label),
-    )
+    const order = ['Elections', 'Public Safety', 'Population'].map((label) => text.indexOf(label))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
@@ -55,8 +53,6 @@ describe('SiteHeader', () => {
       ['Elections', '/elections'],
       ['Public Safety', '/public-safety'],
       ['Population', '/population'],
-      ['Properties', '/properties'],
-      ['Government', '/government'],
     ])
   })
 

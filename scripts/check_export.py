@@ -45,11 +45,13 @@ EXPECTED_FILES = (
     "staff.json",
     "properties/index.json",
     "properties/summary.json",
+    "properties/owners.json",
     "properties/zones.json",
     "elections.json",
     "meetings.json",
 )
 EXPECTED_FOLDERS = ("places", "properties")
+OWNER_KINDS = ("government", "company", "institution")
 # A parcel's mailing block holds whether the mail goes to Lebanon and the state, as two capitals.
 STATE_CODE = re.compile(r"[A-Z]{2}")
 # Less than this and the map is mostly empty, which means an upstream job did not finish.
@@ -210,16 +212,35 @@ def _is_mailing(mailing: object) -> bool:
     )
 
 
+def check_owners(export: Path) -> list[str]:
+    """Only owners with a kind are listed, so no private person is. Only counts are
+    reported."""
+    path = export / "properties" / "owners.json"
+    if not path.is_file():
+        return []
+    owners = json.loads(path.read_text())
+    if not isinstance(owners, list):
+        return ["properties/owners.json is not a list"]
+    unkinded = sum(
+        1
+        for owner in owners
+        if not isinstance(owner, dict) or owner.get("kind") not in OWNER_KINDS
+    )
+    if unkinded:
+        return [f"{unkinded} owners in properties/owners.json have no kind"]
+    return []
+
+
 def check_properties(export: Path) -> list[str]:
     """The index lists parcels, each has its file, and no parcel carries more of a mailing
     address than whether it is in town and its state. Only counts are reported."""
+    problems = check_owners(export)
     index_path = export / "properties" / "index.json"
     if not index_path.is_file():
-        return []
+        return problems
     index = json.loads(index_path.read_text())
     if not index:
-        return ["properties/index.json has no parcels"]
-    problems: list[str] = []
+        return [*problems, "properties/index.json has no parcels"]
     missing = bad_mailing = 0
     for row in index:
         parcel_path = export / "properties" / f"{row['mblu'].replace('/', '-')}.json"

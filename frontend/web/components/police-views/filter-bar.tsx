@@ -1,6 +1,13 @@
 'use client'
 import { useState } from 'react'
 import { useCloseAtDesktop } from '@project/ui/lib/use-close-at-desktop'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@project/ui/components/ui/select'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@project/ui/components/ui/sheet'
 import { Tabs } from '@project/ui/components/ui/tabs'
 import { categoryOf } from '@/lib/police-map/categories'
@@ -29,9 +36,6 @@ interface Props {
 
 const CHIP =
   'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-input bg-card px-3.5 text-sm font-medium hover:border-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground'
-const SELECT =
-  'h-9 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-3 focus:ring-ring/25'
-
 export function FilterBar({ filters, onChange, count, lens, roadsKind, showOfficer }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
   useCloseAtDesktop(sheetOpen, () => setSheetOpen(false))
@@ -40,30 +44,18 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
 
   const selects = (
     <>
-      <select
-        aria-label="Time of day"
-        className={SELECT}
+      <FilterSelect
+        label="Time of day"
+        options={TIMES}
         value={filters.time}
-        onChange={(event) => set({ time: event.target.value as Filters['time'] })}
-      >
-        {TIMES.map((time) => (
-          <option key={time.id} value={time.id}>
-            {time.label}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Dates"
-        className={SELECT}
+        onChange={(time) => set({ time })}
+      />
+      <FilterSelect
+        label="Dates"
+        options={RANGES}
         value={filters.range}
-        onChange={(event) => set({ range: event.target.value as Filters['range'] })}
-      >
-        {RANGES.map((range) => (
-          <option key={range.id} value={range.id}>
-            {range.label}
-          </option>
-        ))}
-      </select>
+        onChange={(range) => set({ range })}
+      />
     </>
   )
 
@@ -149,6 +141,43 @@ export function FilterBar({ filters, onChange, count, lens, roadsKind, showOffic
   )
 }
 
+// One of the bar's drop-downs, at the height of the chips beside it.
+function FilterSelect<Id extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: readonly { id: Id; label: string }[]
+  value: Id
+  onChange: (value: Id) => void
+}) {
+  const items = options.map((option) => ({ value: option.id, label: option.label }))
+  return (
+    <Select items={items} value={value} onValueChange={(next) => next && onChange(next as Id)}>
+      {/* The sheet shows below md and the row from md up, so the width picks the size. */}
+      <SelectTrigger
+        aria-label={label}
+        className="w-full bg-card text-base data-[size=default]:h-11 md:w-fit md:text-sm md:data-[size=default]:h-9"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent
+        alignItemWithTrigger={false}
+        align="start"
+        className="w-auto min-w-(--anchor-width)"
+      >
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 // The filters a phone has no room for, in a sheet from the right. The page shows behind it.
 // Its button comes first in the row, so it sits where the chip did.
 function FilterSheet({
@@ -169,7 +198,7 @@ function FilterSheet({
       <SheetTrigger className={`${CHIP} md:hidden`}>{trigger}</SheetTrigger>
       <SheetContent
         side="right"
-        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden [&_select]:h-11 [&_select]:w-full [&_select]:text-base"
+        className="gap-3.5 bg-background px-4 pb-safe pt-5 data-[side=right]:w-5/6 md:hidden"
       >
         <SheetTitle className="text-display-3">Filters</SheetTitle>
         {children}

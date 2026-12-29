@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FilterBar } from '@/components/police-views/filter-bar'
 import { DEFAULT_FILTERS } from '@/lib/police-views/filters'
@@ -30,8 +30,23 @@ describe('the phone filter sheet', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Filters' })
     expect(dialog).toHaveTextContent('Filters')
-    expect(dialog.querySelector('select[aria-label="Dates"]')).not.toBeNull()
+    expect(within(dialog).getByRole('combobox', { name: 'Dates' })).toHaveTextContent(
+      'Last 12 months',
+    )
     expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
+  })
+
+  it('takes a choice from a drop-down and stays open', async () => {
+    const user = userEvent.setup()
+    const onChange = bar()
+    await user.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Filters' })
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Dates' }))
+    await user.click(await screen.findByRole('option', { name: 'Last 30 days' }))
+
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_FILTERS, time: 'night', range: '30' })
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
   })
 
   it('closes with Escape and gives focus back to the Filters button', async () => {

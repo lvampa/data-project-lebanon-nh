@@ -15,6 +15,8 @@ interface TabsProps {
   onChange?: (id: string) => void
   variant?: 'underline' | 'pill'
   className?: string
+  // The tab list's accessible name, when a visible label sits beside it.
+  label?: string
 }
 
 export function Tabs({
@@ -24,6 +26,7 @@ export function Tabs({
   onChange,
   variant = 'underline',
   className,
+  label,
 }: TabsProps) {
   const [internal, setInternal] = useState(defaultValue ?? items[0]?.id)
   const isControlled = controlledValue !== undefined
@@ -37,6 +40,7 @@ export function Tabs({
   return (
     <div
       role="tablist"
+      aria-label={label}
       className={cn(
         'inline-flex',
         variant === 'underline' && 'gap-1 border-b border-border',

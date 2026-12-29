@@ -261,8 +261,8 @@ export const parcelDetailSchema = z.object({
   value_history: z.array(z.object({ year: z.number(), total: z.number() })),
   owner: nullableString,
   co_owner: nullableString,
-  // Town and state only, never a street address.
-  mailing: z.nullable(z.object({ town: z.string(), state: z.string() })),
+  // Whether the mail goes to Lebanon or West Lebanon, by ZIP, and the state. No street or town.
+  mailing: z.nullable(z.object({ in_town: z.boolean(), state: nullableString })),
   sales: z.array(saleSchema),
   year_built: nullableNumber,
   acres: nullableNumber,
@@ -320,6 +320,8 @@ export const raceSchema = z.object({
   office: z.string(),
   seats: z.number(),
   term: z.string(),
+  // The party ballot of a primary race, such as "Democratic". Other races leave it out.
+  ballot: z.optional(z.string()),
   // Candidate name and votes. The sheets' unnamed write-in row is spelled "Write-in".
   candidates: z.array(z.tuple([z.string(), wardVotesSchema])),
 })
@@ -340,8 +342,7 @@ export const questionSchema = z.object({
   // Names the question's page. Without one the page builds it from the date, body and name.
   id: maybe(z.string()),
   body: maybe(z.enum(['city', 'school', 'state'])),
-  // Written by AI and not verified. The page labels both and shows them after `text`.
-  ai_title: maybe(z.string()),
+  // Written by AI and not verified. The page labels it and shows it after `text`.
   ai_summary: maybe(z.string()),
   effective: maybe(z.string()),
   // Only figures printed on the ballot.
@@ -416,4 +417,77 @@ export const electionsFileSchema = z.object({
     places: z.array(z.object({ name: z.string(), values: z.array(z.number()) })),
   }),
   officials: z.optional(officialsBlockSchema),
+})
+
+// Government: meetings.json, as tools/report-gen/src/meetings.rs writes it.
+// `starts_at` has no offset: it is Lebanon local time (America/New_York), so a page reads it
+// as Eastern, never as the browser's zone. `title` and `location` stay null until the person
+// check clears them. `status` is Govinity's own free text.
+export const meetingSchema = z.object({
+  id: z.int(),
+  title: nullableString,
+  starts_at: nullableString,
+  // Slugs that join to `boards[].slug`.
+  boards: z.array(z.string()),
+  location: nullableString,
+  status: nullableString,
+  url: z.string(),
+  // In this order: agenda, minutes, recording, transcript.
+  has: z.array(z.enum(['agenda', 'minutes', 'recording', 'transcript'])),
+})
+
+export const boardSummarySchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  // Meetings held, by year, cancelled ones left out. The current year is partial.
+  held_by_year: z.record(z.string(), z.int()),
+  // YYYY-MM-DD.
+  last_held: nullableString,
+})
+
+export const meetingsFileSchema = z.object({
+  // RFC 3339, UTC.
+  generated_at: z.string(),
+  boards: z.array(boardSummarySchema),
+  meetings: z.array(meetingSchema),
+})
+
+// Government: budgets.json. The export does not write it yet, so this is the proposed shape.
+// `kind` keeps revenue and spending apart, and a total never adds the two. An `amounts` year
+// is null when that year's book is not parsed yet, which is not the same as zero.
+export const budgetFigureSchema = z.object({
+  // Dollars, with cents.
+  amount: z.number(),
+  // 'approved' is the year's own adopted figure. 'amended' is the prior-year column of the
+  // next year's book.
+  basis: z.enum(['approved', 'amended']),
+  // The fiscal year of the book the figure came from. It joins to `sources[].fiscal_year`.
+  source: z.int(),
+})
+
+export const budgetDepartmentSchema = z.object({
+  fund_code: z.string(),
+  kind: z.enum(['spending', 'revenue']),
+  // Title case.
+  name: z.string(),
+  // The heading as the PDF prints it.
+  printed_name: z.string(),
+  // Keyed by year, as a string.
+  amounts: z.record(z.string(), z.nullable(budgetFigureSchema)),
+  line_items: z.int(),
+})
+
+export const budgetsFileSchema = z.object({
+  generated_at: z.string(),
+  years: z.array(z.int()),
+  funds: z.array(z.object({ code: z.string(), name: z.string() })),
+  sources: z.array(
+    z.object({
+      fiscal_year: z.int(),
+      document: z.string(),
+      label: z.string(),
+      url: z.string(),
+    }),
+  ),
+  departments: z.array(budgetDepartmentSchema),
 })

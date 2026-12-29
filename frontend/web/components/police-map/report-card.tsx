@@ -188,7 +188,7 @@ function OnThisStreet({
     <section>
       <h3 id="on-this-street" className={SECTION_HEADING}>
         {onStreetHeading(street)}
-        {filtered && ' · with your filters'}
+        {filtered && ' · with Your Filters'}
       </h3>
       <ul>{first.map(row)}</ul>
       {rest.length > 0 && (
@@ -299,9 +299,7 @@ function CardDetails({
 
       {/* 4. What happened */}
       {card.types.length > 0 && (
-        <h3 className={SECTION_HEADING}>
-          {road ? 'What the calls were' : 'Most common incidents'}
-        </h3>
+        <h3 className={SECTION_HEADING}>{road ? 'Most Common Calls' : 'Most Common Incidents'}</h3>
       )}
       {card.types.map(([type, n]) => (
         <div key={type} className={ROW}>
@@ -314,7 +312,7 @@ function CardDetails({
       {card.types.length > 0 && otherTypes > 0 && <OtherRow n={otherTypes} />}
 
       {/* 5. How it ended */}
-      {card.outcomes.length > 0 && <h3 className={SECTION_HEADING}>How they ended</h3>}
+      {card.outcomes.length > 0 && <h3 className={SECTION_HEADING}>How They Ended</h3>}
       {card.outcomes.map(([disposition, n]) => (
         <div key={disposition} className={ROW}>
           <span>
@@ -328,7 +326,7 @@ function CardDetails({
       {/* 6. The record itself */}
       {card.calls.length > 0 && (
         <>
-          <h3 className={SECTION_HEADING}>Latest entries</h3>
+          <h3 className={SECTION_HEADING}>Latest Entries</h3>
           <ol>
             {card.calls.map((call) => (
               <CallRow key={call.case_number} call={call} />

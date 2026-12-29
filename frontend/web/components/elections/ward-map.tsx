@@ -134,6 +134,11 @@ export function WardMap({ wards, election, onHover }: Props) {
         setHover(typeof id === 'number' ? id : null)
       })
       map.on('mouseleave', 'ward-fill', () => setHover(null))
+      // A phone has no hover, so a tap marks the ward and its table row.
+      map.on('click', 'ward-fill', (event) => {
+        const id = event.features?.[0]?.id
+        if (typeof id === 'number') setHover(id)
+      })
       setStatus('ready')
     })
 

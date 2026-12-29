@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getElectionsData } from '@/lib/elections'
+import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
 import {
   centroid,
   cityTotals,
@@ -9,7 +9,7 @@ import {
   wardRates,
 } from '@/lib/elections/turnout'
 
-const data = getElectionsData()
+const data = ELECTIONS_DATA
 const counted = data.elections.filter(isCounted)
 const missing = data.elections.filter((e) => !isCounted(e))
 

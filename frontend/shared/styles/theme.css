@@ -3,6 +3,8 @@
 @theme inline {
   /* A small phone is about 360px wide, and below it the phone header drops the site name. */
   --breakpoint-xs: 22.5rem;
+  /* Wide enough for a column in the margin beside the 80rem page. */
+  --breakpoint-3xl: 110rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-highlight: var(--highlight);

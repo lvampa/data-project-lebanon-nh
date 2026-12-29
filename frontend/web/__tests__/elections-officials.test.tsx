@@ -7,8 +7,10 @@ import { SAMPLE_QUESTIONS } from '@/lib/elections/questions-stub'
 import { ElectionsView } from '@/components/elections/elections-view'
 import { OfficialsView } from '@/components/elections/officials-view'
 import { QuestionView } from '@/components/elections/question-view'
-import { QuestionsList } from '@/components/elections/questions-list'
-import { getElectionsData, getOfficials } from '@/lib/elections'
+import { FullResults } from '@/components/elections/full-results'
+import { allResults } from '@/lib/elections/full-results'
+import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
+import { OFFICIALS_STUB } from '../scripts/sample/officials-stub'
 import { howTheyGotTheSeat, monthsLeft } from '@/lib/elections/officials'
 import { ElectionResults } from '@/components/elections/election-results'
 import {
@@ -18,7 +20,9 @@ import {
   raceAnchorFor,
   raceAnchors,
 } from '@/lib/elections/questions'
-import type { Official, Question } from '@/lib/elections/types'
+import type { Official, Question, Race } from '@/lib/elections/types'
+import { isCounted } from '@/lib/elections/turnout'
+import { ready } from './ready'
 
 vi.mock('maplibre-gl', () => ({
   setWorkerUrl: () => {},
@@ -29,7 +33,7 @@ vi.mock('maplibre-gl', () => ({
   Marker: class {},
 }))
 
-const data = getElectionsData()
+const data = ELECTIONS_DATA
 const NOW = new Date(2026, 11, 5)
 const row = (cells: HTMLElement) =>
   within(cells)
@@ -76,16 +80,33 @@ describe('how they got the seat', () => {
 })
 
 describe('the officials page', () => {
-  it('is labeled sample data, with a write-in said in words and the time left per seat', () => {
-    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
+  it('groups the seats under City and School District, with ward officers folded out', () => {
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Who represents Lebanon' })).toBeVisible()
+    const groups = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(groups).toEqual(['City', 'School District'])
+    const bodies = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent?.split(' ·')[0])
+    expect(bodies).toEqual([
+      'City Council',
+      'Library Board of Trustees',
+      'School Board',
+      'Ward Officers',
+    ])
+  })
+
+  it('is labeled sample data, with a write-in said in words and the time left per seat', () => {
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Who Represents Lebanon' })).toBeVisible()
     expect(screen.getByText('Sample data')).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Role' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /School Board/ })).toHaveTextContent('1 seat')
-    expect(
-      screen.getByText('Filled by write-in, name not published by the clerk'),
-    ).toBeInTheDocument()
+    // Each seat is in the table and in a phone card. CSS shows one, and jsdom has both.
+    expect(screen.getAllByText('Filled by write-in, name not published by the clerk')).toHaveLength(
+      2,
+    )
     const council = screen.getByRole('heading', { name: /City Council/ }).closest('section')!
     const first = within(council)
       .getAllByRole('row')
@@ -94,22 +115,21 @@ describe('the officials page', () => {
   })
 
   it('names its sources in a fold-out that links to About the data', () => {
-    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
     const about = screen.getByText('About these numbers').closest('details')!
     const links = within(about)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(about).toHaveTextContent(
-      'A resignation or an appointment since the election is not shown.',
-    )
+    // The caveat is in the intro, where a reader sees it before the first table.
+    expect(screen.getByText(/Resignations and appointments since/).closest('details')).toBeNull()
     expect(links).toEqual(['https://www.lebanonnh.gov/592/Election-Results', '/about#elections'])
   })
 
   it('shows the note under the holder it belongs to, in muted text, in the fold-out too', () => {
-    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
-    const note = screen.getByText(
+    const [note] = screen.getAllByText(
       "Elected in 2026 to refill one seat. The clerk's results don't say whose.",
     )
     expect(note.closest('details')).not.toBeNull()
@@ -118,7 +138,7 @@ describe('the officials page', () => {
   })
 
   it('shows a note in the main tables as well', () => {
-    const block = getOfficials()
+    const block = OFFICIALS_STUB
     const official = { ...block.officials[0], note: 'A placeholder note.' }
     render(
       <OfficialsView
@@ -128,13 +148,15 @@ describe('the officials page', () => {
       />,
     )
 
-    expect(screen.getByText('A placeholder note.').closest('td')).toHaveTextContent(/^Councilor A/)
+    expect(screen.getAllByText('A placeholder note.')[0].closest('td')).toHaveTextContent(
+      /^Councilor A/,
+    )
   })
 
   it('says Ended for a term whose month has passed', () => {
     const block = {
-      ...getOfficials(),
-      officials: [{ ...getOfficials().officials[0], term_ends: '2026-03' }],
+      ...OFFICIALS_STUB,
+      officials: [{ ...OFFICIALS_STUB.officials[0], term_ends: '2026-03' }],
     }
     render(<OfficialsView elections={data.elections} block={block} now={NOW} />)
 
@@ -142,9 +164,9 @@ describe('the officials page', () => {
   })
 
   it('links an elected seat to its race on the Elections page', () => {
-    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
-    expect(screen.getByRole('link', { name: 'Won March 2025, unopposed' })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Won March 2025, unopposed' })[0]).toHaveAttribute(
       'href',
       `/elections#${raceAnchor('2025-03-11', 'Ward 1 Councilor')}`,
     )
@@ -154,7 +176,7 @@ describe('the officials page', () => {
   it("highlights the picked ward's seats and the at-large seats", async () => {
     const user = userEvent.setup()
     const { container } = render(
-      <OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />,
+      <OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />,
     )
     expect(container.querySelectorAll('[data-mine]')).toHaveLength(0)
 
@@ -169,11 +191,11 @@ describe('the officials page', () => {
   })
 
   it('keeps ward officers in a closed fold-out, and links state and federal to the city', () => {
-    render(<OfficialsView elections={data.elections} block={getOfficials()} now={NOW} />)
+    render(<OfficialsView elections={data.elections} block={OFFICIALS_STUB} now={NOW} />)
 
-    const fold = screen.getByText('Ward officers', { selector: 'summary' }).closest('details')!
+    const fold = screen.getByText('Ward Officers', { selector: 'summary' }).closest('details')!
     expect(fold).not.toHaveAttribute('open')
-    expect(within(fold).getByText('Moderator A')).toBeInTheDocument()
+    expect(within(within(fold).getByRole('table')).getByText('Moderator A')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'State and federal representatives' })).toHaveAttribute(
       'href',
       'https://www.lebanonnh.gov/586',
@@ -191,9 +213,7 @@ describe('a ballot question page', () => {
     render(<QuestionView id={noThreshold.id} data={data} />)
 
     expect(
-      screen.getByText(
-        "The clerk's results don't include this question's wording. We're adding it from the sample ballots.",
-      ),
+      screen.getByText(/^Wording not added yet\. It is on the sample ballot\./),
     ).toBeInTheDocument()
     expect(
       screen.getByText("Result not shown: the share needed to pass isn't on record."),
@@ -233,7 +253,7 @@ describe('a ballot question page', () => {
   it('puts the ballot wording first, then the summary with its AI label and warning', () => {
     render(<QuestionView id={sample.id} data={data} />)
 
-    const wording = screen.getByRole('heading', { name: 'Ballot wording' })
+    const wording = screen.getByRole('heading', { name: 'Ballot Wording' })
     const summary = screen.getByRole('region', { name: 'AI summary' })
     expect(wording.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText(/To see if the school district/)).toBeVisible()
@@ -241,10 +261,8 @@ describe('a ballot question page', () => {
     const mark = within(summary).getByText('AI summary, unverified')
     expect(mark.closest('details')).toBeNull()
     expect(mark).toBeVisible()
-    expect(summary).toHaveTextContent('Add $400,000 to the building reserve fund')
-    expect(summary).toHaveTextContent(
-      'AI summaries are not verified. Use the original wording above for the exact text.',
-    )
+    expect(summary).toHaveTextContent('moves surplus into a reserve fund')
+    expect(summary).toHaveTextContent('Read the ballot wording above for the exact text.')
   })
 
   it('shows no AI summary where there is no wording to check it against', () => {
@@ -269,8 +287,8 @@ describe('a ballot question page', () => {
   it("shows Lebanon's vote on a state question, and never passed or failed", () => {
     render(<QuestionView id="sample-amendment" data={data} />)
 
-    expect(screen.getByRole('heading', { name: "Lebanon's vote" })).toBeInTheDocument()
-    expect(screen.getByText('State constitution')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Lebanon's Vote" })).toBeInTheDocument()
+    expect(screen.getByText('State')).toBeInTheDocument()
     expect(
       screen.getByText("A statewide vote decides this question. These are Lebanon's votes."),
     ).toBeInTheDocument()
@@ -281,7 +299,7 @@ describe('a ballot question page', () => {
   it('leaves out the cost, effect and recommendation a question does not have, with no dash', () => {
     render(<QuestionView id={noThreshold.id} data={data} />)
 
-    for (const title of ['What it costs', 'Takes effect', 'Recommended by', 'Ballot wording']) {
+    for (const title of ['What It Costs', 'Takes Effect', 'Recommended By', 'Ballot Wording']) {
       expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument()
     }
   })
@@ -290,47 +308,86 @@ describe('a ballot question page', () => {
     render(<QuestionView id="nope" data={data} />)
 
     expect(
-      screen.getByRole('heading', { name: "We don't have a question with that ID" }),
+      screen.getByRole('heading', { name: 'No ballot question with that ID' }),
     ).toBeInTheDocument()
   })
 })
 
-describe('what voters decided', () => {
+async function choose(user: ReturnType<typeof userEvent.setup>, filter: string, option: string) {
+  await user.click(screen.getByRole('combobox', { name: filter }))
+  await user.click(await screen.findByRole('option', { name: option }))
+}
+
+describe('full election data', () => {
   const entries = allQuestions(data)
+  const rows = allResults(data)
 
-  it("lists the clerk's questions only, 15 first, with a result only where a threshold is on record", () => {
-    render(<QuestionsList data={data} />)
+  it('lists every race and question, 20 a page, with no sample question', () => {
+    render(<FullResults file={ready(data)} />)
 
-    expect(screen.getByRole('heading', { name: 'What voters decided' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Full Election Data' })).toBeInTheDocument()
     expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `Show all ${entries.length}` })).toBeInTheDocument()
-    expect(screen.getAllByRole('row')).toHaveLength(1 + 15)
-    expect(entries.some((e) => e.passed === null)).toBe(true)
+    expect(rows.filter((r) => r.type === 'race').length).toBeGreaterThan(0)
+    expect(rows.filter((r) => r.type === 'question')).toHaveLength(entries.length)
+    expect(
+      screen.getByText(new RegExp(`· Page 1 of ${Math.ceil(rows.length / 20)}$`)),
+    ).toHaveTextContent(`${rows.length.toLocaleString('en-US')} results`)
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 20)
+    expect(screen.getByRole('button', { name: /Previous/ })).toBeDisabled()
   })
 
-  it('filters by result and year, and says when nothing matches', async () => {
+  it('filters from the column headers, and says when nothing matches', async () => {
     const user = userEvent.setup()
-    render(<QuestionsList data={data} />)
+    render(<FullResults file={ready(data)} />)
 
-    await user.click(screen.getByRole('button', { name: /Show all/ }))
-    await user.click(screen.getByRole('tab', { name: 'Failed' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    expect(screen.getByText(/· Page 2 of/)).toBeInTheDocument()
+    await choose(user, 'Rows per page', '50')
+    expect(screen.getAllByRole('row')).toHaveLength(1 + Math.min(rows.length, 50))
+    expect(screen.getByText(/· Page 1 of/)).toBeInTheDocument()
+    await choose(user, 'Result', 'Failed')
     const failed = entries.filter((e) => e.passed === false)
-    expect(screen.getAllByRole('row')).toHaveLength(1 + failed.length)
+    expect(screen.getAllByRole('row')).toHaveLength(1 + Math.min(failed.length, 50))
+    expect(screen.getByText(/· Page 1 of/)).toBeInTheDocument()
 
     const years = [...new Set(entries.map((e) => e.date.slice(0, 4)))]
     const noFailures = years.find((y) => !failed.some((e) => e.date.startsWith(y)))
     expect(noFailures).toBeDefined()
-    await user.selectOptions(screen.getByRole('combobox'), noFailures!)
-    expect(screen.getByText('No questions match those filters.')).toBeInTheDocument()
+    await choose(user, 'Year', noFailures!)
+    expect(screen.getByText('Nothing matches those filters.')).toBeInTheDocument()
   })
 
-  it('has no body tabs while no real question says which body it is', () => {
-    render(<QuestionsList data={data} />)
+  it('marks a city winner, and only the leader in Lebanon for a state race', () => {
+    const file = {
+      ...data,
+      elections: [
+        {
+          date: '2090-11-07',
+          kind: 'general' as const,
+          missing: 'x',
+          races: [
+            {
+              office: 'Governor',
+              seats: 1,
+              term: '',
+              candidates: [
+                ['Candidate A', [3, 3, 3]],
+                ['Candidate B', [1, 1, 1]],
+              ] as Race['candidates'],
+            },
+          ],
+        },
+      ],
+    }
+    render(<FullResults file={ready(file)} />)
 
-    expect(screen.queryByRole('tab', { name: /School|City|State/ })).not.toBeInTheDocument()
+    const row = screen.getByText('Governor').closest('tr')!
+    expect(row).toHaveTextContent('Candidate ALed in Lebanon')
+    expect(within(row).queryByRole('img', { name: 'Won' })).not.toBeInTheDocument()
+    expect(within(row).getByText('State')).toBeInTheDocument()
   })
 
-  it('filters by city, school and state, and labels an AI title under the real name', async () => {
+  it('filters by level, and shows a question under its heading only', async () => {
     const user = userEvent.setup()
     const q = (body: 'city' | 'school' | 'state', extra?: Partial<Question>): Question => ({
       name: `Question for ${body}`,
@@ -348,20 +405,20 @@ describe('what voters decided', () => {
           date: '2090-11-07',
           kind: 'general' as const,
           missing: 'x',
-          questions: [q('city'), q('school', { ai_title: 'A plain title' }), q('state')],
+          questions: [q('city'), q('school', { ai_summary: 'A plain summary.' }), q('state')],
         },
       ],
     }
-    render(<QuestionsList data={file} />)
+    render(<FullResults file={ready(file)} />)
 
     const school = screen.getByText('Question for school').closest('tr')!
-    expect(within(school).getByText('AI title, unverified')).toBeInTheDocument()
-    expect(school.textContent!.indexOf('Question for school')).toBeLessThan(
-      school.textContent!.indexOf('A plain title'),
-    )
-    expect(screen.getByText('Question for state').closest('tr')).not.toHaveTextContent('Passed')
+    // The first cell holds the ballot's heading and nothing else.
+    expect(within(school).getAllByRole('cell')[0].textContent).toBe('Question for school')
+    const state = screen.getByText('Question for state').closest('tr')!
+    expect(state).not.toHaveTextContent('Passed')
+    expect(state).toHaveTextContent('Statewide vote')
 
-    await user.click(screen.getByRole('tab', { name: 'State constitution' }))
+    await choose(user, 'Level', 'State')
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1)
     expect(screen.getByText('Question for state')).toBeInTheDocument()
   })
@@ -414,7 +471,7 @@ describe('race anchors', () => {
   })
 
   it('send an official to the second race when the seat says position 2', () => {
-    const block = getOfficials()
+    const block = OFFICIALS_STUB
     const official: Official = {
       ...block.officials[0],
       race: {
@@ -433,7 +490,7 @@ describe('race anchors', () => {
       <OfficialsView elections={elections} block={{ ...block, officials: [official] }} now={NOW} />,
     )
 
-    expect(screen.getByRole('link', { name: /Won March 2025/ })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: /Won March 2025/ })[0]).toHaveAttribute(
       'href',
       '/elections#race-2025-03-11-ward-1-councilor-2',
     )
@@ -450,7 +507,7 @@ describe('race anchors', () => {
   })
 
   it('exist on the page for every race the sample officials link to', () => {
-    for (const official of getOfficials().officials) {
+    for (const official of OFFICIALS_STUB.officials) {
       if (!official.race) continue
       const election = data.elections.find((e) => e.date === official.race!.date)!
       expect((election.races ?? []).map((r) => r.office)).toContain(official.race.office)
@@ -474,7 +531,7 @@ describe('question links', () => {
       missing: 'x',
       questions: [q(), q()],
     }
-    render(<ElectionResults election={election} />)
+    render(<ElectionResults election={ready(election)} />)
 
     const hrefs = screen
       .getAllByRole('link', { name: 'Details' })
@@ -492,9 +549,30 @@ describe('the Elections page', () => {
   })
 
   it('does not link to the officials page until the export has it', () => {
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
-    expect(screen.queryByRole('link', { name: 'Who represents Lebanon' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Who Represents Lebanon' })).not.toBeInTheDocument()
+  })
+
+  it('puts school board races under School Board Results and the rest under the race results', () => {
+    render(<ElectionsView file={ready(data)} />)
+
+    const offices = (name: string) =>
+      within(screen.getByRole('region', { name }))
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent ?? '')
+    const school = offices('School Board Results')
+    const city = offices('Elected Official Race Results')
+    expect(school.length).toBeGreaterThan(0)
+    expect(school.every((office) => /school/i.test(office))).toBe(true)
+    expect(city.some((office) => /school/i.test(office))).toBe(false)
+  })
+
+  it("gives each winner's share of ballots and registered voters", () => {
+    render(<ElectionsView file={ready(data)} />)
+
+    const races = screen.getByRole('region', { name: 'Elected Official Race Results' })
+    expect(within(races).getAllByText(/of (Ward \d )?registered voters/).length).toBeGreaterThan(0)
   })
 
   it('opens the election in a race link, and scrolls to that race', () => {
@@ -502,18 +580,51 @@ describe('the Elections page', () => {
     Element.prototype.scrollIntoView = scroll
     window.location.hash = `#${raceAnchor('2025-03-11', 'Ward 1 Councilor')}`
 
-    render(<ElectionsView data={data} />)
+    render(<ElectionsView file={ready(data)} />)
 
     const race = document.getElementById('race-2025-03-11-ward-1-councilor')
     expect(race).toBeInTheDocument()
     expect(scroll).toHaveBeenCalled()
+  })
+
+  it('opens a state election from a link to one of its races', () => {
+    const general = data.elections.find((e) => e.kind === 'general' && isCounted(e))!
+    const withRace = {
+      ...data,
+      elections: data.elections.map((e) =>
+        e === general
+          ? {
+              ...e,
+              races: [
+                { office: 'Governor', seats: 1, term: '', candidates: [] as Race['candidates'] },
+              ],
+            }
+          : e,
+      ),
+    }
+    Element.prototype.scrollIntoView = vi.fn()
+    window.location.hash = `#${raceAnchor(general.date, 'Governor')}`
+
+    render(<ElectionsView file={ready(withRace)} />)
+
+    expect(document.getElementById(raceAnchor(general.date, 'Governor'))).toBeInTheDocument()
+  })
+
+  it('scrolls to any other heading in the link, once the page has rendered', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    window.location.hash = '#decided-heading'
+
+    render(<ElectionsView file={ready(data)} />)
+
+    expect(scroll.mock.contexts).toEqual([document.getElementById('decided-heading')])
   })
 })
 
 describe('the contract with the export', () => {
   it('accepts the checked-in data, the sample officials and the sample questions', () => {
     expect(electionsFileSchema.safeParse(data).success).toBe(true)
-    expect(officialsBlockSchema.safeParse(getOfficials()).success).toBe(true)
+    expect(officialsBlockSchema.safeParse(OFFICIALS_STUB).success).toBe(true)
     for (const { question } of SAMPLE_QUESTIONS) {
       expect(questionSchema.safeParse(question).success).toBe(true)
     }

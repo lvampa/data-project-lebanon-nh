@@ -1,5 +1,6 @@
 'use client'
-import { DataStatus } from '@/components/data-status'
+import { Suspense } from 'react'
+import { Await, PageStatus } from '@/components/data-status'
 import { BuildingSection } from '@/components/properties/building-section'
 import { FairnessSection } from '@/components/properties/fairness-section'
 import { LandUseSection } from '@/components/properties/land-use-section'
@@ -17,33 +18,36 @@ import { propertiesSummarySchema, propertyIndexSchema } from '@project/ui/lib/sc
 export function PropertiesView() {
   const index = useDataFile(DATA_FILES.propertiesIndex, { schema: propertyIndexSchema })
   const summary = useDataFile(DATA_FILES.propertiesSummary, { schema: propertiesSummarySchema })
-  if (index.status !== 'ready' || summary.status !== 'ready') {
-    return <DataStatus states={[index, summary]} />
-  }
-  const figures = summary.data
   return (
     <div className="flex flex-col gap-12">
+      <PageStatus states={[index, summary]} />
       <header>
         <p className="eyebrow">Properties</p>
-        <h1 className="mt-1.5 text-display-2">Lebanon&apos;s land and buildings</h1>
+        <h1 className="mt-1.5 text-display-2">Lebanon&apos;s Land and Buildings</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          Every parcel in the city: what it is, who owns it, and what it is assessed at.
+          Find any parcel by address, and see citywide values, taxes, sales and owners.
         </p>
       </header>
       <Section
         id="find"
-        title="Find a property"
+        title="Find a Property"
         source={ASSESSOR}
         aboutNote="Search matches the address only. Owner names are not searched."
       >
-        <PropertySearch rows={index.data} />
+        <Await states={[index]} reserve="min-h-8" size={28}>
+          {([rows]) => (
+            <Suspense>
+              <PropertySearch rows={rows} />
+            </Suspense>
+          )}
+        </Await>
       </Section>
-      <MedianTile summary={figures} />
-      <TaxSection summary={figures} />
-      <FairnessSection summary={figures} />
-      <SalesSection summary={figures} />
-      <OwnersSection summary={figures} />
-      <LandUseSection summary={figures} />
+      <MedianTile summary={summary} />
+      <TaxSection summary={summary} />
+      <FairnessSection summary={summary} />
+      <SalesSection summary={summary} />
+      <OwnersSection summary={summary} />
+      <LandUseSection summary={summary} />
       <BuildingSection />
     </div>
   )

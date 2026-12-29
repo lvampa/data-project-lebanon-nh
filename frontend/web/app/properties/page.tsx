@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 import { PropertiesView } from '@/components/properties/properties-view'
 
 export const metadata: Metadata = {
@@ -9,9 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function PropertiesPage() {
-  return (
-    <Suspense>
-      <PropertiesView />
-    </Suspense>
-  )
+  return <PropertiesView />
 }

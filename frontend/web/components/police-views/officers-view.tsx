@@ -45,7 +45,7 @@ export function OfficersView({ activity, kept, noun, rangeLabel, coverage, onSho
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2.5">
         <div>
           <h2 id="officers-heading" className="text-display-3">
-            Who handled the activity
+            Who Handled the Activity
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {shown.length === 1 ? '1 officer' : `${shown.length} officers`} with {noun} in{' '}

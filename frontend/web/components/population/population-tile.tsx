@@ -1,11 +1,20 @@
-import { count } from '@/lib/elections/turnout'
+import type { ReactNode } from 'react'
 
-// The latest count, whatever year the slider is on.
-export function PopulationTile({ total, year }: { total: number; year: number }) {
+// One headline figure: what it is, the number, and a line under it.
+export function PopulationTile({
+  title,
+  value,
+  children,
+}: {
+  title: string
+  value: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div role="group" aria-label="Total population" className="rounded-2xl bg-accent p-6">
-      <span className="text-display-1 tabular-nums">{count(total)}</span>
-      <p className="mt-1.5 text-sm text-muted-foreground">U.S. Census Bureau estimate, {year}</p>
+    <div role="group" aria-label={title} className="rounded-2xl bg-accent p-6">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-1 text-display-1 tabular-nums">{value}</p>
+      <p className="mt-1.5 text-sm text-muted-foreground">{children}</p>
     </div>
   )
 }

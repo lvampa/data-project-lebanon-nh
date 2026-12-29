@@ -37,7 +37,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
     <section aria-labelledby="roads-heading">
       <div className="mb-3.5">
         <h2 id="roads-heading" className="text-display-3">
-          Roads with the most activity
+          Roads with the Most Activity
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           The number counts the entries on the road, the places listed on it and its crossings. The
@@ -47,7 +47,7 @@ export function RoadsView({ addresses, activity, kept, range, onShow }: Props) {
 
       {shown.length === 0 ? (
         <p className="text-muted-foreground">
-          No entries match these filters. Try a wider date range.
+          No activity matches these filters. Try a wider date range.
         </p>
       ) : (
         <ol className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">

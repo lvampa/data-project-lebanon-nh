@@ -58,7 +58,7 @@ describe('StayChart', () => {
     const bar = screen.getByRole('img', { name: 'Welfare check: typical call 24 minutes' })
     expect(bar).toHaveAttribute(
       'data-tip',
-      'Typical call 24 min.\nHalf of calls take 19 to 34 min.\nFrom 312 timed entries.',
+      'Typical call 24 min.\nHalf of calls take 19 to 34 min.\nFrom 312 timed calls.',
     )
   })
 

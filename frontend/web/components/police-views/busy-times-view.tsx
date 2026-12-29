@@ -73,7 +73,7 @@ export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) 
   return (
     <section aria-labelledby="busy-heading" className="grid gap-4">
       <h2 id="busy-heading" className="text-display-3">
-        When police are busiest
+        When Police Are Busiest
       </h2>
       <p className="-mt-2 text-sm text-muted-foreground">{coverage}</p>
 
@@ -87,7 +87,7 @@ export function BusyTimesView({ activity, kept, range, noun, coverage }: Props) 
         <WeeklyChart activity={activity} kept={kept} range={range} />
       </div>
 
-      <h2 className="mt-2 text-display-3">Time on scene</h2>
+      <h2 className="mt-2 text-display-3">Time on Scene</h2>
       <div className={BOX}>
         <StayChart rows={stayRows(activity, kept)} calls={allVisits(activity, kept)} />
       </div>
@@ -341,7 +341,7 @@ function StayBar({ row, max }: { row: StayRow; max: number }) {
         role="img"
         aria-label={`${row.label}: typical call ${row.typical} minutes`}
         data-tip-title={row.label}
-        data-tip={`Typical call ${row.typical} min.\nHalf of calls take ${row.low} to ${row.high} min.\nFrom ${row.n.toLocaleString('en-US')} timed entries.`}
+        data-tip={`Typical call ${row.typical} min.\nHalf of calls take ${row.low} to ${row.high} min.\nFrom ${row.n.toLocaleString('en-US')} timed calls.`}
       >
         <i
           className="block h-full rounded-r"

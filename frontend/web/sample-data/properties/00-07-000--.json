@@ -1,0 +1,48 @@
+{
+  "mblu": "00/07/000//",
+  "location": "77 Test Rd",
+  "land_use": "VAC LAND",
+  "zone": "R3",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 26400,
+    "building": 61600,
+    "total": 88000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 64240
+    },
+    {
+      "year": 2024,
+      "total": 64240
+    },
+    {
+      "year": 2025,
+      "total": 88000
+    }
+  ],
+  "owner": "Owner H",
+  "co_owner": null,
+  "mailing": {
+    "in_town": true,
+    "state": "NH"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 70400,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

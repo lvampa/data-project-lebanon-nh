@@ -1,0 +1,107 @@
+{
+  "read_on": "2026-11-23",
+  "assessment_year": 2025,
+  "revaluation_year": 2025,
+  "median_home": {
+    "value": 409850,
+    "previous_value": 320900
+  },
+  "tax_rates": [
+    {
+      "year": 2025,
+      "county": 1.13,
+      "city": 8.1,
+      "local_school": 11.16,
+      "state_school": 1.14,
+      "total": 21.53,
+      "ratio": 97.9
+    }
+  ],
+  "fairness": {
+    "median_ratio": 95.4,
+    "sales": 2,
+    "period": "Oct 2024 to Sep 2025",
+    "bands": [
+      {
+        "low": 80,
+        "high": 90,
+        "count": 1
+      },
+      {
+        "low": 90,
+        "high": 100,
+        "count": 0
+      },
+      {
+        "low": 100,
+        "high": 110,
+        "count": 1
+      }
+    ]
+  },
+  "sales": {
+    "single_family": [
+      {
+        "year": 2025,
+        "median": 427500,
+        "count": 2
+      }
+    ],
+    "condo": [],
+    "all": [
+      {
+        "year": 2021,
+        "median": 800000,
+        "count": 1
+      },
+      {
+        "year": 2025,
+        "median": 427500,
+        "count": 2
+      }
+    ]
+  },
+  "owners": {
+    "company_share": 0.4,
+    "multi_family_company_share": 1.0,
+    "owners_with_5_plus": 0,
+    "mailing": {
+      "in_town": 2,
+      "elsewhere": 2
+    },
+    "largest": [
+      {
+        "name": "Example Holdings LLC",
+        "parcels": 2,
+        "kind": "company"
+      },
+      {
+        "name": "Sample College",
+        "parcels": 1,
+        "kind": "institution"
+      }
+    ]
+  },
+  "land_use": [
+    {
+      "group": "Multi-family",
+      "parcels": 1,
+      "value": 900000
+    },
+    {
+      "group": "Single-family",
+      "parcels": 2,
+      "value": 819700
+    },
+    {
+      "group": "Condominium",
+      "parcels": 1,
+      "value": 250000
+    },
+    {
+      "group": "Other",
+      "parcels": 1,
+      "value": 100000
+    }
+  ]
+}

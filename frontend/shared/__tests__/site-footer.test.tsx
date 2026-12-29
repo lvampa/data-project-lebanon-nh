@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { EXPLORE_ITEMS } from '@project/ui/components/site/nav-items'
 import { SiteFooter } from '@project/ui/components/site/site-footer'
 
 function column(title: string) {
@@ -9,40 +10,50 @@ function column(title: string) {
 }
 
 describe('SiteFooter', () => {
-  it('repeats the topics under Explore, linking only the ones that are ready', () => {
+  it('lists the topics in Explore, and leaves out the pages that are not done', () => {
+    render(<SiteFooter />)
+    const linksOf = (title: string) =>
+      column(title).map((link) => [link.textContent, link.getAttribute('href')])
+    expect(linksOf('Explore')).toEqual([
+      ['Elections', '/elections'],
+      ['Public Safety', '/public-safety'],
+      ['Police Incidents', '/incidents'],
+      ['Population', '/population'],
+    ])
+    expect(screen.queryByRole('heading', { name: 'Government' })).not.toBeInTheDocument()
+  })
+
+  // No topic is coming soon right now, so this adds one to keep the chip covered.
+  it('lists a topic that is not ready as coming soon, without a link', () => {
+    const soon = { label: 'Soon topic', href: '/soon', soon: true }
+    EXPLORE_ITEMS.push(soon)
+    onTestFinished(() => {
+      EXPLORE_ITEMS.splice(EXPLORE_ITEMS.indexOf(soon), 1)
+    })
     render(<SiteFooter />)
     const heading = screen.getByRole('heading', { name: 'Explore' })
-    expect(heading.parentElement!.textContent).toBe(
-      'ExploreElectionsPublic safetyPopulationPropertiesComing soon',
-    )
-    expect(column('Explore').map((link) => link.textContent)).toEqual([
-      'Elections',
-      'Public safety',
-      'Population',
-    ])
+    expect(heading.parentElement!.textContent).toContain('Soon topicComing soon')
+    expect(column('Explore').map((link) => link.textContent)).not.toContain('Soon topic')
   })
 
   it('links About the data and the three policies under About', () => {
     render(<SiteFooter />)
     expect(column('About').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['About the data', '/about'],
-      ['AI policy', '/ai-policy'],
+      ['About the Data', '/about'],
+      ['AI Policy', '/ai-policy'],
       ['Privacy', '/privacy'],
       ['Terms', '/terms'],
     ])
   })
 
-  it('links Support, Contact and data removal under the name', () => {
+  it('links Support, Contact and data removal under Get involved', () => {
     render(<SiteFooter />)
-    const reach = screen.getByRole('navigation', { name: 'Reach the project' })
     expect(
-      within(reach)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
+      column('Get Involved').map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Support the project', '/support'],
+      ['Support the Project', '/support'],
       ['Contact', '/contact'],
-      ['Request data removal', '/data-removal'],
+      ['Request Data Removal', '/data-removal'],
     ])
   })
 
@@ -54,8 +65,10 @@ describe('SiteFooter', () => {
 
   it('opens with a call-out that links to About the data', () => {
     render(<SiteFooter />)
-    const callout = screen.getByRole('region', { name: /independent, nonpartisan project/ })
-    expect(within(callout).getByRole('link', { name: 'Learn more about us' })).toHaveAttribute(
+    const callout = screen.getByRole('region', {
+      name: /makes the public records of Lebanon, New Hampshire/,
+    })
+    expect(within(callout).getByRole('link', { name: 'About the data' })).toHaveAttribute(
       'href',
       '/about',
     )

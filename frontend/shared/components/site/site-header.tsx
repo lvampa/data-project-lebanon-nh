@@ -26,9 +26,9 @@ function Brand() {
       className="flex items-center gap-3 text-foreground"
     >
       <LogoMark size={44} strokeWidth={5.2} />
-      <span className="flex flex-col">
+      <span className="hidden flex-col whitespace-nowrap lg:flex">
         <span className="text-lg leading-[22px] font-semibold">Lebanon Data Project</span>
-        <span className="font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <span className="hidden font-mono text-[11px] leading-[14px] font-medium uppercase tracking-[0.08em] text-muted-foreground xl:block">
           Lebanon, NH · public records
         </span>
       </span>
@@ -86,16 +86,18 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <div className="mx-auto hidden h-[76px] max-w-7xl items-center gap-8 px-8 md:flex">
+        {/* Five topics are tight below xl: the mark alone at md, the name without its second line
+            at lg, and the full brand and spacing from xl. */}
+        <div className="mx-auto hidden h-[76px] max-w-7xl items-center gap-3 px-8 md:flex xl:gap-8">
           <Brand />
 
-          <nav aria-label="Main" className="flex items-center gap-1">
+          <nav aria-label="Main" className="flex items-center whitespace-nowrap lg:gap-1">
             {NAV_ITEMS.map((item) => {
               if (item.soon) {
                 return (
                   <span
                     key={item.href}
-                    className="inline-flex h-11 items-center gap-1.5 px-3 text-[15px] font-medium text-muted-foreground"
+                    className="inline-flex h-11 items-center gap-1.5 px-2 text-sm font-medium text-muted-foreground lg:text-[15px] xl:px-3"
                   >
                     {item.label}
                     <ComingSoonInNav />
@@ -111,7 +113,7 @@ export function SiteHeader() {
                   data-label={item.label}
                   className={
                     // after: reserves bold width so links don't shift when one becomes active
-                    'inline-flex h-11 flex-col items-center justify-center px-3 text-[15px] transition-colors ' +
+                    'inline-flex h-11 flex-col items-center justify-center px-2 text-sm transition-colors lg:text-[15px] xl:px-3 ' +
                     'after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)] ' +
                     'rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
                     (active
@@ -127,7 +129,10 @@ export function SiteHeader() {
 
           <div className="flex-1" />
 
-          <Link href={SUPPORT_HREF} className={supportClass + ' h-10 px-5 text-[15px]'}>
+          <Link
+            href={SUPPORT_HREF}
+            className={supportClass + ' h-10 px-4 text-sm lg:px-5 lg:text-[15px]'}
+          >
             Support
           </Link>
         </div>

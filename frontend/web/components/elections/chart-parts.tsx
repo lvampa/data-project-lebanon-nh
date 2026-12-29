@@ -9,18 +9,22 @@ export function ChartCard({
   children,
   notes,
   className,
+  level = 2,
 }: {
   title: string
   sub?: string
   children: ReactNode
   notes?: ReactNode
   className?: string
+  // 3 when the card sits inside a page section that has its own heading.
+  level?: 2 | 3
 }) {
+  const Heading = level === 2 ? 'h2' : 'h3'
   return (
     <section
       className={`rounded-xl border border-border bg-card p-4.5 shadow-md ${className ?? ''}`}
     >
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <Heading className="text-xl font-semibold">{title}</Heading>
       {sub && <p className="mb-2 text-sm text-muted-foreground">{sub}</p>}
       {children}
       {notes && <div className="mt-3.5 text-sm text-muted-foreground">{notes}</div>}
@@ -74,6 +78,24 @@ export function EndLabels({ labels, gap = 15 }: { labels: EndLabel[]; gap?: numb
         )
       })}
     </g>
+  )
+}
+
+// On a phone there is no room for labels beside the plot, so they go under it.
+export function PhoneLegend({ labels }: { labels: Pick<EndLabel, 'text' | 'color'>[] }) {
+  return (
+    <ul aria-label="Legend" className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+      {labels.map((label) => (
+        <li key={label.text} className="flex items-center gap-1.5 text-xs font-semibold">
+          <span
+            aria-hidden
+            className="size-2.5 shrink-0 rounded-xs"
+            style={{ background: label.color }}
+          />
+          {label.text}
+        </li>
+      ))}
+    </ul>
   )
 }
 

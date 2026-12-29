@@ -1,0 +1,48 @@
+{
+  "mblu": "00/04/000//",
+  "location": "20 Sample St",
+  "land_use": "APTS-4",
+  "zone": "C1",
+  "neighborhood": "40",
+  "assessed": {
+    "year": 2025,
+    "land": 234000,
+    "building": 546000,
+    "total": 780000
+  },
+  "value_history": [
+    {
+      "year": 2023,
+      "total": 569400
+    },
+    {
+      "year": 2024,
+      "total": 569400
+    },
+    {
+      "year": 2025,
+      "total": 780000
+    }
+  ],
+  "owner": "Owner E",
+  "co_owner": null,
+  "mailing": {
+    "in_town": true,
+    "state": "NH"
+  },
+  "sales": [
+    {
+      "date": "2021-06-14",
+      "price": 624000,
+      "deed": "Book 0000, Page 000"
+    }
+  ],
+  "year_built": 1974,
+  "acres": 0.42,
+  "building_sqft": 1850,
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "features": ["Shed"],
+  "record_url": "https://example.org/record/1",
+  "read_on": "2026-11-23"
+}

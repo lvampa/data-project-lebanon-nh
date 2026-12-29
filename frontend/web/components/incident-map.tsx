@@ -31,6 +31,9 @@ export interface Selection {
   fly: boolean
 }
 
+// How close the map comes to a place it was asked to show.
+const PLACE_ZOOM = 16
+
 interface Props {
   addresses: Address[]
   selection: Selection
@@ -54,6 +57,8 @@ export function IncidentMap({ addresses, selection, ringed, streets, onSelect, n
   // The pins the map starts with. Later counts go into its source in place, so a filter
   // change does not rebuild the map.
   const addressesRef = useRef(addresses)
+  // The selection the map opens on, when it starts with one.
+  const selectionRef = useRef(selection)
   const flownTo = useRef<Selection | null>(null)
   const [status, setStatus] = useState<Status>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -63,6 +68,7 @@ export function IncidentMap({ addresses, selection, ringed, streets, onSelect, n
     onSelectRef.current = onSelect
     nounRef.current = noun
     addressesRef.current = addresses
+    selectionRef.current = selection
   })
 
   useEffect(() => {
@@ -75,12 +81,15 @@ export function IncidentMap({ addresses, selection, ringed, streets, onSelect, n
     )
 
     setStatus('loading')
+    // A map opened for a place starts on it, so it never shows the whole town first.
+    const { id, fly } = selectionRef.current
+    const start = fly ? addressesRef.current.find((a) => a.id === id) : undefined
     const map = new maplibregl.Map({
       container: containerRef.current,
       style:
         process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? 'https://tiles.openfreemap.org/styles/positron',
-      center: LEBANON_CENTER,
-      zoom: LEBANON_ZOOM,
+      center: start ? [start.lng, start.lat] : LEBANON_CENTER,
+      zoom: start ? PLACE_ZOOM : LEBANON_ZOOM,
     })
     mapRef.current = map
 
@@ -207,7 +216,7 @@ export function IncidentMap({ addresses, selection, ringed, streets, onSelect, n
       flownTo.current = selection
       map.flyTo({
         center: [place.lng, place.lat],
-        zoom: Math.max(map.getZoom(), 16),
+        zoom: Math.max(map.getZoom(), PLACE_ZOOM),
         duration: 600,
       })
     }

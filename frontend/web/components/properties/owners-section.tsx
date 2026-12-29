@@ -10,6 +10,8 @@ import { Section } from '@/components/properties/section'
 import { ASSESSOR } from '@/components/properties/sources'
 import { percent } from '@/lib/elections/turnout'
 import type { OwnerRow, PropertiesSummary } from '@/lib/properties/types'
+import { Await } from '@/components/data-status'
+import type { DataState } from '@/components/use-data-file'
 
 const KIND: Record<OwnerRow['kind'], string> = {
   company: 'Company',
@@ -27,17 +29,27 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 // Aggregates only. A person's parcels are never listed here.
-export function OwnersSection({ summary }: { summary: PropertiesSummary }) {
+export function OwnersSection({ summary }: { summary: DataState<PropertiesSummary> }) {
+  return (
+    <Section
+      id="owners"
+      title="Who Owns Lebanon"
+      source={ASSESSOR}
+      aboutNote="Owners are as the assessor lists them. A company is an owner whose name marks it as one, and a family trust is not counted as a company. The table lists companies, institutions and government only. A mailing address is placed by its ZIP code, and no street or town is published."
+    >
+      <Await states={[summary]} reserve="min-h-150">
+        {([figures]) => <Figures summary={figures} />}
+      </Await>
+    </Section>
+  )
+}
+
+function Figures({ summary }: { summary: PropertiesSummary }) {
   const { owners } = summary
   const total = owners.mailing.in_town + owners.mailing.elsewhere
   const inTown = total > 0 ? owners.mailing.in_town / total : 0
   return (
-    <Section
-      id="owners"
-      title="Who owns Lebanon"
-      source={ASSESSOR}
-      aboutNote="Owners are as the assessor lists them. A company is an owner whose name marks it as one, and a family trust is not counted as a company. The table lists companies, institutions and government only. A mailing address is placed by its town, and no street address is published."
-    >
+    <>
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat value={percent(owners.company_share)} label="of parcels are owned by a company" />
         {owners.multi_family_company_share !== null && (
@@ -85,6 +97,6 @@ export function OwnersSection({ summary }: { summary: PropertiesSummary }) {
           ))}
         </TableBody>
       </Table>
-    </Section>
+    </>
   )
 }

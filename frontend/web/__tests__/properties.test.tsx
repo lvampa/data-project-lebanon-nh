@@ -6,14 +6,20 @@ import { ParcelPage } from '@/components/properties/parcel-page'
 import { ParcelNotFound } from '@/components/properties/parcel-view'
 import { PropertiesView } from '@/components/properties/properties-view'
 import { PropertySearch } from '@/components/properties/property-search'
-import { TaxSection } from '@/components/properties/tax-section'
+import { TaxFigures, TaxSection } from '@/components/properties/tax-section'
 import {
   parcelDetailSchema,
   propertiesSummarySchema,
   propertyIndexSchema,
   zonesFileSchema,
 } from '@project/ui/lib/schemas'
-import { parcelFile, searchByAddress, taxEstimate, typeLabel } from '@/lib/properties/format'
+import {
+  latestRate,
+  parcelFile,
+  searchByAddress,
+  taxEstimate,
+  typeLabel,
+} from '@/lib/properties/format'
 import type { ParcelDetail } from '@/lib/properties/types'
 import { INDEX, PARCEL, SUMMARY, ZONES } from './properties-fixture'
 
@@ -114,7 +120,7 @@ describe('the tax estimate', () => {
 
   it('starts at the median, uses the latest year, and follows the value typed', async () => {
     const user = userEvent.setup()
-    render(<TaxSection summary={SUMMARY} />)
+    render(<TaxFigures summary={SUMMARY} rate={latestRate(SUMMARY.tax_rates)!} />)
 
     expect(screen.getByText('About $10,409 a year at the 2026 rate.')).toBeInTheDocument()
     expect(screen.getByText('$22.16')).toBeInTheDocument()
@@ -133,25 +139,72 @@ describe('the tax estimate', () => {
   })
 })
 
+describe('the tax rate by part', () => {
+  it('writes each part as dollars, like the total', () => {
+    render(<TaxFigures summary={SUMMARY} rate={latestRate(SUMMARY.tax_rates)!} />)
+    const rate = latestRate(SUMMARY.tax_rates)!
+    const legend = screen.getByText('Local school').closest('ul')!
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      `City $${rate.city.toFixed(2)}`,
+      `Local school $${rate.local_school.toFixed(2)}`,
+      `State school $${rate.state_school.toFixed(2)}`,
+      `County $${rate.county.toFixed(2)}`,
+    ])
+  })
+})
+
+describe('the tax section', () => {
+  const heading = () => screen.getByRole('heading', { name: 'Your Tax Bill' })
+
+  it('has its heading and a loader while the summary is on the way', () => {
+    const { container } = render(<TaxSection summary={{ status: 'loading' }} />)
+
+    expect(heading()).toBeInTheDocument()
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+  })
+
+  it('keeps its heading and says so when no rate is published', () => {
+    const summary = { ...SUMMARY, tax_rates: [] }
+    render(<TaxSection summary={{ status: 'ready', data: summary, reload: () => {} }} />)
+
+    expect(heading()).toBeInTheDocument()
+    expect(screen.getByText('No tax rates are published yet.')).toBeInTheDocument()
+  })
+
+  it('keeps its heading and offers to try again when the summary fails', async () => {
+    const retry = vi.fn()
+    render(<TaxSection summary={{ status: 'error', retry }} />)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(heading()).toBeInTheDocument()
+    expect(retry).toHaveBeenCalledOnce()
+  })
+})
+
 describe('the town page', () => {
   it('has the headline, every section, a fold-out for each figure, and the sample label once', () => {
     render(<PropertiesView />)
 
     expect(
-      screen.getByRole('heading', { level: 1, name: "Lebanon's land and buildings" }),
+      screen.getByRole('heading', { level: 1, name: "Lebanon's Land and Buildings" }),
     ).toBeVisible()
     expect(screen.getByText('$469,700')).toBeInTheDocument()
     expect(
       screen.getByText(/Up 37% from 2024, after the city revalued every property/),
     ).toBeInTheDocument()
     for (const name of [
-      'Find a property',
-      'Your tax bill',
-      'Is my assessment fair?',
-      'What homes sell for',
-      'Who owns Lebanon',
-      'What Lebanon is made of',
-      "What's being built",
+      'Find a Property',
+      'Your Tax Bill',
+      'How Assessments Compare with Sale Prices',
+      'What Homes Sell For',
+      'Who Owns Lebanon',
+      'Land Use',
+      "What's Being Built",
     ]) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     }
@@ -180,17 +233,27 @@ describe('the parcel page', () => {
       '$469,700',
     )
     expect(screen.getByText('$10,409')).toBeInTheDocument()
-    expect(screen.getByText('Last sale').closest('[data-slot="card"]')).toHaveTextContent(
+    expect(screen.getByText('Last Sale').closest('[data-slot="card"]')).toHaveTextContent(
       '$455,000',
     )
-    expect(screen.getByText('Last sale').closest('[data-slot="card"]')).toHaveTextContent(
+    expect(screen.getByText('Last Sale').closest('[data-slot="card"]')).toHaveTextContent(
       'Jun 2021',
     )
-    expect(screen.getByText('Mailing address: Lebanon, NH')).toBeInTheDocument()
+    expect(screen.getByText('Mailing address: in Lebanon')).toBeInTheDocument()
     expect(screen.getByText(/read on November 23, 2026/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'City assessor record' })).toBeInTheDocument()
     expect(screen.getByText('Lebanon revalued every property in 2025.')).toBeInTheDocument()
     expect(screen.getByText('Transfer, no sale price')).toBeInTheDocument()
+  })
+
+  it.each([
+    [{ in_town: false, state: 'NH' }, 'Mailing address: elsewhere in NH'],
+    [{ in_town: false, state: 'MA' }, 'Mailing address: out of state (MA)'],
+    [{ in_town: false, state: null }, 'Mailing address: outside Lebanon'],
+  ])('says where the mail goes by ZIP code, never a street or town: %j', (mailing, text) => {
+    page({ ...PARCEL, mailing })
+
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('hides a tile whose figure is missing, and never shows a dash', () => {
@@ -210,9 +273,9 @@ describe('the parcel page', () => {
     })
 
     expect(screen.queryByText('Built')).not.toBeInTheDocument()
-    expect(screen.queryByText('Last sale')).not.toBeInTheDocument()
+    expect(screen.queryByText('Last Sale')).not.toBeInTheDocument()
     expect(screen.queryByText('Owner')).not.toBeInTheDocument()
-    expect(screen.queryByText('Land and building')).not.toBeInTheDocument()
+    expect(screen.queryByText('Land and Building')).not.toBeInTheDocument()
     expect(screen.queryByText(/land \$/)).not.toBeInTheDocument()
     expect(screen.getByText('Assessed 2025')).toBeInTheDocument()
     expect(screen.queryAllByText(/^[-\u2013\u2014]$/)).toHaveLength(0)
@@ -273,7 +336,7 @@ describe('the parcel page', () => {
   it('shows no permit, flood or board section when the file has no such block', () => {
     page()
 
-    for (const name of ['Permits', 'Flood zone', 'Before the boards']) {
+    for (const name of ['Permits', 'Flood Zone', 'Before the Boards']) {
       expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument()
     }
   })
@@ -283,18 +346,14 @@ describe('a parcel that is not found', () => {
   it('says so and offers the address search', () => {
     render(<ParcelNotFound rows={INDEX} />)
 
-    expect(
-      screen.getByRole('heading', { name: "We don't have a parcel with that ID" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No parcel with that ID' })).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: 'Search by address' })).toBeInTheDocument()
   })
 
   it('still says so when the index did not load, without a search box', () => {
     render(<ParcelNotFound rows={null} />)
 
-    expect(
-      screen.getByRole('heading', { name: "We don't have a parcel with that ID" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No parcel with that ID' })).toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 })

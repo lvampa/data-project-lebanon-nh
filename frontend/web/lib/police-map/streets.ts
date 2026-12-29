@@ -18,16 +18,44 @@ export const SUFFIX: Record<string, string> = {
 }
 export const DIRECTION: Record<string, string> = { N: 'North', S: 'South', E: 'East', W: 'West' }
 
-// A box around Lebanon, so a street of the same name in another town is not lit.
-export const CITY_BOX = {
+// Where a street may light. The tiles name White River Junction's South Main Street like
+// Lebanon's, so the west edge follows the city boundary down the Connecticut River, traced
+// from OpenStreetMap. The other edges are a plain box, so a road is not cut off where it
+// leaves town.
+export const CITY_AREA = {
   type: 'Polygon' as const,
   coordinates: [
     [
-      [-72.34, 43.56],
-      [-72.17, 43.56],
+      [-72.33032, 43.56],
+      [-72.33032, 43.60027],
+      [-72.32805, 43.60217],
+      [-72.32839, 43.60703],
+      [-72.3335, 43.61085],
+      [-72.33496, 43.61497],
+      [-72.33486, 43.61875],
+      [-72.33248, 43.62505],
+      [-72.32823, 43.6291],
+      [-72.32743, 43.6311],
+      [-72.3297, 43.63323],
+      [-72.32906, 43.63551],
+      [-72.3228, 43.63872],
+      [-72.31599, 43.6407],
+      [-72.3144, 43.64219],
+      [-72.31382, 43.64514],
+      [-72.31507, 43.64999],
+      [-72.31451, 43.65427],
+      [-72.31253, 43.65856],
+      [-72.30863, 43.66275],
+      [-72.30554, 43.66716],
+      [-72.30309, 43.66886],
+      [-72.30242, 43.67443],
+      [-72.30151, 43.67525],
+      [-72.3028, 43.67969],
+      [-72.30597, 43.68325],
+      [-72.30549, 43.69],
       [-72.17, 43.69],
-      [-72.34, 43.69],
-      [-72.34, 43.56],
+      [-72.17, 43.56],
+      [-72.33032, 43.56],
     ],
   ],
 }
@@ -51,7 +79,7 @@ export function osmStreetNames(name: string): string[] {
 }
 
 export function streetFilter(names: string[]): ExpressionSpecification {
-  return ['all', ['in', ['get', 'name'], ['literal', names]], ['within', CITY_BOX]]
+  return ['all', ['in', ['get', 'name'], ['literal', names]], ['within', CITY_AREA]]
 }
 
 // Only a road, or a place with traffic on its street, lights the street.

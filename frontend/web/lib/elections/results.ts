@@ -38,6 +38,10 @@ export function summarizeRace(race: Race) {
   return { ordered, uncontested, margin }
 }
 
+// The share of yes votes a question needs, as words: "a majority" or "60% yes".
+export const neededToPass = (threshold: number): string =>
+  threshold === 0.5 ? 'a majority' : `${Math.round(threshold * 100)}% yes`
+
 export function summarizeQuestion(question: Question) {
   const yes = sum(question.yes)
   const no = sum(question.no)

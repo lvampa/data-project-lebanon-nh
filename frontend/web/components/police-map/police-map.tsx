@@ -24,17 +24,21 @@ interface Props {
 
 const NOTHING: Selection = { id: null, fly: false }
 
+function selectionFromHash(places: Map<string, Address>): Selection {
+  const id = idFromHash(window.location.hash, places)
+  return id ? { id, fly: true } : NOTHING
+}
+
 export function PoliceMap({ addresses, stats, shown, filtered = null }: Props) {
-  const [selection, setSelection] = useState<Selection>(NOTHING)
   const yearPlaces = useMemo(() => new Map(addresses.map((a) => [a.id, a])), [addresses])
+  // Read before the first render, so the map can open on the place in the hash. The map is
+  // not prerendered, so there is a window.
+  const [selection, setSelection] = useState<Selection>(() => selectionFromHash(yearPlaces))
   const current = shown ?? addresses
   const places = useMemo(() => new Map(current.map((a) => [a.id, a])), [current])
 
   useEffect(() => {
-    const read = () => {
-      const id = idFromHash(window.location.hash, yearPlaces)
-      setSelection(id ? { id, fly: true } : NOTHING)
-    }
+    const read = () => setSelection(selectionFromHash(yearPlaces))
     read()
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
@@ -77,7 +81,7 @@ export function PoliceMap({ addresses, stats, shown, filtered = null }: Props) {
           <MapLegend
             variant="scale"
             caption="Larger and darker means more activity"
-            title={`Police activity · ${windowLabel(stats.since, stats.generated_at)}`}
+            title={`Police Activity · ${windowLabel(stats.since, stats.generated_at)}`}
             lastUpdated={updatedLabel(stats.generated_at)}
             color={PIN_COLOR}
           />

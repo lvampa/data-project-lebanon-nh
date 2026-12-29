@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
+import { NAV_ITEMS } from '@project/ui/components/site/nav-items'
 import { SiteHeader } from '@project/ui/components/site/site-header'
 
 vi.mock('next/navigation', () => ({
@@ -10,6 +11,16 @@ vi.mock('next/navigation', () => ({
 }))
 
 const mockedUsePathname = vi.mocked(usePathname)
+
+// No topic is coming soon right now, so these tests add one to keep the chip covered.
+const SOON = { label: 'Soon topic', href: '/soon', soon: true }
+
+function withSoonTopic() {
+  NAV_ITEMS.push(SOON)
+  onTestFinished(() => {
+    NAV_ITEMS.splice(NAV_ITEMS.indexOf(SOON), 1)
+  })
+}
 
 function desktopNav() {
   return screen.getByRole('navigation', { name: 'Main' })
@@ -27,30 +38,29 @@ describe('SiteHeader', () => {
     }
   })
 
-  it('lists the four topics in order', () => {
+  it('lists the topics in order', () => {
     render(<SiteHeader />)
     const text = desktopNav().textContent ?? ''
-    const order = ['Elections', 'Public safety', 'Population', 'Properties'].map((label) =>
-      text.indexOf(label),
-    )
+    const order = ['Elections', 'Public Safety', 'Population'].map((label) => text.indexOf(label))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
-  it('links only the topics that are ready', () => {
+  it('links every topic', () => {
     render(<SiteHeader />)
     const links = within(desktopNav()).getAllByRole('link')
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Elections', '/elections'],
-      ['Public safety', '/public-safety'],
+      ['Public Safety', '/public-safety'],
       ['Population', '/population'],
     ])
   })
 
   // The chip shows from xl up and the screen-reader text below it, so each topic has both.
   it('says each topic that is not ready is coming soon', () => {
+    withSoonTopic()
     render(<SiteHeader />)
-    for (const label of ['Properties']) {
+    for (const label of [SOON.label]) {
       const topic = within(desktopNav()).getByText(
         (_, element) => element?.tagName === 'SPAN' && element.firstChild?.textContent === label,
       )
@@ -62,14 +72,14 @@ describe('SiteHeader', () => {
   })
 
   it('marks coming-soon topics in the phone menu too', async () => {
+    withSoonTopic()
     const user = userEvent.setup()
     render(<SiteHeader />)
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
     expect(menu.getAllByText('Coming soon')).toHaveLength(1)
     const links = menu.getAllByRole('link').map((link) => link.textContent)
-    expect(links).not.toContain('Properties')
-    expect(links).not.toContain('Government')
+    expect(links).not.toContain(SOON.label)
     expect(menu.getByRole('link', { name: 'Elections' })).toHaveAttribute('href', '/elections')
   })
 
@@ -92,7 +102,7 @@ describe('SiteHeader', () => {
     mockedUsePathname.mockReturnValue('/public-safety/map')
     render(<SiteHeader />)
     const nav = desktopNav()
-    expect(within(nav).getByRole('link', { name: 'Public safety' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Public Safety' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -166,7 +176,7 @@ describe('SiteHeader', () => {
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = await screen.findByRole('dialog', { name: 'Menu' })
 
-    await user.click(within(menu).getByRole('link', { name: 'Public safety' }))
+    await user.click(within(menu).getByRole('link', { name: 'Public Safety' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

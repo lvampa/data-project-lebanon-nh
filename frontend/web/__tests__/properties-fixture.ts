@@ -85,7 +85,7 @@ export const PARCEL: ParcelDetail = {
   ],
   owner: 'Owner A',
   co_owner: null,
-  mailing: { town: 'Lebanon', state: 'NH' },
+  mailing: { in_town: true, state: 'NH' },
   sales: [
     { date: '2021-06-14', price: 455000, deed: 'Book 0000, Page 000' },
     { date: '2015-02-01', price: 1, deed: 'Book 0000, Page 001' },

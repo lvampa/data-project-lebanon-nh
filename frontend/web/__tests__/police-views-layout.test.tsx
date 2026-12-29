@@ -13,9 +13,11 @@ const stats: StatsData = {
   mapped_total: 0,
 }
 
+const ready = <T,>(data: T) => ({ status: 'ready' as const, data, reload: () => {} })
+
 // Everything above the map or the view: the eyebrow, the title, the tabs and the filters.
 function header(): HTMLElement {
-  const title = screen.getByRole('heading', { name: 'Police activity in Lebanon' })
+  const title = screen.getByRole('heading', { name: 'Police Activity in Lebanon' })
   return title.parentElement as HTMLElement
 }
 
@@ -32,7 +34,7 @@ describe('PoliceViews layout', () => {
   })
 
   it('keeps the header the same width on every tab', () => {
-    render(<PoliceViews addresses={[]} stats={stats} />)
+    render(<PoliceViews addresses={ready([])} stats={ready(stats)} />)
     const onMap = header().className
 
     fireEvent.click(screen.getByRole('tab', { name: 'Places' }))
@@ -44,7 +46,7 @@ describe('PoliceViews layout', () => {
   // jsdom has no layout, so this pins the classes: sideways scroll for a small phone, and
   // room under the tabs for the active underline, so the row never scrolls down.
   it('lets the tabs scroll sideways but not down', () => {
-    render(<PoliceViews addresses={[]} stats={stats} />)
+    render(<PoliceViews addresses={ready([])} stats={ready(stats)} />)
     const tabs = screen.getByRole('tablist')
     expect(tabs).toHaveClass('overflow-x-auto', 'pb-px')
   })

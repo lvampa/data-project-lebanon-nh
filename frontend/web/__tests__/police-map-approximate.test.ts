@@ -239,7 +239,7 @@ describe('the copy', () => {
   })
 
   it('heads the list on a street card', () => {
-    expect(onStreetHeading('Mount Support Rd')).toBe('On Mount Support Rd, exact spot unknown')
+    expect(onStreetHeading('Mount Support Rd')).toBe('On Mount Support Rd, Exact Spot Unknown')
   })
 })
 

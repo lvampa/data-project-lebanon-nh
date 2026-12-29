@@ -9,6 +9,11 @@ export type DataState<T> =
   | { status: 'error'; retry: () => void }
   | { status: 'ready'; data: T; reload: () => void }
 
+// The same state with its data passed through `to` once it is ready.
+export function mapData<T, U>(state: DataState<T>, to: (data: T) => U): DataState<U> {
+  return state.status === 'ready' ? { ...state, data: to(state.data) } : state
+}
+
 // Each file is fetched once per page load for each schema that reads it, so moving between
 // pages does not download and parse it again, and a caller's own schema is always applied. A
 // failed fetch is dropped, so Try again asks the host again.

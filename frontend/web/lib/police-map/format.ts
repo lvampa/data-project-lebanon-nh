@@ -83,7 +83,7 @@ export function nearbyTrafficLine(count: number, street: string | null, folded: 
 
 // The heading over the places listed on a street's card.
 export function onStreetHeading(street: string): string {
-  return `On ${street}, exact spot unknown`
+  return `On ${street}, Exact Spot Unknown`
 }
 
 export const APPROXIMATE_TIP = 'approximate location'

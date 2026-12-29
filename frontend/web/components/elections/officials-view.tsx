@@ -16,11 +16,11 @@ import { Figure } from '@/components/data-status'
 import { SampleBadge } from '@/components/sample-badge'
 import { raceAnchorFor } from '@/lib/elections/questions'
 import { howTheyGotTheSeat, longMonthYear, monthsLeft, wardOf } from '@/lib/elections/officials'
-import { longDate } from '@/lib/elections/turnout'
 import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import type { Election, Official, OfficialsBlock } from '@/lib/elections/types'
 import { PageHeader } from '@/components/page-header'
 import { LINK } from '@/components/link-class'
+import { longDate } from '@/lib/format'
 
 const WARDS = [
   { id: 'all', label: 'All wards' },

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   addressesSchema,
+  electionSchema,
   incidentsSchema,
   placeCardSchema,
   staffSchema,
@@ -153,5 +154,20 @@ describe('placeCardSchema', () => {
       calls: [{ ...call, case_number: null }],
     })
     expect(firstIssuePath(result)).toEqual(['calls', 0, 'case_number'])
+  })
+})
+
+describe('electionSchema', () => {
+  const ward = { checklist: 3000, ballots: 300 }
+  const election = { date: '2026-03-10', kind: 'city' }
+
+  it('takes ward counts or the reason there are none, never both or neither', () => {
+    const wards = [ward, ward, ward]
+    const missing = 'No ward counts.'
+
+    expect(electionSchema.safeParse({ ...election, wards }).success).toBe(true)
+    expect(electionSchema.safeParse({ ...election, missing }).success).toBe(true)
+    expect(electionSchema.safeParse({ ...election, wards, missing }).success).toBe(false)
+    expect(electionSchema.safeParse(election).success).toBe(false)
   })
 })

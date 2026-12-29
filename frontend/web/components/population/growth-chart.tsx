@@ -6,11 +6,11 @@ import {
   growthSince,
   niceStep,
   sharpChanges,
-  signed,
   yearTicks,
   type Jump,
   type Population,
 } from '@/lib/population/population'
+import { signed } from '@/lib/format'
 
 export const COLORS: Record<string, string> = {
   Lebanon: 'var(--chart-1)',

@@ -5,13 +5,14 @@ import { meetingsFileSchema } from '@project/ui/lib/schemas'
 import { Await, Figure, PageStatus } from '@/components/data-status'
 import { useDataFile } from '@/components/use-data-file'
 import { DATA_FILES } from '@/lib/data'
-import { easternToday, longDate } from '@/lib/government/dates'
+import { easternToday } from '@/lib/dates'
 import { GOVINITY_URL, isStale, type MeetingsFile } from '@/lib/government/meetings'
 import { BoardCard } from './board-card'
 import { SourceNote } from '@/components/source-note'
 import { UpcomingList } from './upcoming-list'
 import { PageHeader } from '@/components/page-header'
 import { PageSection } from '@/components/page-section'
+import { longDate } from '@/lib/format'
 
 export function MeetingsView() {
   const file = useDataFile(DATA_FILES.meetings, { schema: meetingsFileSchema })

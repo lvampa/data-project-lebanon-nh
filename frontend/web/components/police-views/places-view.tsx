@@ -11,6 +11,7 @@ import type { Address } from '@/lib/types'
 import { HourStrip } from './hour-strip'
 import { WeekBars } from './week-bars'
 import { PageSection } from '@/components/page-section'
+import { count } from '@/lib/format'
 
 interface Props {
   addresses: Address[]
@@ -101,7 +102,7 @@ function PlaceTile({
           className="text-display-3 tabular-nums leading-none"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          {t.n.toLocaleString('en-US')}
+          {count(t.n)}
         </b>
       </div>
       <h3 className="mt-2 font-semibold leading-tight">{nameOf(name)}</h3>

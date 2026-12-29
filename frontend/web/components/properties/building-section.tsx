@@ -11,13 +11,13 @@ import {
 } from '@project/ui/components/ui/table'
 import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { SampleBadge } from '@/components/sample-badge'
-import { money } from '@/lib/properties/format'
 import {
   SAMPLE_HOUSING_BY_SIZE,
   SAMPLE_PERMITS_BY_YEAR,
   SAMPLE_RECENT_PERMITS,
 } from '@/lib/properties/stub'
 import { PageSection } from '@/components/page-section'
+import { dollars } from '@/lib/format'
 
 const TYPES = ['residential', 'commercial', 'demolition', 'solar', 'other'] as const
 const config: ChartConfig = Object.fromEntries(
@@ -114,7 +114,7 @@ export function BuildingSection() {
               </TableCell>
               <TableCell>{permit.issued}</TableCell>
               <TableCell className="text-right">
-                {permit.value === null ? null : money(permit.value)}
+                {permit.value === null ? null : dollars(permit.value)}
               </TableCell>
             </TableRow>
           ))}

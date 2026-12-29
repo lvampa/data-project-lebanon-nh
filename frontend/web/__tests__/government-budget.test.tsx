@@ -11,6 +11,7 @@ import {
   displayName,
   topBars,
   totalFor,
+  describeChange,
 } from '@/lib/government/budget'
 import { respond } from '../scripts/sample/respond'
 
@@ -41,6 +42,10 @@ beforeEach(() => clearDataFileCache())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('budget helpers', () => {
+  it('writes a fall with a true minus sign', () => {
+    expect(describeChange({ dollars: -20000, percent: -2.5 })).toBe('−$20,000 (−2.5%)')
+  })
+
   it('keeps revenue out of a spending total', () => {
     expect(spending.every((d) => d.kind === 'spending')).toBe(true)
     expect(totalFor(spending, 2026)).toBe(35045250.75)

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@project/ui/components/ui/card'
-import { longDate } from '@/lib/government/dates'
 import { boardCounts, type BoardSummary } from '@/lib/government/meetings'
+import { longDate } from '@/lib/format'
 
 // How often one board meets: last year's count, this year so far, and the last meeting.
 export function BoardCard({ board, today }: { board: BoardSummary; today: string }) {

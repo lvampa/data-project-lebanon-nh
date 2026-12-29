@@ -1,4 +1,4 @@
-import { dateOf, dayHeading, monthDay } from '@/lib/government/dates'
+import { dateOf, dayHeading, monthDay } from '@/lib/dates'
 import {
   GOVINITY_URL,
   boardNames,

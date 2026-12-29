@@ -44,7 +44,7 @@ export function TipBox({ title, lines }: { title: string; lines: string[] }) {
   )
 }
 
-export interface EndLabel {
+interface EndLabel {
   // Where the label's line ends, in the chart's own values.
   value: number
   text: string

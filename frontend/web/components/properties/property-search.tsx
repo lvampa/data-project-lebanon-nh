@@ -11,8 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from '@project/ui/components/ui/table'
-import { money, parcelHref, searchByAddress, typeLabel } from '@/lib/properties/format'
+import { parcelHref, searchByAddress, typeLabel } from '@/lib/properties/format'
 import type { PropertyIndexRow } from '@/lib/properties/types'
+import { dollars, count } from '@/lib/format'
 
 const SHOWN = 25
 
@@ -53,7 +54,7 @@ export function PropertySearch({ rows }: { rows: PropertyIndexRow[] }) {
         <>
           <p role="status" className="text-sm text-muted-foreground">
             {found.length > SHOWN
-              ? `Showing ${SHOWN} of ${found.length.toLocaleString('en-US')} properties. Add more of the address to narrow it.`
+              ? `Showing ${SHOWN} of ${count(found.length)} properties. Add more of the address to narrow it.`
               : `${found.length} ${found.length === 1 ? 'property' : 'properties'}`}
           </p>
           <Table className="tabular-nums">
@@ -77,7 +78,7 @@ export function PropertySearch({ rows }: { rows: PropertyIndexRow[] }) {
                   </TableCell>
                   <TableCell>{typeLabel(row.land_use)}</TableCell>
                   <TableCell className="text-right">
-                    {row.assessed === null ? null : money(row.assessed)}
+                    {row.assessed === null ? null : dollars(row.assessed)}
                   </TableCell>
                 </TableRow>
               ))}

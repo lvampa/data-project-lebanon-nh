@@ -39,6 +39,8 @@ import { OfficersView } from './officers-view'
 import { PlacesView } from './places-view'
 import { RoadsView } from './roads-view'
 import { useActivity } from './use-activity'
+import { count } from '@/lib/format'
+import { addDays } from '@/lib/dates'
 
 // MapLibre needs the browser, so the map is not prerendered.
 const PoliceMap = dynamic(
@@ -267,7 +269,7 @@ function useDerived(
       mapStats: {
         ...stats,
         // The summary and the legend name the range, not the whole year.
-        since: dayToIso(activity.since, Math.max(0, firstDay)),
+        since: addDays(activity.since, Math.max(0, firstDay)),
         total: shown.all,
         by_weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, d) => ({
           day,
@@ -283,15 +285,15 @@ function useDerived(
         // The Officers tab lists every officer and hides the officer filter, so its line
         // leaves that filter out too.
         if (view === 'officers') {
-          const n = shown.everyOfficer.toLocaleString('en-US')
+          const n = count(shown.everyOfficer)
           const noun = nounFor(filters.kind)
-          const total = totals.all.toLocaleString('en-US')
+          const total = count(totals.all)
           return narrowedButOfficer ? `${n} of ${total} ${noun}` : `${n} ${noun}`
         }
         const lens = view === 'places' ? 'place' : 'all'
         const noun = view === 'places' ? PLACE_NOUN : nounFor(filters.kind)
-        const n = shown[lens].toLocaleString('en-US')
-        return narrowed ? `${n} of ${totals[lens].toLocaleString('en-US')} ${noun}` : `${n} ${noun}`
+        const n = count(shown[lens])
+        return narrowed ? `${n} of ${count(totals[lens])} ${noun}` : `${n} ${noun}`
       },
       card(onClear: () => void): FilteredCard {
         return {
@@ -324,14 +326,8 @@ function useDerived(
 
 // Entries whose address has no point yet are not in activity.json, so the views say so.
 function coverageOf(activity: Activity, stats: StatsData): string {
-  const mapped = activity.size.toLocaleString('en-US')
-  return `Counts the ${mapped} log entries with a mapped location, of ${stats.total.toLocaleString('en-US')} in the log.`
-}
-
-// "2026-08-22" for day 233 after "2026-01-01".
-function dayToIso(since: string, day: number): string {
-  const start = new Date(`${since}T00:00:00Z`).getTime()
-  return new Date(start + day * 86_400_000).toISOString().slice(0, 10)
+  const mapped = count(activity.size)
+  return `Counts the ${mapped} log entries with a mapped location, of ${count(stats.total)} in the log.`
 }
 
 function updatedOf(stats: StatsData): string {

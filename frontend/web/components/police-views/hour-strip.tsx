@@ -1,4 +1,5 @@
 import { clock } from '@/lib/police-views/findings'
+import { count } from '@/lib/format'
 
 // Three steps, each 3:1 on the card, darkest for the busiest hours. An hour with nothing is
 // the track color, so the strip never fades below what a reader can see.
@@ -21,7 +22,7 @@ export function HourStrip({ hours, compact = false }: { hours: number[]; compact
             className={compact ? 'h-2 rounded-xs' : 'h-6 rounded-xs'}
             style={{ background: stepOf(value, max) }}
             data-tip-title={`${clock(hour)} to ${clock(hour + 1)}`}
-            data-tip={value.toLocaleString('en-US')}
+            data-tip={count(value)}
           />
         ))}
       </div>

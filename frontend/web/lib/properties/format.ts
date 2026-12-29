@@ -1,7 +1,5 @@
 import type { PropertyIndexRow, TaxRate } from './types'
 
-export const money = (value: number): string => '$' + Math.round(value).toLocaleString('en-US')
-
 // The estimate is the value over $1,000 times the rate, to the dollar.
 export const taxEstimate = (assessed: number, ratePer1000: number): number =>
   Math.round((assessed / 1000) * ratePer1000)

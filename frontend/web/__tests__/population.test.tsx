@@ -19,14 +19,8 @@ import { CountChart } from '@/components/population/count-chart'
 import { PopulationTiles } from '@/components/population/population-tiles'
 import { PopulationView } from '@/components/population/population-view'
 import { ELECTIONS_DATA } from '../scripts/sample/elections-data'
-import {
-  changeFor,
-  growthSince,
-  niceStep,
-  popFor,
-  signed,
-  yearTicks,
-} from '@/lib/population/population'
+import { changeFor, growthSince, niceStep, popFor, yearTicks } from '@/lib/population/population'
+import { signed } from '@/lib/format'
 
 const data = ELECTIONS_DATA
 describe('the population series', () => {

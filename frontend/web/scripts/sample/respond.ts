@@ -13,7 +13,7 @@ import { buildMeetings } from './meetings'
 export const MODES = ['loading', 'error', 'invalid', 'empty', 'quiet'] as const
 export type Mode = (typeof MODES)[number]
 
-export type SampleResponse = { status: number; body: string | null }
+type SampleResponse = { status: number; body: string | null }
 
 export const SAMPLE_DIR = path.resolve(import.meta.dirname, '../../sample-data')
 

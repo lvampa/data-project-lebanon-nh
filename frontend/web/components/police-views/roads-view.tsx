@@ -7,6 +7,7 @@ import { buildRoads, type Road } from '@/lib/police-views/roads'
 import type { Address } from '@/lib/types'
 import { WeekBars } from './week-bars'
 import { PageSection } from '@/components/page-section'
+import { count } from '@/lib/format'
 
 interface Props {
   // The addresses with the counts the filters keep, as the map shows them.
@@ -74,7 +75,7 @@ function Header({ rank, total }: { rank: number; total: number }) {
         className="text-display-3 tabular-nums leading-none"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        {total.toLocaleString('en-US')}
+        {count(total)}
       </b>
     </div>
   )

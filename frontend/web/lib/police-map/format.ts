@@ -1,5 +1,6 @@
+import { SHORT_MONTHS } from '@/lib/dates'
+
 const NEW_HAMPSHIRE = 'America/New_York'
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 // Officers start about half the entries themselves, so a count is of log entries, not calls.
 // A filter names its own kind, as the count line does: "54 traffic stops and calls".
@@ -35,16 +36,6 @@ function inNewHampshire(iso: string, options: Intl.DateTimeFormatOptions): strin
   return new Intl.DateTimeFormat('en-US', { timeZone: NEW_HAMPSHIRE, ...options }).format(
     new Date(iso),
   )
-}
-
-// "January 1, 2026" from "2026-01-01".
-export function sinceLabel(since: string): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(`${since}T00:00:00Z`))
 }
 
 // A place whose own calls are none has only the traffic on its street to show.
@@ -101,7 +92,7 @@ export function clusterHolds(calls: number, weight: number, noun?: string): stri
 // "Jan to Nov 2026" for a window that starts in January 2026 and was generated in November.
 export function windowLabel(since: string, generatedAt: string): string {
   const [year, month] = since.split('-').map(Number)
-  const start = MONTHS[month - 1]
+  const start = SHORT_MONTHS[month - 1]
   const endYear = Number(inNewHampshire(generatedAt, { year: 'numeric' }))
   const end = inNewHampshire(generatedAt, { month: 'short' })
   if (endYear === year) return start === end ? `${start} ${year}` : `${start} to ${end} ${year}`
@@ -114,7 +105,7 @@ export function formatCallTime(reportedAt: string | null): string {
   const match = reportedAt?.match(/^\d{4}-(\d{2})-(\d{2})T/)
   const clock = clockOf(reportedAt)
   if (!match || !clock) return 'Time not recorded'
-  return `${MONTHS[Number(match[1]) - 1]} ${Number(match[2])}, ${clock}`
+  return `${SHORT_MONTHS[Number(match[1]) - 1]} ${Number(match[2])}, ${clock}`
 }
 
 // "2:05 pm" from a logged timestamp, or null when the step was not recorded.

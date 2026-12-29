@@ -7,6 +7,7 @@ import { leftOutLine } from '@/lib/police-views/findings'
 import { tally, topOf, typical, type Tally } from '@/lib/police-views/counts'
 import { HourStrip } from './hour-strip'
 import { PageSection } from '@/components/page-section'
+import { count } from '@/lib/format'
 
 interface Props {
   activity: Activity
@@ -112,7 +113,7 @@ function OfficerCard({
           className="text-display-3 tabular-nums leading-none"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          {t.n.toLocaleString('en-US')}
+          {count(t.n)}
         </b>
       </div>
       <div

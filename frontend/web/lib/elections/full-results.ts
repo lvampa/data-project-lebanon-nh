@@ -15,7 +15,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
 
 // What the row says happened. A state election's sheet counts Lebanon's votes only, so its
 // races have a leader in Lebanon and no winner.
-export type Outcome =
+type Outcome =
   | { kind: 'elected'; names: string[] }
   | { kind: 'led'; name: string }
   | { kind: 'question'; passed: boolean | null; needed: string | null }

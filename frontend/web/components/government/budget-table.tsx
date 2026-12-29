@@ -10,13 +10,13 @@ import {
   changeBetween,
   describeChange,
   displayName,
-  dollars,
   figureOf,
   isNewIn,
   yearLabel,
   type BudgetDepartment,
 } from '@/lib/government/budget'
 import { Panel } from '@/components/panel'
+import { dollars } from '@/lib/format'
 
 const NOT_ADDED = 'Not added yet'
 

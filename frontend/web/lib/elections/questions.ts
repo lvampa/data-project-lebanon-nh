@@ -19,7 +19,7 @@ const slug = (text: string): string =>
     .replace(/^-|-$/g, '')
 
 // A repeat gets "-2", "-3" and so on, skipping any id another name already took.
-export function uniqueIds(ids: string[]): string[] {
+function uniqueIds(ids: string[]): string[] {
   const used = new Set<string>()
   return ids.map((id) => {
     let free = id
@@ -31,7 +31,7 @@ export function uniqueIds(ids: string[]): string[] {
 
 // The sample ballots name a question by its own id. A question without one is named by its
 // election, its kind when known and its heading in the clerk's sheet.
-export const questionId = (date: string, question: Question): string =>
+const questionId = (date: string, question: Question): string =>
   question.id ?? [date, question.body, slug(question.name)].filter(Boolean).join('-')
 
 export const raceAnchor = (date: string, office: string): string => `race-${date}-${slug(office)}`
@@ -60,7 +60,7 @@ function entries(data: ElectionsFile): QuestionEntry[] {
   })
 }
 
-export interface YesReach {
+interface YesReach {
   yes: number
   ofVotes: number | null
   ofRegistered: number | null

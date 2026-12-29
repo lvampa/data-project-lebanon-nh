@@ -1,4 +1,5 @@
 import { HourStrip } from '@/components/police-views/hour-strip'
+import { count } from '@/lib/format'
 
 // One pin's kept entries, for its card while filters are on.
 export interface PinSummary {
@@ -55,13 +56,13 @@ export function FilteredSection({
       {summary.scene !== null && (
         <p className="mt-3 text-sm">
           <b className="font-semibold">Typical time on scene {summary.scene} min</b>, from{' '}
-          {summary.sceneTimed.toLocaleString('en-US')} timed calls.
+          {count(summary.sceneTimed)} timed calls.
         </p>
       )}
       {summary.response !== null && (
         <p className="mt-1 text-sm">
           <b className="font-semibold">Typical time to arrive {summary.response} min</b>, from{' '}
-          {summary.responseTimed.toLocaleString('en-US')} timed calls.{' '}
+          {count(summary.responseTimed)} timed calls.{' '}
           <span className="text-muted-foreground">
             Walk-ins and calls with no arrival time are left out.
           </span>

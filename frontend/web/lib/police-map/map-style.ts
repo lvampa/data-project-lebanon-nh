@@ -5,7 +5,7 @@ import { hiddenCallsByStreet, isApproximatePlace } from './approximate'
 export const PIN_COLOR = '#1f4e8c'
 export const SELECTED_COLOR = '#a3195b'
 // One busy place, such as the police station, would otherwise hide every other pin.
-export const CALLS_CAP = 3000
+const CALLS_CAP = 3000
 export const CLUSTER_RADIUS = 38
 export const CLUSTER_MAX_ZOOM = 15
 // A group of places at one address opens no closer than street level.
@@ -22,7 +22,7 @@ export function boundsOf(points: [number, number][]): [[number, number], [number
 }
 
 // A click lands anywhere within this many pixels of a pin's center.
-export const MIN_HIT_RADIUS = 20
+const MIN_HIT_RADIUS = 20
 
 // What a group of pins adds up: the calls its pins hold, and the weight that sizes it.
 export const CLUSTER_PROPERTIES = {
@@ -30,7 +30,7 @@ export const CLUSTER_PROPERTIES = {
   weight: ['+', ['get', 'w']],
 }
 
-export interface PinProperties {
+interface PinProperties {
   id: string
   name: string
   // Its own calls, which a group sums for "N calls".
@@ -46,13 +46,13 @@ export interface PinProperties {
   h: number
 }
 
-export interface PinFeature {
+interface PinFeature {
   type: 'Feature'
   properties: PinProperties
   geometry: { type: 'Point'; coordinates: [number, number] }
 }
 
-export interface PinCollection {
+interface PinCollection {
   type: 'FeatureCollection'
   features: PinFeature[]
 }

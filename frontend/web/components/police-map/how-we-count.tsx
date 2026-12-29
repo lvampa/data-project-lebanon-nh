@@ -1,5 +1,5 @@
 import { AboutTheseNumbers } from '@project/ui/components/site/about-these-numbers'
-import { sinceLabel } from '@/lib/police-map/format'
+import { longDate } from '@/lib/format'
 
 export function HowWeCount({ since }: { since: string }) {
   return (
@@ -14,7 +14,7 @@ export function HowWeCount({ since }: { since: string }) {
         Each entry in the city&apos;s daily police log is counted at the place it names. Entries
         include calls from the public and the patrols, checks and stops officers start themselves.
         Traffic counts toward the street, even when the log names a nearby business. Data runs from{' '}
-        {sinceLabel(since)}.
+        {longDate(since)}.
       </p>
       <p className="mt-2 text-muted-foreground">
         An entry shows where police went and why. It doesn&apos;t say who was at fault.

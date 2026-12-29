@@ -10,7 +10,7 @@ export const CATEGORIES = [
 
 export type CategoryKey = (typeof CATEGORIES)[number]['key']
 
-export type CategoryCounts = Record<CategoryKey, number>
+type CategoryCounts = Record<CategoryKey, number>
 
 const BY_KEY = Object.fromEntries(CATEGORIES.map((c) => [c.key, c])) as Record<
   CategoryKey,

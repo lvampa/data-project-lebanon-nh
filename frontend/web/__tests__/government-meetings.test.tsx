@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { clearDataFileCache } from '@/components/use-data-file'
 import { MeetingsView } from '@/components/government'
-import { addDays, clockTime, dayHeading, easternToday, longDate } from '@/lib/government/dates'
+import { addDays, clockTime, dayHeading, easternToday } from '@/lib/dates'
 import { buildMeetings } from '../scripts/sample/meetings'
+import { longDate } from '@/lib/format'
 
 // 2026-12-22, 6 a.m. in Lebanon.
 const NOW = new Date('2026-12-22T11:00:00Z')

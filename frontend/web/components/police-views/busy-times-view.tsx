@@ -18,6 +18,8 @@ import {
 } from '@/lib/police-views/findings'
 import { weekNote, weekStart } from './weeks'
 import { PageSection } from '@/components/page-section'
+import { count } from '@/lib/format'
+import { MONTHS, WEEKDAYS } from '@/lib/dates'
 
 interface Props {
   activity: Activity
@@ -30,21 +32,6 @@ interface Props {
   coverage: string
 }
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
 // Monday first, the way a week reads.
 const ROW_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const HEAT_STEPS = 4
@@ -132,9 +119,7 @@ function HeatMap({ grid, noun }: { grid: number[][]; noun: string }) {
         {heatKey(max, HEAT_STEPS).map((row) => (
           <span key={row.step} className="inline-flex items-center gap-1.5">
             <i className="size-2.5 rounded-xs" style={{ background: `var(--heat-${row.step})` }} />
-            {row.low === row.high
-              ? row.low.toLocaleString('en-US')
-              : `${row.low.toLocaleString('en-US')} to ${row.high.toLocaleString('en-US')}`}
+            {row.low === row.high ? count(row.low) : `${count(row.low)} to ${count(row.high)}`}
           </span>
         ))}
       </div>
@@ -155,14 +140,14 @@ function Row({
 }) {
   return (
     <>
-      <div className="text-xs leading-6 text-muted-foreground">{DAYS[day].slice(0, 3)}</div>
+      <div className="text-xs leading-6 text-muted-foreground">{WEEKDAYS[day].slice(0, 3)}</div>
       {values.map((value, hour) => (
         <div
           key={hour}
           className="h-6 rounded-sm"
           style={{ background: color(value) }}
-          data-tip-title={`${DAYS[day]}, ${clock(hour)} to ${clock(hour + 1)}`}
-          data-tip={`${value.toLocaleString('en-US')} ${noun}`}
+          data-tip-title={`${WEEKDAYS[day]}, ${clock(hour)} to ${clock(hour + 1)}`}
+          data-tip={`${count(value)} ${noun}`}
         />
       ))}
     </>
@@ -186,7 +171,7 @@ function WeekFinding({
     <p className={FINDING}>
       About{' '}
       <b>
-        {week.perWeek.toLocaleString('en-US')} {noun} a week
+        {count(week.perWeek)} {noun} a week
       </b>
       {week.steady ? ', steady all year.' : `, highest in ${MONTHS[week.topMonth]}.`}
     </p>
@@ -235,10 +220,10 @@ function WeeklyChart({
             <div
               key={w}
               className="flex h-full min-w-0 flex-1 flex-col-reverse"
-              data-tip-title={`Week of ${weekStart(activity.since, first + w)}: ${totals[w].toLocaleString('en-US')}`}
+              data-tip-title={`Week of ${weekStart(activity.since, first + w)}: ${count(totals[w])}`}
               data-tip={[
                 ...CATEGORIES.flatMap((kind, k) =>
-                  week[k] ? [`${kind.label}: ${week[k].toLocaleString('en-US')}`] : [],
+                  week[k] ? [`${kind.label}: ${count(week[k])}`] : [],
                 ),
                 weekNote(flags[w]),
               ]
@@ -266,9 +251,7 @@ function WeeklyChart({
             >
               <i className="h-1 w-2.5 rounded-sm" style={{ background: label.color }} />
               {label.label}
-              <span className="font-mono text-muted-foreground">
-                {label.total.toLocaleString('en-US')}
-              </span>
+              <span className="font-mono text-muted-foreground">{count(label.total)}</span>
             </span>
           ))}
         </div>
@@ -339,7 +322,7 @@ function StayBar({ row, max }: { row: StayRow; max: number }) {
         role="img"
         aria-label={`${row.label}: typical call ${row.typical} minutes`}
         data-tip-title={row.label}
-        data-tip={`Typical call ${row.typical} min.\nHalf of calls take ${row.low} to ${row.high} min.\nFrom ${row.n.toLocaleString('en-US')} timed calls.`}
+        data-tip={`Typical call ${row.typical} min.\nHalf of calls take ${row.low} to ${row.high} min.\nFrom ${count(row.n)} timed calls.`}
       >
         <i
           className="block h-full rounded-r"

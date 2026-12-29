@@ -10,16 +10,9 @@ import {
 } from '@project/ui/components/ui/table'
 import { cn } from '@project/ui/lib/utils'
 import { ElectionSource } from '@/components/elections/election-source'
-import {
-  RAMP,
-  cityTotals,
-  count,
-  electionName,
-  percent,
-  rampColor,
-  shading,
-} from '@/lib/elections/turnout'
+import { RAMP, cityTotals, electionName, rampColor, shading } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
+import { count, percent } from '@/lib/format'
 
 interface Props {
   election: CountedElection

@@ -10,8 +10,9 @@ import {
   type DotProps,
 } from '@/components/charts/chart-parts'
 import { popFor, type Population } from '@/lib/population/population'
-import { cityTotals, count, percent } from '@/lib/elections/turnout'
+import { cityTotals } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
+import { count, percent } from '@/lib/format'
 
 const config: ChartConfig = {
   residents: { label: 'Residents', color: 'var(--chart-1)' },

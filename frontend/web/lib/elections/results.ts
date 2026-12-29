@@ -4,7 +4,7 @@ const WRITE_IN = 'Write-in'
 
 const sum = (votes: WardVotes) => votes.reduce<number>((total, v) => total + (v ?? 0), 0)
 
-export interface CandidateRow {
+interface CandidateRow {
   name: string
   wards: WardVotes
   total: number

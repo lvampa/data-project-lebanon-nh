@@ -20,7 +20,7 @@ import { BodyChip } from '@/components/elections/body-chip'
 import { PartyChip } from '@/components/elections/party-chip'
 import { questionIds, questionTitle, raceAnchors } from '@/lib/elections/questions'
 import { neededToPass, summarizeQuestion, summarizeRace } from '@/lib/elections/results'
-import { cityTotals, count, isCounted, percent } from '@/lib/elections/turnout'
+import { cityTotals, isCounted } from '@/lib/elections/turnout'
 import { PageSection } from '@/components/page-section'
 import { Panel } from '@/components/panel'
 import type {
@@ -31,6 +31,7 @@ import type {
   Race,
   WardVotes,
 } from '@/lib/elections/types'
+import { count, percent } from '@/lib/format'
 
 const CARD = 'flex min-w-0 flex-col gap-2.5 p-4.5'
 const GRID = 'grid gap-4 lg:grid-cols-2'
@@ -72,7 +73,7 @@ function VotesTable({ heading, rows }: { heading: string; rows: Row[] }) {
   )
 }
 
-export function RaceCard({
+function RaceCard({
   race,
   anchor,
   election,

@@ -1,17 +1,17 @@
 import type * as z from 'zod/mini'
 import type { boardSummarySchema, meetingSchema, meetingsFileSchema } from '@project/ui/lib/schemas'
-import { addDays, dateOf, daysBetween, easternToday } from './dates'
+import { addDays, dateOf, daysBetween, easternToday } from '@/lib/dates'
 
 export type Meeting = z.infer<typeof meetingSchema>
 export type BoardSummary = z.infer<typeof boardSummarySchema>
 export type MeetingsFile = z.infer<typeof meetingsFileSchema>
 
-export const WINDOW_DAYS = 14
-export const STALE_AFTER_DAYS = 7
+const WINDOW_DAYS = 14
+const STALE_AFTER_DAYS = 7
 
 export const GOVINITY_URL = 'https://public.govinity.com/portal/lebanonnh'
 
-export interface MeetingDay {
+interface MeetingDay {
   date: string
   meetings: Meeting[]
 }
@@ -66,7 +66,7 @@ export function isStale(generatedAt: string, now: Date): boolean {
   return daysBetween(written, easternToday(now)) > STALE_AFTER_DAYS
 }
 
-export interface BoardCounts {
+interface BoardCounts {
   lastFullYear: number
   heldLastFullYear: number
   thisYear: number

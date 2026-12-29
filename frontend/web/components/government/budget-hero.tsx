@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { describeChange, dollars, type Change } from '@/lib/government/budget'
+import { describeChange, type Change } from '@/lib/government/budget'
 import { StatTile } from '@/components/stat-tile'
+import { dollars } from '@/lib/format'
 
 // The headline: one fund's total for one kind, how it moved from the year before, and where it
 // comes from.

@@ -4,14 +4,15 @@ import type {
   budgetFigureSchema,
   budgetsFileSchema,
 } from '@project/ui/lib/schemas'
+import { dollars, signed } from '@/lib/format'
 
 export type BudgetsFile = z.infer<typeof budgetsFileSchema>
 export type BudgetDepartment = z.infer<typeof budgetDepartmentSchema>
-export type BudgetFigure = z.infer<typeof budgetFigureSchema>
+type BudgetFigure = z.infer<typeof budgetFigureSchema>
 export type Kind = BudgetDepartment['kind']
 
-export const TOP_DEPARTMENTS = 10
-export const BIGGEST_CHANGES = 3
+const TOP_DEPARTMENTS = 10
+const BIGGEST_CHANGES = 3
 
 export const figureOf = (department: BudgetDepartment, year: number): BudgetFigure | null =>
   department.amounts[String(year)] ?? null
@@ -148,14 +149,10 @@ export function yearLabel(departments: BudgetDepartment[], year: number): string
   return amended ? `${year} (amended)` : String(year)
 }
 
-export const dollars = (value: number): string =>
-  `${value < 0 ? '-' : ''}$${Math.round(Math.abs(value)).toLocaleString('en-US')}`
+const signedDollars = (value: number): string =>
+  `${value < 0 ? '−' : '+'}${dollars(Math.abs(value))}`
 
-export const signedDollars = (value: number): string =>
-  `${value < 0 ? '-' : '+'}$${Math.round(Math.abs(value)).toLocaleString('en-US')}`
-
-export const signedPercent = (value: number): string =>
-  `${value < 0 ? '-' : '+'}${Math.abs(value).toFixed(1)}%`
+const signedPercent = (value: number): string => `${signed(value)}%`
 
 export function describeChange(change: Change): string {
   const money = signedDollars(change.dollars)

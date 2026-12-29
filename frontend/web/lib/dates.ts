@@ -2,7 +2,7 @@
 // time, so it is read as text and never turned into a Date, which would shift it to the
 // browser's zone. A plain date is "YYYY-MM-DD".
 const DAY_MS = 24 * 60 * 60 * 1000
-const MONTHS = [
+export const MONTHS = [
   'January',
   'February',
   'March',
@@ -16,7 +16,16 @@ const MONTHS = [
   'November',
   'December',
 ]
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3))
+export const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+]
 
 const eastern = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/New_York',
@@ -38,14 +47,14 @@ export function addDays(date: string, days: number): string {
 
 export const dateOf = (stamp: string): string => stamp.slice(0, 10)
 
+// "Dec" from "2026-12-28"
+export const shortMonth = (date: string): string => SHORT_MONTHS[Number(date.slice(5, 7)) - 1]
+
 // "December 28"
 export function monthDay(date: string): string {
   const day = parseDate(date)
   return `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`
 }
-
-// "December 28, 2026"
-export const longDate = (date: string): string => `${monthDay(date)}, ${date.slice(0, 4)}`
 
 // "Monday, December 28"
 export const dayHeading = (date: string): string =>

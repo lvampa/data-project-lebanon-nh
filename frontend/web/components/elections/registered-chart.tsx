@@ -4,8 +4,9 @@ import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartContainer, type ChartConfig } from '@project/ui/components/ui/chart'
 import { ChartCard, EndLabels, PhoneLegend, TipBox } from '@/components/charts/chart-parts'
-import { RAMP, count, electionId, electionName } from '@/lib/elections/turnout'
+import { RAMP, electionId, electionName } from '@/lib/elections/turnout'
 import type { CountedElection } from '@/lib/elections/types'
+import { count } from '@/lib/format'
 
 interface Props {
   elections: CountedElection[]

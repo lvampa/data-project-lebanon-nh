@@ -19,10 +19,10 @@ import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
 import { CLERK_RESULTS } from '@/lib/elections/clerk'
 import { allResults, LEVEL_LABEL, type ResultRow } from '@/lib/elections/full-results'
-import { longDate, percent } from '@/lib/elections/turnout'
 import type { ElectionsFile } from '@/lib/elections/types'
 import { usePagedRows } from '@/components/use-paged-rows'
 import { PageSection } from '@/components/page-section'
+import { percent, longDate, count } from '@/lib/format'
 
 const PAGE_SIZES = [20, 50]
 // Two lines of header keep a column of short percents narrow.
@@ -149,7 +149,7 @@ function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 <OutcomeCell row={row} />
               </TableCell>
               <TableCell className="text-right">
-                {row.votes === null ? '–' : row.votes.toLocaleString('en-US')}
+                {row.votes === null ? '–' : count(row.votes)}
               </TableCell>
               <ShareCell value={row.ofVotes} />
               <ShareCell value={row.ofRegistered} />

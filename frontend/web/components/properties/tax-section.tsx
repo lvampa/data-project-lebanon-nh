@@ -6,11 +6,12 @@ import { Input } from '@project/ui/components/ui/input'
 import { ChartCard, TipBox } from '@/components/charts/chart-parts'
 import { Section } from '@/components/properties/section'
 import { TAX_RATES } from '@/components/properties/sources'
-import { latestRate, money, taxEstimate } from '@/lib/properties/format'
+import { latestRate, taxEstimate } from '@/lib/properties/format'
 import type { PropertiesSummary, TaxRate } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
 import { Panel } from '@/components/panel'
+import { dollars } from '@/lib/format'
 
 const PARTS: { key: 'city' | 'local_school' | 'state_school' | 'county'; label: string }[] = [
   { key: 'city', label: 'City' },
@@ -120,7 +121,7 @@ function Estimator({ rate, start }: { rate: TaxRate; start: number }) {
       />
       <p role="status" className="text-sm">
         {assessed > 0
-          ? `About ${money(taxEstimate(assessed, rate.total))} a year at the ${rate.year} rate.`
+          ? `About ${dollars(taxEstimate(assessed, rate.total))} a year at the ${rate.year} rate.`
           : 'Type a value to see an estimate.'}
       </p>
     </Panel>

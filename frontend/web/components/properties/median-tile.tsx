@@ -1,10 +1,10 @@
 import { AboutTheseNumbers } from '@project/ui/components/site/about-these-numbers'
 import { ABOUT_PROPERTIES, ASSESSOR } from '@/components/properties/sources'
-import { money } from '@/lib/properties/format'
 import type { PropertiesSummary } from '@/lib/properties/types'
 import { Await } from '@/components/data-status'
 import type { DataState } from '@/components/use-data-file'
 import { StatTile } from '@/components/stat-tile'
+import { dollars } from '@/lib/format'
 
 // The headline: the median assessed single-family home, and how it moved.
 export function MedianTile({ summary }: { summary: DataState<PropertiesSummary> }) {
@@ -29,7 +29,7 @@ function Headline({ summary }: { summary: PropertiesSummary }) {
   const revalued = year === summary.revaluation_year
   return (
     <StatTile label="Median single-family home">
-      <span className="text-display-1 tabular-nums">{money(value)}</span>
+      <span className="text-display-1 tabular-nums">{dollars(value)}</span>
       <p className="mt-1.5 text-sm text-muted-foreground">
         Median assessed value of a single-family home, {year}.
         {change !== null &&

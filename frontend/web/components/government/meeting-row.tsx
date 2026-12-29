@@ -1,6 +1,6 @@
 import { Ban, ExternalLink } from 'lucide-react'
 import { Tag } from '@project/ui/components/ui/tag'
-import { clockTime } from '@/lib/government/dates'
+import { clockTime } from '@/lib/dates'
 import {
   DOCUMENT_LABELS,
   isCancelled,

@@ -1,6 +1,6 @@
 import type { StaffMember } from '@/lib/types'
-import { basisOf, departmentsFor, dollars, totalFor, type BudgetsFile } from './budget'
-import { clockTime, dayHeading, easternToday } from './dates'
+import { basisOf, departmentsFor, totalFor, type BudgetsFile } from './budget'
+import { clockTime, dayHeading, easternToday } from '@/lib/dates'
 import {
   GOVINITY_URL,
   boardNames,
@@ -10,6 +10,7 @@ import {
   type MeetingsFile,
 } from './meetings'
 import { CITY_DIRECTORY_URL, peopleListed, summarizeDepartments } from './staff'
+import { dollars } from '@/lib/format'
 
 export interface SectionFact {
   headline: string

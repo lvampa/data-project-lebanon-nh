@@ -61,7 +61,15 @@ export const SUMMARY: PropertiesSummary = {
     multi_family_company_share: 0.4,
     owners_with_5_plus: 33,
     mailing: { in_town: 700, elsewhere: 300 },
-    largest: [{ name: 'Example Holdings LLC', parcels: 14, kind: 'company' }],
+    largest: [
+      {
+        name: 'Example Holdings LLC',
+        parcels: 1,
+        kind: 'company',
+        total_assessed: 780000,
+        average_assessed: 780000,
+      },
+    ],
   },
   land_use: [
     { group: 'Single-family', parcels: 60, value: 50 },

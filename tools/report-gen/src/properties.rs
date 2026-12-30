@@ -239,6 +239,12 @@ fn group_by_mblu<T>(rows: &[T], key: impl Fn(&T) -> &str) -> HashMap<&str, Vec<&
     grouped
 }
 
+/// Whether `write` makes a file for the parcel, so the summary counts and the owner lists link
+/// only to parcels that have one.
+pub fn has_file(parcel: &ParcelRow) -> bool {
+    detail(parcel, &[], &[]).is_some()
+}
+
 /// What was written: the parcels in the index, and the parcels left out for a missing field.
 pub struct Written {
     pub parcels: usize,

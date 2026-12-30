@@ -166,7 +166,19 @@ export const ownerRowSchema = z.object({
   name: z.string(),
   parcels: z.number(),
   kind: z.enum(['company', 'institution', 'government']),
+  total_assessed: z.number(),
+  average_assessed: z.number(),
 })
+
+// Every owner with a kind, the most parcels first.
+export const ownersFileSchema = z.array(
+  z.extend(ownerRowSchema, {
+    // Largest assessed first.
+    parcel_list: z.array(
+      z.object({ mblu: z.string(), location: z.string(), assessed: z.number() }),
+    ),
+  }),
+)
 
 // FHFA's annual house price index. Only the ratio of two years means anything.
 export const priceSeriesSchema = z.object({

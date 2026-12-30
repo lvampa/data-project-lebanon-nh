@@ -149,6 +149,7 @@ async fn main() -> Result<()> {
     // Built first, so a figure that cannot be worked out stops the export before
     // properties/ is emptied.
     let property_summary = property_summary::build(&properties)?;
+    let owners = property_summary::owner_list(&properties)?;
     let properties_dir = args.output_dir.join("properties");
     let written = properties::write(&properties_dir, &properties)?;
     println!(
@@ -162,6 +163,8 @@ async fn main() -> Result<()> {
         property_summary.owners.largest.len()
     );
     output::write_json(&properties_dir, "summary.json", &property_summary)?;
+    println!("✓ properties/owners.json  ({} owners)", owners.len());
+    output::write_json_compact(&properties_dir, "owners.json", &owners)?;
     output::write_json(&properties_dir, "zones.json", &properties::ZONES_STUB)?;
     // The old single file held owners' street mailing addresses, and `aws s3 sync --delete`
     // keeps a file that is still on this disk.

@@ -154,6 +154,8 @@ fn the_export_matches_the_files_the_frontend_test_parses() {
     properties::write(out.path(), &data).unwrap();
     let summary = property_summary::build(&data).unwrap();
     output::write_json(out.path(), "summary.json", &summary).unwrap();
+    let owners = property_summary::owner_list(&data).unwrap();
+    output::write_json_compact(out.path(), "owners.json", &owners).unwrap();
     output::write_json(out.path(), "zones.json", &properties::ZONES_STUB).unwrap();
 
     if std::env::var("UPDATE_EXPORT_FIXTURE").is_ok() {

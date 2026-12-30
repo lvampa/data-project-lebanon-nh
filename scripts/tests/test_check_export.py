@@ -3,6 +3,7 @@
 import json
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from postgres.models.log_entry import LogEntry
@@ -11,6 +12,7 @@ from sqlalchemy import text
 
 from scripts import privacy_holds
 from scripts.check_export import (
+    PRICE_SERIES,
     check_coverage,
     check_elections,
     check_files,
@@ -18,6 +20,7 @@ from scripts.check_export import (
     check_links,
     check_officials_capacity,
     check_person_text,
+    check_price_index,
     check_prompt_versions,
     check_properties,
 )
@@ -99,13 +102,18 @@ def activity(*entries: tuple[int, str | None]) -> dict[str, object]:
     }
 
 
+def price_summary(*ids: str, **changes: object) -> dict[str, Any]:
+    series = [{"id": name, "years": [{"year": 2025, "index": 100}]} for name in ids]
+    return {"price_index": series, "sales_through": "2026-11-02"} | changes
+
+
 @pytest.fixture
 def export(tmp_path: Path) -> Path:
     write(tmp_path, "activity.json", activity())
     write(tmp_path, "staff.json", [])
     write(tmp_path, "properties/index.json", [PARCEL])
     write(tmp_path, "properties/00-00-000--.json", {"mailing": None})
-    write(tmp_path, "properties/summary.json", {})
+    write(tmp_path, "properties/summary.json", price_summary(*PRICE_SERIES))
     write(tmp_path, "properties/owners.json", [])
     write(tmp_path, "properties/zones.json", {"stub": True, "zones": []})
     write(tmp_path, "elections.json", valid_elections())
@@ -850,3 +858,18 @@ def test_an_empty_top_level_folder_is_not_a_problem(export):
 
 def test_the_places_and_properties_folders_are_not_unexpected_files(export):
     assert check_files(export) == []
+
+
+def test_a_summary_with_every_price_series_passes(export):
+    assert check_price_index(export) == []
+
+
+def test_a_missing_or_empty_price_series_and_sales_date_fail(export):
+    summary = price_summary("lebanon_area", "nh", "me", "us", sales_through=None)
+    summary["price_index"][0]["years"] = []
+    write(export, "properties/summary.json", summary)
+
+    assert check_price_index(export) == [
+        "the price index has no lebanon_area, vt series",
+        "properties/summary.json does not say how far the sales go",
+    ]

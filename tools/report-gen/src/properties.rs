@@ -68,12 +68,23 @@ pub struct TaxRateRow {
     pub ratio: Option<f64>,
 }
 
+/// One year of an FHFA house price index series.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct PriceIndexRow {
+    pub series_id: String,
+    pub name: String,
+    pub year: i32,
+    pub index_value: f64,
+}
+
 /// Everything the export reads, so the summary and the files see the same rows.
 pub struct PropertyData {
     pub parcels: Vec<ParcelRow>,
     pub sales: Vec<SaleRow>,
     pub values: Vec<ValueRow>,
     pub tax_rates: Vec<TaxRateRow>,
+    /// Each series' years together and oldest first.
+    pub price_index: Vec<PriceIndexRow>,
 }
 
 pub async fn fetch(pool: &PgPool) -> Result<PropertyData> {
@@ -88,6 +99,9 @@ pub async fn fetch(pool: &PgPool) -> Result<PropertyData> {
             .fetch_all(pool)
             .await?,
         tax_rates: sqlx::query_as(include_str!("properties_sql/tax_rates.sql"))
+            .fetch_all(pool)
+            .await?,
+        price_index: sqlx::query_as(include_str!("price_sql/price_index.sql"))
             .fetch_all(pool)
             .await?,
     })
@@ -428,6 +442,7 @@ mod tests {
             sales: vec![],
             values: vec![],
             tax_rates: vec![],
+            price_index: vec![],
         };
         let dir = tempfile::tempdir().unwrap();
 
@@ -444,6 +459,7 @@ mod tests {
             sales: vec![],
             values: vec![],
             tax_rates: vec![],
+            price_index: vec![],
         };
         let dir = tempfile::tempdir().unwrap();
 

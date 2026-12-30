@@ -156,6 +156,20 @@ A test in `report-gen` writes the export for a made-up town and compares it with
 - `check-export` expects `index.json`, `summary.json`, `owners.json` and `zones.json`, a file for every parcel in the index, a kind on every listed owner, and a mailing of only an in-town flag and a state.
   Files under `properties/` are not scanned for police text, since a parcel's address may be the same text as a flagged location.
 
+## House price index
+
+`scripts/scrape/fhfa_hpi.py` reads FHFA's annual All-Transactions index for the US, New Hampshire, Vermont, Maine and the Lebanon-Claremont area (CBSA 30150) into `house_price_indexes`, monthly by the `fhfa_hpi` DAG.
+`summary.json` carries it as `price_index`, beside `sales_through`, the day of the latest recorded sale, so the page can label the part year.
+The vision line this serves: "Every figure names its source, links to it and says how it was counted."
+
+- **The index, not other medians**, since it is public domain, covers every start year from 2000, and measures the area, the states and the country the same way.
+  Census home values are owner estimates that start too late, and Zillow and Redfin limit reuse.
+- **Rollout:** run `uv run python -m scripts.scrape.fhfa_hpi` once after migrating, before the next publish.
+  `check-export` fails on an empty table, and the DAG runs only on the 10th.
+- **A fetch replaces every row**, and only when all five series were found, since FHFA revises past years.
+- **XLSX is read with the standard library.** FHFA has no annual CSV, and three files do not earn a spreadsheet dependency.
+- **The credit line** FHFA's terms require is in `frontend/web/lib/properties/source.ts`.
+
 ## Open questions
 
 - Which of the assessor's instrument codes are market sales.

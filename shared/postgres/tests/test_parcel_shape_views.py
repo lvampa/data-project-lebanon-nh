@@ -97,6 +97,27 @@ def test_a_lot_of_the_same_owner_draws_its_unit_whatever_the_spacing(
     assert published(db_session) == {"1/2/3//": "1/2///", "1/2///": "1/2///"}
 
 
+@pytest.mark.parametrize("owner", [None, "  \t "], ids=["null", "blank"])
+def test_a_unit_with_no_owner_name_is_not_drawn_by_its_parent(
+    db_session, crawl_run, owner
+):
+    add_property(db_session, crawl_run, "1/2/3//", owner)
+    add_shape(db_session, "1/2///")
+
+    assert match(db_session, "1/2/3//") == ("other_owner", "1/2///")
+    assert published(db_session) == {}
+
+
+def test_leading_and_trailing_whitespace_does_not_change_the_owner(
+    db_session, crawl_run
+):
+    add_property(db_session, crawl_run, "1/2/3//", "\tExample LLC\n")
+    add_property(db_session, crawl_run, "1/2///", "EXAMPLE LLC")
+    add_shape(db_session, "1/2///")
+
+    assert match(db_session, "1/2/3//") == ("parent", "1/2///")
+
+
 def test_a_parcel_with_no_shape_and_no_parent_shape_has_none(db_session, crawl_run):
     add_property(db_session, crawl_run, "1/2///", "EXAMPLE LLC")
     add_shape(db_session, "1/3///")

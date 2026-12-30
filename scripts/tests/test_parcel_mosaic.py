@@ -103,6 +103,26 @@ def test_fetch_pages_until_a_short_page_and_archives_each_reply(monkeypatch):
     assert {call.args[0] for call in archive.add.call_args_list} == {"parcel_mosaic"}
 
 
+@pytest.mark.parametrize("count", [4, 3], ids=["a multiple of the page", "not one"])
+def test_fetch_stops_at_the_count_when_the_layer_keeps_serving_full_pages(
+    monkeypatch, count
+):
+    monkeypatch.setattr(parcel_mosaic, "PAGE_SIZE", 2)
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if "returnCountOnly" in request.url.params:
+            return httpx.Response(200, json={"count": count})
+        # The offset is ignored. Fail the test, rather than hang, if paging goes on.
+        assert len(seen) <= 3
+        return httpx.Response(200, json={"features": features(2)})
+
+    result = fetch(httpx.Client(transport=httpx.MockTransport(handle)), MagicMock())
+
+    assert (len(result.features), len(seen)) == (4, 3)
+
+
 def test_an_error_object_with_status_200_is_an_error():
     client = httpx.Client(
         transport=httpx.MockTransport(

@@ -109,7 +109,8 @@ def fetch(client: httpx.Client, archive: RawArchive) -> FetchResult:
         if not isinstance(page, list):
             raise ValueError("a page returned no feature list")
         features += page
-        if len(page) < PAGE_SIZE:
+        # The count bounds the loop if the layer ignores the offset.
+        if len(page) < PAGE_SIZE or len(features) >= expected:
             return FetchResult(features, expected)
 
 

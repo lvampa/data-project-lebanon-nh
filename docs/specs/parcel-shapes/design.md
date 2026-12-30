@@ -38,12 +38,14 @@ The operator can also run `uv run parcel-shapes`.
 | match | meaning | published |
 |---|---|---|
 | `own` | its own shape | yes |
-| `parent` | its map/lot's shape, and that lot is no parcel or has the same owner | yes |
-| `other_owner` | a parent shape exists, but the lot is another owner's parcel | no |
+| `parent` | its map/lot's shape, it has an owner name, and that lot is no parcel or has the same owner | yes |
+| `other_owner` | a parent shape exists, but the lot is another owner's parcel, or the unit has no owner name | no |
 | `none` | no shape | no |
 
 Owners compare with whitespace collapsed and in upper case, as report-gen's `owner_key` does.
-A lot or unit with no owner name never matches, so it is held back.
+A blank owner name counts as none.
+A unit with no owner name, or on a lot parcel with none, is never drawn by the parent's shape.
+A parcel's own shape does not depend on its owner.
 The rule lives in this one view, which the job's match check and the export both read.
 
 ## Checks

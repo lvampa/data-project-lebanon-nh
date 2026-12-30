@@ -2,8 +2,8 @@
 
 `parcel_shape_matches` says how each property matches a shape, and is the one place the
 parent rule lives: a unit is drawn by its map/lot's shape only when that lot is no parcel
-or has the same owner. `public_parcel_shapes` leaves out the rest, so another owner's lot
-is never published as this owner's land. Owners compare as report-gen's `owner_key` does.
+or has the same owner, and the unit has an owner name. `public_parcel_shapes` leaves out
+the rest, so another owner's lot is never published as this owner's land. Owners compare as report-gen's `owner_key` does.
 
 Plain schema change. The table starts empty and the `parcel-shapes` job fills it.
 
@@ -25,7 +25,7 @@ _MATCHES = r"""
 CREATE VIEW parcel_shape_matches AS
 WITH keyed AS (
     SELECT mblu,
-           upper(regexp_replace(btrim(owner), '\s+', ' ', 'g')) AS owner_key,
+           nullif(upper(btrim(regexp_replace(owner, '\s+', ' ', 'g'))), '') AS owner_key,
            split_part(mblu, '/', 1) || '/' || split_part(mblu, '/', 2) || '///' AS parent_mblu
     FROM properties
 )
@@ -33,7 +33,8 @@ SELECT k.mblu,
        CASE
            WHEN own.mblu IS NOT NULL THEN 'own'
            WHEN parent.mblu IS NULL THEN 'none'
-           WHEN lot.mblu IS NULL OR lot.owner_key = k.owner_key THEN 'parent'
+           WHEN k.owner_key IS NOT NULL
+                AND (lot.mblu IS NULL OR lot.owner_key = k.owner_key) THEN 'parent'
            ELSE 'other_owner'
        END AS match,
        COALESCE(own.mblu, parent.mblu) AS shape_mblu

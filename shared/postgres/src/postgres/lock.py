@@ -12,6 +12,7 @@ together:
 - GEOCODE: two runs would double the request rate to Nominatim.
 - ELECTIONS: two runs of the clerk results job would replace the same sheet's rows at once.
 - MEETINGS: two runs of the Govinity scraper would double the request rate to Govinity.
+- PARCEL_SHAPES: two runs of the parcel shapes job would double the requests to GRANIT.
 """
 
 import hashlib
@@ -25,6 +26,7 @@ NORMALIZE = "normalize"
 GEOCODE = "geocode"
 ELECTIONS = "elections"
 MEETINGS = "meetings"
+PARCEL_SHAPES = "parcel_shapes"
 
 
 def lock_key(name: str) -> int:

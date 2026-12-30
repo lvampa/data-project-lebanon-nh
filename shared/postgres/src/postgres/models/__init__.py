@@ -19,6 +19,7 @@ from .location import Location, LocationSpelling
 from .log_entry import LogEntry
 from .meeting import Board, Meeting, MeetingBoard, MeetingDocument, MeetingTextCheck
 from .officer import Officer
+from .parcel_shape import ParcelShape
 from .pdf_url import PdfUrl
 from .planning_document import PlanningDocument
 from .planning_meeting import PlanningMeeting
@@ -53,6 +54,7 @@ __all__ = [
     "MeetingDocument",
     "MeetingTextCheck",
     "Officer",
+    "ParcelShape",
     "PdfUrl",
     "PlanningDocument",
     "PlanningMeeting",

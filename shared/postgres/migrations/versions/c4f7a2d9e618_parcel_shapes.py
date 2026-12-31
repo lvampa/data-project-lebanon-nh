@@ -8,7 +8,7 @@ the rest, so another owner's lot is never published as this owner's land. Owners
 Plain schema change. The table starts empty and the `parcel-shapes` job fills it.
 
 Revision ID: c4f7a2d9e618
-Revises: a9d4c7e1b350
+Revises: b6c1e9f4a2d7
 Create Date: 2026-12-30
 """
 
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "c4f7a2d9e618"
-down_revision = "a9d4c7e1b350"
+down_revision = "b6c1e9f4a2d7"
 branch_labels = None
 depends_on = None
 

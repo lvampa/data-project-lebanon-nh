@@ -21,7 +21,7 @@ from postgres.location_store import PERSON, disagrees, join_location, location_k
 from postgres.models.incident_type_category import IncidentTypeCategory
 from postgres.models.location import Location, LocationSpelling
 from postgres.models.log_entry import LogEntry
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -247,6 +247,8 @@ class Locations:
     def __init__(self, streets: Sequence[str]) -> None:
         self._streets = list(streets)
         self._crossings: dict[str, str] | None = None
+        # Code-placed raw values this run reopened.
+        self._reopened: set[str] = set()
         # The session the run was planned with. The job commits after every batch, so
         # each request reads the names the earlier batches stored.
         self._session: Session | None = None
@@ -262,10 +264,16 @@ class Locations:
         rows = _spellings(session)
         raws = sorted(place_codes)
         redoing = {raw for raw in raws if redo and _is_redo_location(rows.get(raw))}
+        self._reopened = {
+            raw for raw in raws if _lost_its_code(rows.get(raw), place_codes[raw])
+        }
+        # A code-placed row is not copied: a new spelling needs its own code.
         valued = {
             canonical_address(raw): row
             for raw, row in rows.items()
-            if row.location_id is not None and raw not in redoing
+            if row.location_id is not None
+            and raw not in redoing
+            and not _is_code_placed(row)
         }
 
         settled = 0
@@ -275,12 +283,12 @@ class Locations:
             key = canonical_address(raw)
             if raw in redoing:
                 by_key[key].append(raw)
-            elif _needs_value(row, row.location_id if row else None):
+            elif _waits_for_location(row, place_codes[raw]):
                 sibling = valued.get(key)
                 if sibling is None:
                     by_key[key].append(raw)
                 else:
-                    self._copy(session, raw, sibling)
+                    self._copy(session, raw, sibling, row)
                     settled += 1
 
         groups = _groups(by_key)
@@ -346,7 +354,13 @@ class Locations:
         """A redo skips a row that is already on the version it would get."""
         return raw in redoing and row is not None and row.prompt_version == version
 
-    def _copy(self, session: Session, raw: str, sibling: LocationSpelling) -> None:
+    def _copy(
+        self,
+        session: Session,
+        raw: str,
+        sibling: LocationSpelling,
+        row: LocationSpelling | None,
+    ) -> None:
         _upsert(
             session,
             LocationSpelling,
@@ -355,7 +369,8 @@ class Locations:
             {
                 "location_id": sibling.location_id,
                 # The same canonical text, so what it says about a person holds too.
-                "names_person": sibling.names_person,
+                "names_person": sibling.names_person
+                or (row is not None and row.names_person),
                 "source": sibling.source,
                 "prompt_version": sibling.prompt_version,
                 "ai_call_id": sibling.ai_call_id,
@@ -433,6 +448,9 @@ class Locations:
 
     def fail(self, session: Session, group: Group) -> int:
         for raw in group.raws:
+            if raw in self._reopened:
+                # Off the place its code gave it, so the attempt limit applies.
+                _clear_location(session, raw)
             _charge_attempt(
                 session, LocationSpelling, "raw_address", "location_id", raw
             )
@@ -444,8 +462,8 @@ class Locations:
     def waiting(self, session: Session) -> int:
         rows = _spellings(session)
         return sum(
-            _needs_value(rows.get(raw), rows[raw].location_id if raw in rows else None)
-            for raw in _place_codes(session)
+            _waits_for_location(rows.get(raw), code)
+            for raw, code in _place_codes(session).items()
         )
 
     def _write(
@@ -560,19 +578,34 @@ def _spellings(session: Session) -> dict[str, LocationSpelling]:
 
 
 def _place_codes(session: Session) -> dict[str, str | None]:
-    """Every raw location, with the place code its entries print, if any."""
+    """Every raw location, with the place code all of its entries print, if they do.
+
+    A spelling is stored by its text alone, so a code that only some entries print must not
+    decide where the rest of them are."""
     rows = session.execute(
-        select(LogEntry.location, func.max(LogEntry.place_code))
+        select(
+            LogEntry.location,
+            func.count(),
+            func.count(LogEntry.place_code),
+            func.count(LogEntry.place_code.distinct()),
+            func.min(LogEntry.place_code),
+        )
         .where(LogEntry.location.is_not(None))
         .group_by(LogEntry.location)
     ).all()
-    return {location: code for location, code in rows if location is not None}
+    return {
+        location: code if coded == total and codes == 1 else None
+        for location, total, coded, codes, code in rows
+        if location is not None
+    }
 
 
 def _group_place_code(
     group: Group, place_codes: Mapping[str, str | None]
 ) -> str | None:
-    return next((place_codes[raw] for raw in group.raws if place_codes[raw]), None)
+    """The place code every raw value of the group agrees on."""
+    codes = {place_codes[raw] for raw in group.raws}
+    return codes.pop() if len(codes) == 1 else None
 
 
 def _known_places(
@@ -669,6 +702,39 @@ def names_in_use(
 def _is_redo_location(row: LocationSpelling | None) -> bool:
     return (
         row is not None and row.location_id is not None and row.source in ("ai", "rule")
+    )
+
+
+def _is_code_placed(row: LocationSpelling) -> bool:
+    """On a place because of a place code, the only way a rule puts a text on one. A row
+    an AI answer left on a kept pin has the AI's version, so it no longer counts."""
+    return (
+        row.source == "rule"
+        and (row.prompt_version or "").startswith("rules-")
+        and row.location is not None
+        and row.location.kind == "place"
+    )
+
+
+def _lost_its_code(row: LocationSpelling | None, place_code: str | None) -> bool:
+    """Placed by a code that its entries no longer all print."""
+    return row is not None and place_code is None and _is_code_placed(row)
+
+
+def _waits_for_location(row: LocationSpelling | None, place_code: str | None) -> bool:
+    if _lost_its_code(row, place_code):
+        return True
+    return _needs_value(row, row.location_id if row else None)
+
+
+def _clear_location(session: Session, raw: str) -> None:
+    session.execute(
+        update(LocationSpelling)
+        .where(
+            LocationSpelling.raw_address == raw,
+            LocationSpelling.source != "human",
+        )
+        .values(location_id=None, updated_at=utc_now())
     )
 
 

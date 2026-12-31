@@ -7,6 +7,7 @@ import pytest
 from mongo.ai_calls import AiCallLog
 from postgres.models.crawl_run import CrawlRun
 from postgres.models.incident_type_category import IncidentTypeCategory
+from postgres.models.location import Location
 from postgres.models.log_entry import LogEntry
 from postgres.models.meeting import Meeting, MeetingTextCheck
 from postgres.models.property import Property
@@ -20,6 +21,7 @@ from scripts.normalize.backends import (
     AiCallFailed,
     FakeBackend,
 )
+from scripts.normalize.fields import MAX_ATTEMPTS
 from scripts.normalize.prompts import (
     INCIDENT_TYPE_PROMPT_VERSION,
     location_prompt_version,
@@ -675,6 +677,196 @@ def test_with_no_street_list_a_known_place_code_still_settles_a_location(
         "rule",
         "Hannaford, Market St",
     )
+    assert backend.calls == []
+
+
+def add_example_store(session) -> None:
+    """A spelling that teaches that the code "L EXAMPLE" is the store."""
+    add_parcels(session, "7 Main St")
+    add_address_row(
+        session,
+        "EXAMPLE STORE - EXAMPLE RD",
+        normalized_address="Example Store, Example Rd",
+        kind="place",
+        place_code="L EXAMPLE",
+        source="ai",
+    )
+
+
+def road_answer(raw: str) -> dict[str, object]:
+    return location_answer(
+        raw,
+        kind="address",
+        normalized_address="Example Rd",
+        geocode_query="Example Rd, Lebanon, NH",
+        street="",
+    )
+
+
+@pytest.mark.parametrize("other_code", [None, "L A-OTHER"])
+def test_one_entrys_place_code_does_not_place_the_others_with_its_text(
+    db_session, call_log, other_code
+):
+    add_example_store(db_session)
+    add_entry(db_session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    add_entry(db_session, "other", location="EXAMPLE RD", place_code=other_code)
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+
+
+def test_a_code_does_not_place_spellings_of_one_text_that_lack_it(db_session, call_log):
+    add_example_store(db_session)
+    add_entry(db_session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    add_entry(db_session, "uncoded", location="EXAMPLE ROAD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Rd"
+
+
+def test_a_code_is_not_learned_from_a_text_only_some_entries_print_it_on(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_entry(db_session, "uncoded", location="EXAMPLE STORE - EXAMPLE RD")
+    add_locations(db_session, "EXAMPLE RD", place_code="L EXAMPLE")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+
+
+def place_example_rd_by_its_code(session, call_log) -> None:
+    add_example_store(session)
+    add_entry(session, "coded", location="EXAMPLE RD", place_code="L EXAMPLE")
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+    assert the_row(session, "EXAMPLE RD").name == "Example Store, Example Rd"
+
+
+def test_a_text_leaves_its_place_when_an_entry_without_the_code_arrives(
+    db_session, call_log
+):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert len(backend.calls) == 1
+
+
+def test_a_reopened_text_is_not_copied_back_from_its_code_placed_sibling(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_locations(db_session, "EXAMPLE RD", "EXAMPLE ROAD", place_code="L EXAMPLE")
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+
+    assert sent_values(backend) == ["EXAMPLE RD"]
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Store, Example Rd"
+
+
+def test_a_reopened_text_the_ai_never_answers_is_given_up_on(db_session, call_log):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    wrong = road_answer("ANOTHER RD")
+    backend = FakeBackend(replies=[wrong] * MAX_ATTEMPTS)
+
+    for _ in range(MAX_ATTEMPTS + 1):
+        run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.failed_attempts, row.needs_review) == (
+        None,
+        MAX_ATTEMPTS,
+        True,
+    )
+    assert len(backend.calls) == MAX_ATTEMPTS
+
+
+def test_a_copy_keeps_the_person_flag_of_the_spelling_it_overwrites(
+    db_session, call_log
+):
+    add_address_row(
+        db_session,
+        "EXAMPLE ROAD",
+        normalized_address="Example Rd",
+        kind="address",
+        source="ai",
+    )
+    add_address_row(
+        db_session,
+        "EXAMPLE RD",
+        normalized_address="Example Store, Example Rd",
+        kind="place",
+        source="rule",
+        prompt_version=rules_prompt_version(),
+        spelling_names_person=True,
+    )
+    add_entry(db_session, "uncoded", location="EXAMPLE RD")
+
+    run(FakeBackend(replies=[]), call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.spelling_names_person) == ("Example Rd", True)
+
+
+def test_a_new_spelling_does_not_copy_a_place_that_came_from_a_code(
+    db_session, call_log
+):
+    place_example_rd_by_its_code(db_session, call_log)
+    add_entry(db_session, "uncoded", location="EXAMPLE ROAD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE ROAD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    assert the_row(db_session, "EXAMPLE ROAD").name == "Example Rd"
+    assert the_row(db_session, "EXAMPLE RD").name == "Example Store, Example Rd"
+    assert len(backend.calls) == 1
+
+
+def test_a_reopened_text_on_a_hand_placed_pin_is_asked_about_once(db_session, call_log):
+    place_example_rd_by_its_code(db_session, call_log)
+    store = db_session.scalars(
+        select(Location).where(Location.name == "Example Store, Example Rd")
+    ).one()
+    store.geocoded_via = "manual"
+    add_entry(db_session, "later", location="EXAMPLE RD")
+    backend = FakeBackend(replies=[road_answer("EXAMPLE RD")])
+
+    run(backend, call_log, fields=("location",))
+    run(backend, call_log, fields=("location",))
+
+    row = the_row(db_session, "EXAMPLE RD")
+    assert (row.name, row.needs_review) == ("Example Store, Example Rd", True)
+    assert len(backend.calls) == 1
+
+
+def test_spellings_of_one_text_that_share_a_code_are_settled_by_it(
+    db_session, call_log
+):
+    add_example_store(db_session)
+    add_locations(db_session, "EXAMPLE RD", "EXAMPLE ROAD", place_code="L EXAMPLE")
+    backend = FakeBackend(replies=[])
+
+    run(backend, call_log, fields=("location",))
+
+    for raw in ("EXAMPLE RD", "EXAMPLE ROAD"):
+        assert the_row(db_session, raw).name == "Example Store, Example Rd"
     assert backend.calls == []
 
 

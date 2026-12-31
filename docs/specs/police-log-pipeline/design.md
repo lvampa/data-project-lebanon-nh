@@ -69,6 +69,8 @@ There is no Elasticsearch and no dbt.
 - **Grouping:** values are grouped by a key (incident types by case and spacing, location texts by the canonical form from `shared/locations`).
   A new spelling whose key already has a normalization copies it with no AI call.
 - **Rule pass for addresses:** a house number on a street from the street list, two listed streets joined by `and`, `&` or `/`, or a known place code is settled with `source = 'rule'`.
+  A code counts only when every entry with that text prints it, both to settle the text and to learn the code's place.
+  A later run reopens a text a code placed once its entries no longer all print one, and no other spelling copies it.
   The street list is built each run from parcel locations.
   Anything else goes to AI.
 - **One spelling per crossing:** an intersection is stored with its two streets in alphabetical order, ignoring case, so "Poverty Ln and Mechanic St" and "Mechanic St and Poverty Ln" are one text and share a pin.

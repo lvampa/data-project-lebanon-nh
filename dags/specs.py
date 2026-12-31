@@ -198,6 +198,15 @@ SPECS = [
         tags=("housing",),
     ),
     DagSpec(
+        dag_id="fhfa_hpi",
+        # FHFA replaces the annual files about once a year, between March and May. Monthly, so a
+        # late file waits a month and not a year. Three small files, and safe to repeat.
+        schedule="0 6 10 * *",  # 6am on the 10th
+        command="python -m scripts.scrape.fhfa_hpi",
+        timeout=timedelta(minutes=30),
+        tags=("property",),
+    ),
+    DagSpec(
         dag_id="census_permits",
         # The Census adds a monthly file about mid-month, and the annual file in spring.
         # About 20 small files, and an upsert is safe to repeat.

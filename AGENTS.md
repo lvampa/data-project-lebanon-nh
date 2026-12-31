@@ -108,6 +108,7 @@ docker compose up -d                          # from repo root
 uv run scrapy crawl build_daily_urls
 uv run python run_process_urls.py --limit 10   # exits non-zero if a PDF fails
 uv run budget-line-items 2026                  # budget line items text -> Postgres
+uv run parcel-shapes                           # NH Parcel Mosaic outlines -> Postgres
 
 # Tests
 uv run pytest

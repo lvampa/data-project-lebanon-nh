@@ -71,6 +71,7 @@ def test_triggered_dags_have_no_schedule():
 
 def test_the_property_jobs_run_in_order():
     assert "build_properties" in SPECS_BY_ID["vgsi_property"].triggers
+    assert "parcel_shapes" in SPECS_BY_ID["build_properties"].triggers
 
 
 def test_the_llc_lookup_runs_daily_on_its_own():

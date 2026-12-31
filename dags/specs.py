@@ -78,6 +78,16 @@ SPECS = [
         command="python -m maintenance.build_properties",
         timeout=timedelta(hours=1),
         tags=("property",),
+        triggers=("parcel_shapes",),
+    ),
+    DagSpec(
+        dag_id="parcel_shapes",
+        # Runs after build_properties, so monthly. The shapes are checked against
+        # `properties`, and a failure here does not hold back the property build.
+        schedule=None,
+        command="python -m scripts.scrape.parcel_mosaic",
+        timeout=timedelta(minutes=30),
+        tags=("property",),
     ),
     DagSpec(
         dag_id="llc_lookup",

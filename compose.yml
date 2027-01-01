@@ -58,7 +58,7 @@ x-airflow-service: &airflow-service
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:19
     restart: unless-stopped
     ports:
       - "127.0.0.1:5432:5432"
